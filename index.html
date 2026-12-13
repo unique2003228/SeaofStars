@@ -88,7 +88,6 @@ input[type=text]:focus{border-color:#5a7aff;background:rgba(255,255,255,.95);box
 .hudIconBtn.muted{background:rgba(180,60,80,.88);border-color:rgba(255,120,140,.75)}
 #chatToggle{left:12px}
 #micBtn{left:64px}
-#camBtn{left:116px}
 #chatVisibilityBtn{position:absolute;right:12px;top:calc(52px + env(safe-area-inset-top));width:34px;height:28px;border-radius:0 0 11px 11px;border:1px solid rgba(180,200,255,.65);border-top:0;background:linear-gradient(180deg,rgba(45,58,125,.96),rgba(20,28,75,.94));box-shadow:0 5px 14px rgba(0,0,0,.4);z-index:31;color:#dce6ff}
 #chatVisibilityBtn svg{width:15px;height:15px}
 #chatVisibilityBtn.on{background:linear-gradient(180deg,#5478dc,#344da5);color:#fff}
@@ -150,13 +149,20 @@ svg.icon{width:18px;height:18px;fill:currentColor;display:block}
  #chatToggle,.hudIconBtn{top:calc(8px + env(safe-area-inset-top));width:42px;height:42px}
  #chatToggle{left:10px}
  #micBtn{left:58px}
- #camBtn{left:106px}
  #chatVisibilityBtn{right:10px;top:calc(50px + env(safe-area-inset-top))}
  #chatBar{top:calc(52px + env(safe-area-inset-top));width:min(350px,45vw)}
  #hudTop .chip{font-size:10.5px;padding:3px 8px}
  #btnPause{width:42px;height:42px}
  #hintSwipe{top:10%;font-size:11px}
 }
+
+/* Restored chat layout: input remains visible during play, history sits beneath it. */
+#chatBar{top:calc(58px + env(safe-area-inset-top));left:12px;right:12px;transform:none;width:auto;max-width:420px;margin-inline:auto;z-index:36}
+#chatLog{top:calc(112px + env(safe-area-inset-top));right:12px;left:auto;width:min(320px,76vw);max-height:30vh;z-index:28}
+#chatVisibilityBtn{top:calc(102px + env(safe-area-inset-top));right:12px;z-index:37}
+#chatToggle{left:12px}
+#micBtn{left:64px}
+@media (orientation:landscape){#chatBar{top:calc(56px + env(safe-area-inset-top));width:min(350px,48vw)}#chatLog{top:calc(108px + env(safe-area-inset-top));width:min(300px,40vw);max-height:34vh}}
 </style>
 </head>
 <body>
@@ -260,17 +266,13 @@ svg.icon{width:18px;height:18px;fill:currentColor;display:block}
   <button id="micBtn" title="المايك" class="hudIconBtn">
     <svg class="icon" viewBox="0 0 24 24"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5-3c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/></svg>
   </button>
-  <button id="camBtn" title="الكاميرا" class="hudIconBtn">
-    <svg class="icon" viewBox="0 0 24 24"><path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></svg>
-  </button>
   <button id="chatVisibilityBtn" title="إخفاء سجل الدردشة" class="hudIconBtn" aria-label="إخفاء سجل الدردشة">
     <svg class="icon" viewBox="0 0 24 24"><path d="M6.7 8.3 12 13.6l5.3-5.3 1.4 1.4-6.7 6.7-6.7-6.7z"/></svg>
   </button>
-  <div id="chatBar" class="hidden">
+  <div id="chatBar">
     <input type="text" id="chatInput" maxlength="60" placeholder="اكتب رسالتك..">
     <button id="chatSend">إرسال</button>
   </div>
-  <video id="localCam" class="hidden" autoplay playsinline muted style="position:absolute;bottom:calc(100px + env(safe-area-inset-bottom));left:20px;width:120px;height:90px;border-radius:12px;border:2px solid rgba(180,200,255,.7);object-fit:cover;z-index:40;transform:scaleX(-1)"></video>
 </div>
 
 <div id="overlay" class="hidden"></div>
@@ -1637,57 +1639,90 @@ function createJupiter() {
 }
 
 const WORLD_RADIUS=120;
+const WORLD_SIDES=6;
+const WORLD_APOTHEM=WORLD_RADIUS*Math.cos(Math.PI/6);
 let worldBoundary=null;
-function buildHexBoundary(){
-  const group=new THREE.Group();
-  const radius=WORLD_RADIUS, height=13, sides=6;
-  const verts=[];
-  for(let i=0;i<sides;i++){
-    const a=i*Math.PI/3+Math.PI/6, b=(i+1)*Math.PI/3+Math.PI/6;
-    verts.push(new THREE.Vector3(Math.cos(a)*radius,0,Math.sin(a)*radius));
-    verts.push(new THREE.Vector3(Math.cos(b)*radius,0,Math.sin(b)*radius));
+function clampToWorldHex(pos,margin=1.25){
+  const limit=WORLD_APOTHEM-margin;
+  // عدة تمريرات تمنع التسرب عند زوايا التقاء ضلعين.
+  for(let pass=0;pass<3;pass++)for(let i=0;i<WORLD_SIDES;i++){
+    const a=i*Math.PI/3;
+    const nx=Math.cos(a), nz=Math.sin(a);
+    const d=pos.x*nx+pos.z*nz;
+    if(d>limit){const push=d-limit;pos.x-=nx*push;pos.z-=nz*push;}
   }
-  const edgeGeo=new THREE.BufferGeometry().setFromPoints(verts);
-  const edge=new THREE.LineSegments(edgeGeo,new THREE.LineBasicMaterial({color:0x91baff,transparent:true,opacity:.9}));
-  edge.position.y=.15;group.add(edge);
-  const glow=new THREE.LineSegments(edgeGeo.clone(),new THREE.LineBasicMaterial({color:0x5b8dff,transparent:true,opacity:.24}));
-  glow.scale.set(1.012,1,1.012);glow.position.y=.2;group.add(glow);
-  // شبكة سداسية رأسية على محيط العالم، تتضح تدريجياً عند الاقتراب من الحد.
-  const cellR=1.9, rows=5, cols=21, positions=[];
-  const mat=new THREE.LineBasicMaterial({color:0x9dcaff,transparent:true,opacity:0,depthWrite:false});
-  for(let side=0;side<sides;side++){
-    const a=side*Math.PI/3+Math.PI/6,b=(side+1)*Math.PI/3+Math.PI/6;
-    const p1=new THREE.Vector3(Math.cos(a)*radius,0,Math.sin(a)*radius);
-    const p2=new THREE.Vector3(Math.cos(b)*radius,0,Math.sin(b)*radius);
+  return pos;
+}
+function distanceToWorldHex(pos){
+  let nearest=Infinity;
+  for(let i=0;i<WORLD_SIDES;i++){
+    const a=i*Math.PI/3;
+    const d=WORLD_APOTHEM-(pos.x*Math.cos(a)+pos.z*Math.sin(a));
+    nearest=Math.min(nearest,d);
+  }
+  return Math.max(0,nearest);
+}
+function buildHexBoundary(){
+  const group=new THREE.Group(), radius=WORLD_RADIUS, height=13;
+  const outlinePts=[];
+  const verts=[];
+  for(let i=0;i<6;i++){
+    const a=i*Math.PI/3+Math.PI/6;
+    verts.push(new THREE.Vector3(Math.cos(a)*radius,0,Math.sin(a)*radius));
+  }
+  for(let i=0;i<6;i++){outlinePts.push(verts[i],verts[(i+1)%6]);}
+  const edgeMat=new THREE.LineBasicMaterial({color:0x8bbcff,transparent:true,opacity:0,depthWrite:false});
+  const edge=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(outlinePts),edgeMat);
+  edge.position.y=.12;group.add(edge);
+  const glowMat=new THREE.LineBasicMaterial({color:0x5b8dff,transparent:true,opacity:0,depthWrite:false});
+  const glow=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(outlinePts),glowMat);
+  glow.scale.set(1.004,1,1.004);glow.position.y=.2;group.add(glow);
+
+  // Honeycomb cells are laid out in a true staggered hexagonal lattice on each vertical face.
+  const cellR=1.55, horizStep=cellR*1.5, vertStep=Math.sqrt(3)*cellR;
+  const linePositions=[], facePositions=[];
+  for(let side=0;side<6;side++){
+    const p1=verts[side], p2=verts[(side+1)%6];
     const tangent=p2.clone().sub(p1).normalize();
-    const normal=new THREE.Vector3(-tangent.z,0,tangent.x);
+    const outward=new THREE.Vector3(tangent.z,0,-tangent.x);
     const length=p1.distanceTo(p2);
-    for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
-      const along=(col+.5+(row%2)*.5)/cols*length;
-      const center=p1.clone().addScaledVector(tangent,along);center.y=1.5+row*2.55;
-      const rr=Math.min(cellR,length/cols*.48);
-      const pts=[];
-      const hex=[];
-      for(let k=0;k<6;k++){
-        const ang=k*Math.PI/3;
-        hex.push(center.clone().addScaledVector(tangent,Math.cos(ang)*rr).addScaledVector(normal,Math.sin(ang)*rr));
+    const cols=Math.ceil(length/horizStep)+2;
+    const rows=Math.ceil(height/vertStep)+2;
+    for(let col=0;col<cols;col++){
+      const along=(col-(cols-1)/2)*horizStep+length/2;
+      const stagger=(col%2)*vertStep*.5;
+      for(let row=0;row<rows;row++){
+        const y=1+row*vertStep+stagger;
+        if(along< -cellR*.2||along>length+cellR*.2||y< -cellR*.2||y>height+cellR*.2)continue;
+        const center=p1.clone().addScaledVector(tangent,along).addScaledVector(outward,.10);center.y=y;
+        const hex=[];
+        for(let k=0;k<6;k++){
+          const a=k*Math.PI/3;
+          hex.push(center.clone().addScaledVector(tangent,Math.cos(a)*cellR).add(new THREE.Vector3(0,Math.sin(a)*cellR,0)));
+        }
+        for(let k=0;k<6;k++){
+          linePositions.push(hex[k].x,hex[k].y,hex[k].z,hex[(k+1)%6].x,hex[(k+1)%6].y,hex[(k+1)%6].z);
+          // Subtle translucent honeycomb plate behind each cell outline.
+          facePositions.push(center.x,center.y,center.z,hex[k].x,hex[k].y,hex[k].z,hex[(k+1)%6].x,hex[(k+1)%6].y,hex[(k+1)%6].z);
+        }
       }
-      for(let k=0;k<6;k++)positions.push(hex[k],hex[(k+1)%6]);
     }
   }
-  const gridGeo=new THREE.BufferGeometry().setFromPoints(positions);
-  const grid=new THREE.LineSegments(gridGeo,mat);grid.userData.baseOpacity=.72;group.add(grid);
-  const topPts=[];
-  for(let i=0;i<sides;i++){
-    const a=i*Math.PI/3+Math.PI/6;
-    topPts.push(new THREE.Vector3(Math.cos(a)*radius,height,Math.sin(a)*radius));
-    const b=(i+1)*Math.PI/3+Math.PI/6;
-    topPts.push(new THREE.Vector3(Math.cos(b)*radius,height,Math.sin(b)*radius));
-  }
-  group.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(topPts),new THREE.LineBasicMaterial({color:0xb8d4ff,transparent:true,opacity:.45})));
-  group.userData.grid=grid;group.userData.edge=edge;group.userData.glow=glow;
-  group.userData.updateNear=(distance)=>{const t=clamp((distance-(radius-24))/18,0,1);mat.opacity=t*.72;edge.material.opacity=.42+t*.5;glow.material.opacity=.08+t*.28;};
-  group.userData.updateNear(0);
+  const lineGeo=new THREE.BufferGeometry();lineGeo.setAttribute('position',new THREE.Float32BufferAttribute(linePositions,3));
+  const lineMat=new THREE.LineBasicMaterial({color:0xa8d4ff,transparent:true,opacity:0,depthWrite:false});
+  const honeyLines=new THREE.LineSegments(lineGeo,lineMat);group.add(honeyLines);
+  const faceGeo=new THREE.BufferGeometry();faceGeo.setAttribute('position',new THREE.Float32BufferAttribute(facePositions,3));faceGeo.computeVertexNormals();
+  const faceMat=new THREE.MeshBasicMaterial({color:0x477ed0,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false});
+  const honeyFaces=new THREE.Mesh(faceGeo,faceMat);group.add(honeyFaces);
+  const topPts=[];for(let i=0;i<6;i++){const a=verts[i].clone();const b=verts[(i+1)%6].clone();a.y=height;b.y=height;topPts.push(a,b);}
+  const topMat=new THREE.LineBasicMaterial({color:0xb8d4ff,transparent:true,opacity:0,depthWrite:false});
+  const topLine=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(topPts),topMat);group.add(topLine);
+  group.userData.updateNear=(distanceToEdge)=>{
+    const t=1-THREE.MathUtils.smoothstep(distanceToEdge,7,32);
+    lineMat.opacity=.88*t;faceMat.opacity=.16*t;edgeMat.opacity=.65*t;glowMat.opacity=.3*t;topMat.opacity=.42*t;
+    group.visible=t>.005;
+  };
+  group.userData.updateNear(9999);
   return group;
 }
 
@@ -2234,7 +2269,7 @@ function sendChat(){const inp=$('#chatInput');const msg=inp.value.trim().slice(0
   onChat('me',msg);AudioSys.click();
   if(Net.mode==='host')broadcast({t:'c',id:'host',msg});
   else if(Net.mode==='guest')safeSend(Net.hostConn,{t:'c',msg});
-  if(matchMedia('(pointer:coarse)').matches)$('#chatBar').classList.add('hidden');}
+}
 
 const camGoal=new THREE.Vector3();
 async function enterWorld(randomSpawn){
@@ -2252,7 +2287,7 @@ async function enterWorld(randomSpawn){
   const off=new THREE.Vector3(Math.sin(camYaw)*Math.cos(camPitch),Math.sin(camPitch),Math.cos(camYaw)*Math.cos(camPitch)).multiplyScalar(camDist);
   camera.position.copy(player.pos).add(new THREE.Vector3(0,1,0)).add(off);
   camera.lookAt(player.pos.x,player.pos.y+.95,player.pos.z);
-  gameActive=true;showScreen(null);$('#hud').classList.remove('hidden');
+  gameActive=true;showScreen(null);$('#hud').classList.remove('hidden');$('#chatBar').classList.remove('hidden');
   $('#hudName').textContent=S.pf.name;
   setTimeMode(S.st.time||'day',true);
   AudioSys.init();AudioSys.resume();AudioSys.setAmbient(1);
@@ -2281,7 +2316,7 @@ function _finishLeave(){
   gameActive=false;disposeNet();AudioSys.setAmbient(0);
   Avatars.forEach(a=>a.mgr.dispose());Avatars.clear();bubbles.clear();
   if(localMgr){localMgr.dispose();localMgr=null;}
-  $('#hud').classList.add('hidden');$('#chatBar').classList.add('hidden');$('#emoteBar').classList.add('hidden');
+  $('#hud').classList.add('hidden');$('#emoteBar').classList.add('hidden');
   const cl=document.getElementById('chatLog');if(cl){cl.innerHTML='';cl.classList.remove('hidden');}$('#chatVisibilityBtn').classList.add('on');
   showScreen('scr-title');
 }
@@ -2336,8 +2371,7 @@ function updateGame(dt){
     player.yaw=aLerp(player.yaw,Math.atan2(mx,mz),1-Math.exp(-dt*12));}
   const spd=4.2*mag;
   player.pos.x+=mx*spd*dt;player.pos.z+=mz*spd*dt;
-  const rr0=Math.hypot(player.pos.x,player.pos.z);
-  if(rr0>WORLD_RADIUS-1.2){player.pos.x*=(WORLD_RADIUS-1.2)/rr0;player.pos.z*=(WORLD_RADIUS-1.2)/rr0;}
+  clampToWorldHex(player.pos,1.35);
   player.vy-=20*dt;player.pos.y+=player.vy*dt;
   
   const gh=groundAt(player.pos.x,player.pos.z,player.pos.y);
@@ -2379,7 +2413,7 @@ function updateGame(dt){
     a.mgr.update(dt);});
   updateBubbles(dt);
   if(typeof updateSpatialVoice==='function')updateSpatialVoice();
-  if(worldBoundary)worldBoundary.userData.updateNear(Math.hypot(player.pos.x,player.pos.z));
+  if(worldBoundary)worldBoundary.userData.updateNear(distanceToWorldHex(player.pos));
   
   if(sparkPts)sparkPts.rotation.y+=dt*.005;
   
@@ -2746,11 +2780,11 @@ function getAvatarPosition(id){
 function updateSpatialVoice(){
   remoteAudios.forEach((audio,id)=>{
     const pos=getAvatarPosition(id);
-    if(!pos){audio.volume=1;return;}
+    if(!pos){audio.volume=0;return;}
     const d=player.pos.distanceTo(pos);
     const t=clamp(1-d/VOICE_RADIUS,0,1);
-    // تدرج ناعم، وصفر عند تجاوز مدى 15 وحدة.
-    audio.volume=t<=0?0:Math.pow(t,.72);
+    // لا يُسمع الصوت بعد 15 وحدة؛ ينخفض تدريجياً كلما ابتعد اللاعب.
+    audio.volume=d>=VOICE_RADIUS?0:Math.pow(t,.85);
   });
 }
 function playRemoteAudio(id,stream){
@@ -2971,39 +3005,7 @@ async function trackFaceFrame(){
   }catch(e){console.warn('face tracking frame failed',e);}
   finally{faceTrackBusy=false;}
 }
-async function toggleCam(){
-  AudioSys.click();const vid=$('#localCam');
-  if(camOn){
-    if(localVideoStream){try{localVideoStream.getTracks().forEach(t=>t.stop());}catch(e){}localVideoStream=null;}
-    if(vid){vid.pause();vid.srcObject=null;vid.classList.add('hidden');}
-    camOn=false;faceNeutral=null;faceTarget.active=false;
-    Object.assign(faceTarget,{yaw:0,pitch:0,roll:0,mouth:0,smile:0,blink:0,blinkLeft:0,blinkRight:0});
-    if(localMgr)localMgr.setFaceTracking(null);
-    $('#camBtn').classList.remove('on');toast('تم إغلاق الكاميرا');return;
-  }
-  if(!navigator.mediaDevices?.getUserMedia){toast('الكاميرا تحتاج اتصال HTTPS ومتصفحاً يدعم الوسائط');return;}
-  try{
-    localVideoStream=await navigator.mediaDevices.getUserMedia({
-      video:{facingMode:{ideal:'user'},width:{ideal:640},height:{ideal:480},frameRate:{ideal:24,max:30}},audio:false
-    });
-    vid.srcObject=localVideoStream;vid.classList.remove('hidden');
-    await vid.play().catch(()=>{});camOn=true;faceNeutral=null;lastFaceTrackAt=0;
-    Object.assign(faceSmooth,{yaw:0,pitch:0,roll:0,mouth:0,smile:0,blink:0,blinkLeft:0,blinkRight:0});
-    $('#camBtn').classList.add('on');
-    const tracker=await ensureFaceLandmarker();
-    if(tracker)toast('الكاميرا مفتوحة — تتبع الرأس والملامح يعمل');
-    else if(await ensureFaceDetectorFallback())toast('الكاميرا مفتوحة — تتبع الرأس الأساسي يعمل');
-    else toast('الكاميرا مفتوحة، لكن تتبع الوجه غير مدعوم في هذا المتصفح');
-  }catch(e){
-    if(localVideoStream){try{localVideoStream.getTracks().forEach(t=>t.stop());}catch(err){}localVideoStream=null;}
-    camOn=false;faceTarget.active=false;$('#camBtn').classList.remove('on');
-    const msg=e?.name==='NotAllowedError'?'ارفض المتصفح إذن الكاميرا — فعّل الإذن من إعدادات الموقع':
-      e?.name==='NotFoundError'?'لم يتم العثور على كاميرا':'تعذر فتح الكاميرا — تحقق من الإذن';
-    toast(msg);console.warn('getUserMedia video failed',e);
-  }
-}
 $('#micBtn').onclick=toggleMic;
-$('#camBtn').onclick=toggleCam;
 const _baseUpdateGame=updateGame;
 let _faceTick=0;
 updateGame=function(dt){
