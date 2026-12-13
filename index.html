@@ -89,6 +89,7 @@ input[type=text]:focus{border-color:#5a7aff;background:rgba(255,255,255,.95);box
 #chatToggle{left:56px}
 #micBtn{left:106px}
 #camBtn{left:156px}
+#chatVisibilityBtn{left:206px}
 #chatLog{position:absolute;top:calc(56px + env(safe-area-inset-top));right:10px;left:auto;width:min(260px,48vw);max-height:36vh;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:5px;z-index:28;pointer-events:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin;overscroll-behavior:contain}
 #chatLog .clog{background:rgba(12,18,48,.62);backdrop-filter:blur(8px);border:1px solid rgba(140,160,255,.28);border-radius:12px;padding:6px 10px;color:#e8eeff;font-size:12px;line-height:1.45;word-break:break-word;overflow-wrap:anywhere;box-shadow:0 4px 12px rgba(0,0,0,.25);flex-shrink:0}
 #chatLog .clog b{color:#9ec0ff;font-weight:800;margin-inline-end:4px}
@@ -144,6 +145,7 @@ svg.icon{width:18px;height:18px;fill:currentColor;display:block}
  #chatToggle{left:52px}
  #micBtn{left:100px}
  #camBtn{left:148px}
+ #chatVisibilityBtn{left:196px}
  #chatBar{top:calc(52px + env(safe-area-inset-top));width:min(350px,45vw)}
  #hudTop .chip{font-size:10.5px;padding:3px 8px}
  #btnPause{width:42px;height:42px}
@@ -254,6 +256,9 @@ svg.icon{width:18px;height:18px;fill:currentColor;display:block}
   </button>
   <button id="camBtn" title="الكاميرا" class="hudIconBtn">
     <svg class="icon" viewBox="0 0 24 24"><path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></svg>
+  </button>
+  <button id="chatVisibilityBtn" title="إخفاء سجل الدردشة" class="hudIconBtn" aria-label="إخفاء سجل الدردشة">
+    <svg class="icon" viewBox="0 0 24 24"><path d="M12 5c-5.2 0-9.3 3.2-11 7 1.7 3.8 5.8 7 11 7s9.3-3.2 11-7c-1.7-3.8-5.8-7-11-7zm0 12a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-2.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg>
   </button>
   <div id="chatBar" class="hidden">
     <input type="text" id="chatInput" maxlength="60" placeholder="اكتب رسالتك..">
@@ -1023,34 +1028,83 @@ class VRMRig{
   dispose(){try{this.root.parent&&this.root.parent.remove(this.root);VRMUtils.deepDispose(this.vrm.scene);}catch(e){}}
 }
 
-async function tryLoadVRM(charId){
+async function tryLoadVRM(charId, customBuffer=null, allowLocalCustom=false){
   if(charId === 'custom'){
-    return await loadCustomVRM();
+    if(customBuffer) return await loadVRMFromBuffer(customBuffer);
+    return allowLocalCustom ? await loadCustomVRM() : null;
   }
   const ch = CHARACTERS.find(c => c.id === charId) || CHARACTERS[0];
   return await loadVRMFrom(ch.url);
 }
 
 class RigManager{
-  constructor(pf){this.pf=pf;this.fallback=new FallbackRig(pf);this.vrm=null;
+  constructor(pf,isLocal=false){this.pf=pf;this.isLocal=isLocal;this.fallback=new FallbackRig(pf);this.vrm=null;
     this.current=this.fallback;this.root=this.fallback.root;this.height=this.fallback.height;
-    this.mode='idle';this.spd=1;this.onUpgrade=null;}
-  startUpgrade(){toast('جاري تحميل الشخصية...');tryLoadVRM(this.pf.charId || this.pf.gender || 'human_male').then(vrm=>{
-    if(!vrm){toast('فشل تحميل الشخصية - جاري استخدام الشخصية البسيطة');return;}
-    const newRig=new VRMRig(vrm);
-    newRig.root.position.copy(this.current.root.position);
-    newRig.root.rotation.copy(this.current.root.rotation);
-    newRig.setMode(this.mode,this.spd);
-    if(newRig.calibrate)newRig.calibrate();
-    const parent=this.current.root.parent;
-    if(parent){parent.add(newRig.root);this.current.dispose();}
-    this.current=newRig;this.vrm=newRig;this.root=newRig.root;this.height=newRig.height;
-    if(this.onUpgrade)this.onUpgrade();});}
+    this.mode='idle';this.spd=1;this.onUpgrade=null;this._upgradeToken=0;this._disposed=false;
+    this.facePose=null;this._appliedFaceOffset={x:0,y:0,z:0,active:false};}
+  startUpgrade(customBuffer=null){
+    const token=++this._upgradeToken;
+    const id=this.pf.charId || this.pf.gender || 'boy';
+    if(id!=='custom' || customBuffer || this.isLocal){
+      if(this.isLocal || customBuffer) toast('جاري تحميل الشخصية...');
+    }
+    tryLoadVRM(id,customBuffer,this.isLocal).then(vrm=>{
+      if(this._disposed || token!==this._upgradeToken){if(vrm)try{VRMUtils.deepDispose(vrm.scene);}catch(e){};return;}
+      if(!vrm){if(this.isLocal && id==='custom')toast('تعذر تحميل ملف VRM المحلي');return;}
+      const old=this.current;
+      const newRig=new VRMRig(vrm);
+      newRig.root.position.copy(old.root.position);
+      newRig.root.rotation.copy(old.root.rotation);
+      newRig.setMode(this.mode,this.spd);
+      if(newRig.calibrate)newRig.calibrate();
+      const parent=old.root.parent;
+      if(parent){parent.add(newRig.root);old.dispose();}
+      this.current=newRig;this.vrm=newRig;this.root=newRig.root;this.height=newRig.height;
+      this._appliedFaceOffset={x:0,y:0,z:0,active:false};
+      if(this.onUpgrade)this.onUpgrade();
+    }).catch(e=>console.warn('VRM upgrade failed',e));
+  }
   setMode(m,spd=1){this.mode=m;this.spd=spd||1;this.current.setMode(m,spd);}
   setOnGround(v){if(this.current.setOnGround)this.current.setOnGround(v);}
   setExpression(m,d){if(this.current.setExpression)this.current.setExpression(m,d);}
-  update(dt){this.current.update(dt);}
-  dispose(){try{this.current.dispose();}catch(e){}}
+  setFaceTracking(face){this.facePose=face&&face.active?{
+    active:true,yaw:+face.yaw||0,pitch:+face.pitch||0,roll:+face.roll||0,
+    mouth:+face.mouth||0,smile:+face.smile||0,blink:+face.blink||0,
+    blinkLeft:+face.blinkLeft||0,blinkRight:+face.blinkRight||0
+  }:null;}
+  _head(){return this.current?.bones?.head || this.current?.b?.P?.head || null;}
+  _applyFaceExpressions(f){
+    const rig=this.current;
+    if(rig?.vrm?.expressionManager){
+      const em=rig.vrm.expressionManager;
+      const set=(n,v)=>{try{em.setValue(n,clamp(v,0,1));}catch(e){}};
+      set('aa',f.mouth);set('happy',f.smile);
+      set('blink',f.blink);set('blinkLeft',f.blinkLeft);set('blinkRight',f.blinkRight);
+      set('surprised',f.mouth>.62?Math.min(.75,f.mouth):0);
+    }else if(rig?.setExpression){
+      const mood=f.blink>.72?'blink':(f.mouth>.58?'surprised':(f.smile>.42?(f.mouth>.32?'laugh':'happy'):'normal'));
+      rig.setExpression(mood,.16);
+    }
+  }
+  update(dt){
+    const head=this._head();
+    if(head&&this._appliedFaceOffset.active){
+      head.rotation.x-=this._appliedFaceOffset.x;
+      head.rotation.y-=this._appliedFaceOffset.y;
+      head.rotation.z-=this._appliedFaceOffset.z;
+    }
+    this._appliedFaceOffset={x:0,y:0,z:0,active:false};
+    this.current.update(dt);
+    const f=this.facePose;
+    const h=this._head();
+    if(f&&h){
+      const x=clamp(f.pitch,-.55,.55),y=clamp(f.yaw,-.75,.75),z=clamp(f.roll,-.5,.5);
+      h.rotation.x+=x;h.rotation.y+=y;h.rotation.z+=z;
+      this._appliedFaceOffset={x,y,z,active:true};
+      this._applyFaceExpressions(f);
+    }
+  }
+  dispose(){this._disposed=true;this._upgradeToken++;try{this.current.dispose();}catch(e){}}
 }
 
 function nameTag(name){
@@ -1678,165 +1732,378 @@ function sizePreview(){const el=$('#pvCanvas');const w=el.clientWidth||280,h=el.
   pvCam.aspect=w/h;pvCam.updateProjectionMatrix();}
 function refreshPreview(){if(!pvRenderer)initPreview();
   if(pvMgr){pvScene.remove(pvMgr.root);pvMgr.dispose();}
-  pvMgr=new RigManager(draft);pvScene.add(pvMgr.root);
+  pvMgr=new RigManager(draft,true);pvScene.add(pvMgr.root);
   pvMgr.onUpgrade=()=>{if(pvMgr&&pvScene){const p=pvMgr.root.position.clone();const r=pvMgr.root.rotation.clone();
     pvScene.add(pvMgr.root);pvMgr.root.position.copy(p);pvMgr.root.rotation.copy(r);}};
   pvMgr.startUpgrade();}
 
 const IDP='mojtama-ghoom-v19-';
-const Net={mode:null,peer:null,conns:[],hostConn:null,myId:'host',code:'',cap:4,roomType:'private',isPublic:false};
+const Net={mode:null,peer:null,conns:[],hostConn:null,myId:'host',code:'',cap:4,roomType:'private',isPublic:false,
+  _hostTransferring:false,_reconnecting:false,_isLeaving:false,_peerRetryCount:0,_transferRoster:null,_joinTimeout:null};
 const Avatars=new Map();
 let netTimer=null;
-const safeSend=(c,o)=>{try{if(c&&c.open)c.send(o);}catch(e){}};
+const safeSend=(c,o)=>{try{if(c&&c.open){c.send(o);return true;}}catch(e){console.warn('send failed',e);}return false;};
 const broadcast=(o,ex)=>{for(const c of Net.conns)if(c!==ex)safeSend(c,o);};
 const genCode=()=>{const ch='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<4;i++)s+=ch[Math.floor(Math.random()*ch.length)];return s;};
-const localState=()=>({t:'s',id:Net.myId,x:+player.pos.x.toFixed(2),y:+player.pos.y.toFixed(2),z:+player.pos.z.toFixed(2),ry:+player.yaw.toFixed(2),m:player.mode});
-function addAvatar(id,pf){if(Avatars.has(id))return;
-  const mgr=new RigManager(pf);scene.add(mgr.root);
-  mgr.root.position.set(0,-6,0);
-  addTag(mgr,pf.name);
+const remoteVrmKey=id=>'remote_vrm_'+String(id).replace(/[^a-zA-Z0-9_-]/g,'_');
+const remoteVrmBuffers=new Map();
+const incomingVrmTransfers=new Map();
+const VRM_CHUNK_SIZE=12*1024;
+const vrmSendQueues=new WeakMap();
+const localState=()=>({
+  t:'s',id:Net.myId,x:+player.pos.x.toFixed(2),y:+player.pos.y.toFixed(2),z:+player.pos.z.toFixed(2),
+  ry:+player.yaw.toFixed(2),m:player.mode,
+  h:(typeof faceTarget!=='undefined'&&camOn&&faceTarget.active)?{
+    active:true,yaw:+faceTarget.yaw.toFixed(3),pitch:+faceTarget.pitch.toFixed(3),roll:+faceTarget.roll.toFixed(3),
+    mouth:+faceTarget.mouth.toFixed(2),smile:+faceTarget.smile.toFixed(2),blink:+faceTarget.blink.toFixed(2),
+    blinkLeft:+faceTarget.blinkLeft.toFixed(2),blinkRight:+faceTarget.blinkRight.toFixed(2)
+  }:null
+});
+function addAvatar(id,pf){
+  if(Avatars.has(id)||!pf)return;
+  const mgr=new RigManager(pf,false);scene.add(mgr.root);
+  mgr.root.position.set(0,-6,0);addTag(mgr,pf.name);
   const entry={mgr,pf,target:new THREE.Vector3(0,-6,0),prev:new THREE.Vector3(0,-6,0),tYaw:0,mode:'idle',first:true};
   mgr.onUpgrade=()=>{addTag(mgr,pf.name);};
-  Avatars.set(id,entry);updateRoomChip();mgr.startUpgrade();}
+  Avatars.set(id,entry);updateRoomChip();
+  mgr.startUpgrade();
+  if(pf.charId==='custom')hydrateRemoteVRM(id,entry);
+}
 function removeAvatar(id){const a=Avatars.get(id);if(!a)return;
   a.mgr.dispose();Avatars.delete(id);bubbles.delete(id);updateRoomChip();}
-function applyState(id,x,y,z,ry,m){const a=Avatars.get(id);if(!a)return;
-  a.target.set(x,y,z);a.tYaw=ry;a.mode=m;}
+function applyState(id,x,y,z,ry,m,h=null){
+  const a=Avatars.get(id);if(!a)return;
+  a.target.set(x,y,z);a.tYaw=ry;a.mode=m;
+  a.mgr.setFaceTracking(h);
+}
 function applyRoster(list){const ids=new Set();
-  for(const e of list){if(e.id===Net.myId)continue;ids.add(e.id);if(!Avatars.has(e.id))addAvatar(e.id,e.pf);}
-  for(const id of [...Avatars.keys()])if(!ids.has(id))removeAvatar(id);}
+  for(const e of (list||[])){if(!e||!e.id||e.id===Net.myId)continue;ids.add(e.id);if(!Avatars.has(e.id))addAvatar(e.id,e.pf);}
+  for(const id of [...Avatars.keys()])if(!ids.has(id))removeAvatar(id);
+}
 function requireProfile(cb){if(S.pf){cb();return;}pendingCb=cb;toast('أنشئ ملفك أولاً');openProfile();}
 let pendingCb=null;
 let selectedRoomType='private';
+
+async function hydrateRemoteVRM(id,entry=Avatars.get(id)){
+  try{
+    const buffer=remoteVrmBuffers.get(id)||await getCachedVRM(remoteVrmKey(id));
+    if(buffer&&entry&&Avatars.get(id)===entry&&entry.pf?.charId==='custom'){
+      remoteVrmBuffers.set(id,buffer);entry.mgr.startUpgrade(buffer);
+    }
+  }catch(e){console.warn('remote VRM cache read',e);}
+}
+function asArrayBuffer(data){
+  if(data instanceof ArrayBuffer)return data;
+  if(ArrayBuffer.isView(data))return data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength);
+  if(data&&data.buffer instanceof ArrayBuffer)return data.buffer;
+  return null;
+}
+async function sendVrmBufferNow(conn,ownerId,rawBuffer){
+  const buffer=asArrayBuffer(rawBuffer);
+  if(!buffer||!conn?.open||buffer.byteLength<1||buffer.byteLength>30*1024*1024)return false;
+  const total=Math.ceil(buffer.byteLength/VRM_CHUNK_SIZE);
+  if(!safeSend(conn,{t:'vrm_start',id:ownerId,size:buffer.byteLength,total}))return false;
+  for(let i=0;i<total;i++){
+    if(!conn.open)return false;
+    const from=i*VRM_CHUNK_SIZE;
+    try{conn.send({t:'vrm_chunk',id:ownerId,n:i,data:buffer.slice(from,Math.min(from+VRM_CHUNK_SIZE,buffer.byteLength))});}
+    catch(e){console.warn('VRM chunk send failed',e);return false;}
+    if(i%8===7)await new Promise(resolve=>setTimeout(resolve,0));
+  }
+  return safeSend(conn,{t:'vrm_end',id:ownerId});
+}
+function sendVrmBuffer(conn,ownerId,rawBuffer){
+  if(!conn)return Promise.resolve(false);
+  const previous=vrmSendQueues.get(conn)||Promise.resolve(true);
+  const task=previous.catch(()=>false).then(()=>sendVrmBufferNow(conn,ownerId,rawBuffer));
+  vrmSendQueues.set(conn,task.catch(()=>false));
+  return task;
+}
+async function sendAvailableVrmAssets(conn){
+  if(!conn?.open)return;
+  try{
+    if(S.pf?.charId==='custom'){
+      const own=await getCachedVRM(CUSTOM_VRM_KEY);
+      if(own&&conn.open)await sendVrmBuffer(conn,'host',own);
+    }
+    for(const [id,entry] of Avatars.entries()){
+      if(!conn.open)break;
+      if(entry.pf?.charId!=='custom')continue;
+      let buffer=remoteVrmBuffers.get(id);
+      if(!buffer)buffer=await getCachedVRM(remoteVrmKey(id));
+      if(buffer){remoteVrmBuffers.set(id,buffer);await sendVrmBuffer(conn,id,buffer);}
+    }
+  }catch(e){console.warn('send available VRM assets',e);}
+}
+async function finishIncomingVrm(ownerId,buffer,conn,isHost){
+  if(!buffer||buffer.byteLength<1||buffer.byteLength>30*1024*1024)return;
+  let targetId=ownerId;
+  if(isHost){
+    targetId=conn?.pid;
+    if(!targetId||conn?.pf?.charId!=='custom')return;
+  }else{
+    const entry=targetId==='host'?null:Avatars.get(targetId);
+    if(targetId!=='host'&&(!entry||entry.pf?.charId!=='custom'))return;
+    if(targetId==='host'&&Avatars.get('host')?.pf?.charId!=='custom')return;
+  }
+  remoteVrmBuffers.set(targetId,buffer);
+  await cacheVRM(remoteVrmKey(targetId),buffer);
+  const avatar=Avatars.get(targetId);
+  if(avatar&&avatar.pf?.charId==='custom')avatar.mgr.startUpgrade(buffer);
+  if(isHost){
+    for(const c of Net.conns){if(c!==conn&&c.open)sendVrmBuffer(c,targetId,buffer);}
+  }
+}
+function handleVrmPacket(conn,d,isHost){
+  if(!d||!['vrm_start','vrm_chunk','vrm_end'].includes(d.t))return false;
+  const ownerId=isHost?(conn?.pid||''):(String(d.id||''));
+  if(!ownerId)return true;
+  if(d.t==='vrm_start'){
+    const size=Number(d.size),total=Number(d.total);
+    if(!Number.isFinite(size)||size<1||size>30*1024*1024||!Number.isInteger(total)||total<1||total>3000){incomingVrmTransfers.delete(ownerId);return true;}
+    if(isHost&&conn?.pf?.charId!=='custom')return true;
+    incomingVrmTransfers.set(ownerId,{size,total,chunks:[],received:0,conn,isHost,next:0});
+    return true;
+  }
+  const transfer=incomingVrmTransfers.get(ownerId);if(!transfer||transfer.conn!==conn)return true;
+  if(d.t==='vrm_chunk'){
+    const chunk=asArrayBuffer(d.data);if(!chunk||Number(d.n)!==transfer.next){incomingVrmTransfers.delete(ownerId);return true;}
+    if(transfer.received+chunk.byteLength>transfer.size){incomingVrmTransfers.delete(ownerId);return true;}
+    transfer.chunks.push(new Uint8Array(chunk));transfer.received+=chunk.byteLength;transfer.next++;
+    return true;
+  }
+  if(d.t==='vrm_end'){
+    incomingVrmTransfers.delete(ownerId);
+    if(transfer.received!==transfer.size||transfer.next!==transfer.total){console.warn('Incomplete VRM transfer',ownerId);return true;}
+    const joined=new Uint8Array(transfer.size);let offset=0;
+    for(const chunk of transfer.chunks){joined.set(chunk,offset);offset+=chunk.byteLength;}
+    finishIncomingVrm(ownerId,joined.buffer,conn,isHost).catch(e=>console.warn('VRM install failed',e));
+    return true;
+  }
+  return true;
+}
+async function sendMyCustomVrmToHost(){
+  if(Net.mode!=='guest'||!Net.hostConn?.open||S.pf?.charId!=='custom')return;
+  try{const buffer=await getCachedVRM(CUSTOM_VRM_KEY);if(buffer&&Net.hostConn?.open)await sendVrmBuffer(Net.hostConn,Net.myId,buffer);}
+  catch(e){console.warn('send own VRM',e);}
+}
 function createRoom(cap){
   if(!window.Peer){toast('خدمة الاتصال غير متوفرة');return;}
   requireProfile(()=>{
     Net.mode='host';Net.myId='host';Net.code=genCode();Net.cap=cap;
     Net.roomType=selectedRoomType;Net.isPublic=(selectedRoomType==='public');
+    Net._hostTransferring=false;Net._reconnecting=false;Net._isLeaving=false;Net._peerRetryCount=0;
     showOverlay(`<div class="card center" style="margin:0"><h2>جارٍ إنشاء غرفتك..</h2></div>`);
     enterWorld(false).then(ok=>{if(ok)openLobby();});
-    startPeer();});}
+    startPeer();
+  });
+}
 function startPeer(){
-  const peer=new Peer(IDP+Net.code);Net.peer=peer;
-  peer.on('open',()=>{publishRoomState();setupPeerMedia(peer);});
+  if(!window.Peer||!Net.code||Net.mode!=='host')return;
+  const attemptCode=Net.code;
+  let peer;
+  try{peer=new Peer(IDP+attemptCode,{debug:1});}catch(e){console.warn('Peer creation',e);setTimeout(()=>startPeer(),1000);return;}
+  Net.peer=peer;setupPeerMedia(peer);
+  peer.on('open',id=>{
+    if(Net.peer!==peer||Net.code!==attemptCode)return;
+    Net._peerRetryCount=0;Net._hostTransferring=false;Net._reconnecting=false;
+    publishRoomState();updateRoomChip();
+    console.log('Room host ready',id);
+  });
+  peer.on('disconnected',()=>{
+    if(Net.peer!==peer||peer.destroyed)return;
+    setTimeout(()=>{if(Net.peer===peer&&!peer.destroyed&&peer.disconnected){try{peer.reconnect();}catch(e){console.warn('peer reconnect',e);}}},1200);
+  });
   peer.on('error',e=>{
-    // لا تُغلق الغرفة بسبب أخطاء الميديا/الشبكة العابرة
+    if(Net.peer!==peer)return;
     if(e.type==='unavailable-id'){
-      Net.code=genCode();updateRoomChip();
-      const lc=$('#lobbyCode');if(lc)lc.textContent=Net.code;
       try{peer.destroy();}catch{}
-      setTimeout(startPeer,300);return;}
-    if(e.type==='peer-unavailable' || e.type==='network' || e.type==='disconnected' || e.type==='server-error'){
-      console.warn('peer error', e.type);
+      Net.peer=null;
+      if(Net._hostTransferring||Net._reconnecting){
+        Net._peerRetryCount++;
+        const delay=Math.min(3000,600+Net._peerRetryCount*250);
+        console.warn('Room ID still occupied; retrying same room code',attemptCode);
+        setTimeout(()=>{if(Net.mode==='host'&&Net.code===attemptCode)startPeer();},delay);
+      }else{
+        Net.code=genCode();Net._peerRetryCount=0;
+        updateRoomChip();const lc=$('#lobbyCode');if(lc)lc.textContent=Net.code;
+        setTimeout(()=>{if(Net.mode==='host')startPeer();},350);
+      }
       return;
     }
-    console.warn('peer error', e.type||e);
+    console.warn('host peer error',e.type||e);
   });
   peer.on('connection',conn=>{
     conn.on('data',d=>hostData(conn,d));
     conn.on('close',()=>{
+      if(Net._hostTransferring||Net._isLeaving)return;
       if(conn.pid){
         const i=Net.conns.indexOf(conn);if(i>-1)Net.conns.splice(i,1);
-        removeAvatar(conn.pid);broadcast({t:'leave',id:conn.pid});updateRoomChip();
-        if(conn.peer) stopMediaCall(conn.peer);
+        removeAvatar(conn.pid);remoteVrmBuffers.delete(conn.pid);incomingVrmTransfers.delete(conn.pid);
+        broadcast({t:'leave',id:conn.pid});updateRoomChip();
+        if(conn.peer)stopMediaCall(conn.peer);
       }
     });
-    conn.on('error',()=>{});
+    conn.on('error',e=>console.warn('data connection error',e));
   });
-  setupPeerMedia(peer);
 }
 function hostData(conn,d){
+  if(handleVrmPacket(conn,d,true))return;
   if(d.t==='hello'){
-    if(Net.conns.length>=Net.cap-1){safeSend(conn,{t:'full'});setTimeout(()=>{try{conn.close();}catch{}},400);return;}
-    const id = 'p_' + Date.now().toString(36) + Math.random().toString(36).substring(2, 6);
-    conn.pid=id;conn.pf=d.pf;
-    Net.conns.push(conn);addAvatar(id,d.pf);AudioSys.pop();toast('انضم '+d.pf.name);
+    if(conn.pid)return;
+    const incomingPf=d.pf||{name:'لاعب',charId:'boy',gender:'boy'};
+    const previousId=String(d.previousId||'');
+    const expected=Net._transferRoster?.get(previousId);
+    const reuseId=!!(expected&&expected.name===incomingPf.name&&expected.charId===incomingPf.charId);
+    const reservedSeats=Net._transferRoster?.size||0;
+    if(Net.conns.length>=Net.cap-1||(!reuseId&&Net.conns.length+reservedSeats>=Net.cap-1)){safeSend(conn,{t:'full'});setTimeout(()=>{try{conn.close();}catch{}},400);return;}
+    const id=reuseId?previousId:('p_'+Date.now().toString(36)+Math.random().toString(36).substring(2,6));
+    if(reuseId)Net._transferRoster.delete(previousId);
+    conn.pid=id;conn.pf=incomingPf;
+    Net.conns.push(conn);if(!Avatars.has(id))addAvatar(id,conn.pf);AudioSys.pop();toast('انضم '+(conn.pf.name||'لاعب'));
+    if(Avatars.has(id)&&Avatars.get(id).pf?.charId==='custom')hydrateRemoteVRM(id,Avatars.get(id));
     const roster=[{id:'host',pf:S.pf},...Net.conns.map(c=>({id:c.pid,pf:c.pf}))];
-    safeSend(conn,{t:'welcome',id,roster});
-    broadcast({t:'join',id,pf:d.pf},conn);updateRoomChip();
+    safeSend(conn,{t:'welcome',id,roster,roomType:Net.roomType,cap:Net.cap,code:Net.code});
+    broadcast({t:'join',id,pf:conn.pf},conn);updateRoomChip();
     const lc=$('#lobbyCount');if(lc)lc.textContent=`اللاعبون: ${Net.conns.length+1} / ${Net.cap}`;
-    // إذا المايك مفتوح اتصل بالصوت مع اللاعب الجديد
-    if(micOn && localStream && conn.peer) setTimeout(()=>callPeerSafe(conn.peer, id), 400);
+    sendAvailableVrmAssets(conn);
+    if(conn.pf?.charId==='custom')safeSend(conn,{t:'vrm_request',id});
+    if(conn.peer)setTimeout(()=>callPeerSafe(conn.peer,id,true),500);
   }else if(d.t==='s'){
-    applyState(conn.pid,d.x,d.y,d.z,d.ry,d.m);
-    broadcast({t:'s',id:conn.pid,x:d.x,y:d.y,z:d.z,ry:d.ry,m:d.m},conn);
+    applyState(conn.pid,d.x,d.y,d.z,d.ry,d.m,d.h||null);
+    broadcast({t:'s',id:conn.pid,x:d.x,y:d.y,z:d.z,ry:d.ry,m:d.m,h:d.h||null},conn);
   }else if(d.t==='c'){broadcast({t:'c',id:conn.pid,msg:d.msg},conn);onChat(conn.pid,d.msg);
   }else if(d.t==='e'){broadcast({t:'e',id:conn.pid,m:d.m},conn);onEmote(conn.pid,d.m);
   }else if(d.t==='mic'){
-    if(d.on && micOn && localStream && conn.peer) setTimeout(()=>callPeerSafe(conn.peer, conn.pid), 200);
+    if(conn.peer)setTimeout(()=>callPeerSafe(conn.peer,conn.pid,true),150);
   }
+}
+let transferReconnectTimer=null;
+let transferReconnectAttempts=0;
+function clearJoinTimeout(){if(Net._joinTimeout){clearTimeout(Net._joinTimeout);Net._joinTimeout=null;}}
+function scheduleTransferredReconnect(code,delay=2400){
+  clearJoinTimeout();
+  if(transferReconnectTimer)clearTimeout(transferReconnectTimer);
+  transferReconnectTimer=setTimeout(()=>{
+    transferReconnectTimer=null;
+    if(Net.mode!=='guest'||!gameActive||!Net._hostTransferring)return;
+    transferReconnectAttempts++;
+    if(transferReconnectAttempts>15){toast('تعذر الوصول للمضيف الجديد؛ بقيت في العالم دون اتصال');Net._hostTransferring=false;Net._reconnecting=false;return;}
+    const oldConn=Net.hostConn;Net.hostConn=null;
+    try{oldConn&&oldConn.close();}catch(e){}
+    const oldPeer=Net.peer;Net.peer=null;
+    try{oldPeer&&oldPeer.destroy();}catch(e){}
+    joinRoom(code);
+  },delay);
 }
 function joinRoom(code){
   if(!window.Peer){toast('خدمة الاتصال غير متوفرة');return;}
   requireProfile(()=>{
-    Net.mode='guest';
-    showOverlay(`<div class="card center" style="margin:0"><h2>جارٍ الاتصال..</h2>
-      <button class="btn ghost small" id="ovCancel">إلغاء</button></div>`);
-    $('#ovCancel').onclick=()=>{disposeNet();hideOverlay();};
-    const peer=new Peer();Net.peer=peer;
+    Net.mode='guest';Net.code=code;Net._isLeaving=false;
+    showOverlay(`<div class="card center" style="margin:0"><h2>جارٍ الاتصال..</h2><button class="btn ghost small" id="ovCancel">إلغاء</button></div>`);
+    $('#ovCancel').onclick=()=>{Net._hostTransferring=false;Net._reconnecting=false;disposeNet();hideOverlay();};
+    let peer;
+    try{peer=new Peer({debug:1});}catch(e){toast('تعذر إنشاء اتصال');return;}
+    Net.peer=peer;
     peer.on('open',()=>{
+      if(Net.peer!==peer)return;
       setupPeerMedia(peer);
-      const conn=peer.connect(IDP+code,{reliable:true});Net.hostConn=conn;
-      const tmo=setTimeout(()=>{toast('انتهت مهلة الاتصال');disposeNet();hideOverlay();},12000);
-      conn.on('open',()=>{clearTimeout(tmo);safeSend(conn,{t:'hello',pf:S.pf});});
-      conn.on('data',d=>guestData(d));
+      const conn=peer.connect(IDP+code,{reliable:true,serialization:'binary'});Net.hostConn=conn;
+      let welcomed=false;
+      const tmo=setTimeout(()=>{
+        if(Net._joinTimeout===tmo)Net._joinTimeout=null;
+        if(welcomed)return;
+        if(Net._hostTransferring||Net._reconnecting){console.warn('Waiting for transferred host',code);scheduleTransferredReconnect(code,900);return;}
+        toast('انتهت مهلة الاتصال');disposeNet();hideOverlay();
+      },25000);
+      Net._joinTimeout=tmo;
+      conn.on('open',()=>{if(Net.hostConn===conn)safeSend(conn,{t:'hello',pf:S.pf,previousId:Net.myId});});
+      conn.on('data',d=>{if(Net.hostConn===conn)guestData(d);});
       conn.on('close',()=>{
-        clearTimeout(tmo);
-        // أثناء نقل الاستضافة لا نخرج فوراً
-        if(Net._hostTransferring) return;
+        clearTimeout(tmo);if(Net._joinTimeout===tmo)Net._joinTimeout=null;
+        if(Net.hostConn!==conn)return;
+        Net.hostConn=null;
+        if(Net._hostTransferring||Net._reconnecting){scheduleTransferredReconnect(code,2100);return;}
         if(gameActive){toast('انقطع الاتصال');leaveWorld();}
         else{hideOverlay();disposeNet();}
       });
-      conn.on('error',()=>{});});
+      conn.on('error',e=>{
+        clearTimeout(tmo);if(Net._joinTimeout===tmo)Net._joinTimeout=null;
+        if(Net.hostConn!==conn)return;
+        console.warn('guest data connection error',e);
+        if(e?.type==='peer-unavailable'){
+          clearTimeout(tmo);
+          if(Net._hostTransferring||Net._reconnecting)scheduleTransferredReconnect(code,1800);
+          else toast('الغرفة غير متاحة حالياً');
+        }
+      });
+      const markWelcomed=()=>{welcomed=true;clearTimeout(tmo);if(Net._joinTimeout===tmo)Net._joinTimeout=null;};
+      conn.__markWelcomed=markWelcomed;
+    });
+    peer.on('disconnected',()=>{
+      if(Net.peer!==peer||peer.destroyed)return;
+      setTimeout(()=>{if(Net.peer===peer&&!peer.destroyed&&peer.disconnected){try{peer.reconnect();}catch(e){console.warn('guest reconnect',e);}}},1200);
+    });
     peer.on('error',e=>{
+      console.warn('guest peer error',e.type||e);
       if(e.type==='peer-unavailable'){
-        toast('الغرفة غير موجودة — تأكد من الكود');
-        hideOverlay();disposeNet();
-      } else {
-        console.warn('guest peer error', e.type||e);
+        if(Net._hostTransferring||Net._reconnecting)scheduleTransferredReconnect(code,1800);
+        else{toast('الغرفة غير موجودة — تأكد من الكود');hideOverlay();disposeNet();}
       }
-    });});}
+    });
+  });
+}
 function guestData(d){
-  if(d.t==='welcome'){Net.myId=d.id;hideOverlay();enterWorld(true).then(ok=>{if(ok){applyRoster(d.roster);updateRoomChip(); if(micOn) setTimeout(startVoiceWithAllPeers, 500);}});AudioSys.pop();
+  if(handleVrmPacket(Net.hostConn,d,false))return;
+  if(d.t==='welcome'){
+    Net.myId=d.id;Net.roomType=d.roomType||Net.roomType;Net.cap=d.cap||Net.cap;Net.code=d.code||Net.code;
+    Net._hostTransferring=false;Net._reconnecting=false;transferReconnectAttempts=0;
+    if(transferReconnectTimer){clearTimeout(transferReconnectTimer);transferReconnectTimer=null;}
+    try{Net.hostConn?.__markWelcomed?.();}catch(e){}
+    hideOverlay();
+    const afterEnter=()=>{applyRoster(d.roster||[]);updateRoomChip();};
+    if(gameActive)afterEnter();
+    else enterWorld(true).then(ok=>{if(ok)afterEnter();});
+    AudioSys.pop();
   }else if(d.t==='roster'){applyRoster(d.roster);
-  }else if(d.t==='join'){addAvatar(d.id,d.pf);AudioSys.pop();toast('انضم '+d.pf.name);
-  }else if(d.t==='leave'){removeAvatar(d.id);
+  }else if(d.t==='join'){addAvatar(d.id,d.pf);AudioSys.pop();toast('انضم '+(d.pf?.name||'لاعب'));
+  }else if(d.t==='leave'){removeAvatar(d.id);remoteVrmBuffers.delete(d.id);
   }else if(d.t==='full'){toast('الغرفة ممتلئة');hideOverlay();disposeNet();
-  }else if(d.t==='s'){applyState(d.id,d.x,d.y,d.z,d.ry,d.m);
+  }else if(d.t==='s'){applyState(d.id,d.x,d.y,d.z,d.ry,d.m,d.h||null);
   }else if(d.t==='c'){onChat(d.id,d.msg);
   }else if(d.t==='e'){onEmote(d.id,d.m);
-  }else if(d.t==='mic'){ if(d.on && micOn) setTimeout(startVoiceWithAllPeers, 200); }
-  else if(d.t==='host_transfer'){
-    // أنت المضيف الجديد — أغلق اتصال الضيف وافتح كمضيف بنفس الكود
-    Net._hostTransferring = true;
+  }else if(d.t==='vrm_request'){
+    if(d.id===Net.myId)sendMyCustomVrmToHost();
+  }else if(d.t==='mic'){
+    // المضيف هو الطرف الوحيد الذي يبدأ مكالمة WebRTC؛ الضيف يجيب عليها فقط.
+  }else if(d.t==='host_transfer'){
+    Net._hostTransferring=true;Net._reconnecting=true;
     toast('أصبحت المضيف الجديد');
-    const code=d.code, cap=d.cap||4;
-    const oldRoster=(d.roster||[]).filter(e=>e.id!==d.newHostId && e.id!=='host');
-    try{Net.hostConn&&Net.hostConn.close();}catch{}
-    Net.hostConn=null;
-    try{Net.peer&&Net.peer.destroy();}catch{}
-    Net.peer=null;
-    Net.mode='host';Net.myId='host';Net.code=code;Net.cap=cap;
-    Net.roomType='public';Net.isPublic=true;
-    Net.conns=[];
-    // أعد بناء الأفاتارات بدون المضيف القديم
-    for(const id of [...Avatars.keys()]) removeAvatar(id);
-    oldRoster.forEach(e=>{ if(e.id!==Net.myId) addAvatar(e.id,e.pf); });
+    const code=d.code||Net.code,cap=d.cap||4;
+    const oldRoster=(d.roster||[]).filter(e=>e.id!==d.newHostId&&e.id!=='host');
+    stopNetLoop();closeMediaCallsOnly();clearJoinTimeout();
+    const oldConn=Net.hostConn;Net.hostConn=null;
+    try{oldConn&&oldConn.close();}catch{}
+    const oldPeer=Net.peer;Net.peer=null;
+    try{oldPeer&&oldPeer.destroy();}catch{}
+    Net.mode='host';Net.myId='host';Net.code=code;Net.cap=cap;Net.roomType='public';Net.isPublic=true;
+    Net.conns=[];Net._isLeaving=false;Net._transferRoster=new Map(oldRoster.map(e=>[e.id,e.pf]));
+    for(const id of [...Avatars.keys()])removeAvatar(id);
+    oldRoster.forEach(e=>{if(e.id!==Net.myId)addAvatar(e.id,e.pf);});
     setTimeout(()=>{
-      startPeer();
-      updateRoomChip();
-      Net._hostTransferring = false;
-      if(micOn) setTimeout(startVoiceWithAllPeers,600);
-    },700);
+      if(Net.mode!=='host'||Net.code!==code)return;
+      startPeer();updateRoomChip();
+    },2500);
   }else if(d.t==='host_changed'){
-    Net._hostTransferring = true;
+    Net._hostTransferring=true;Net._reconnecting=true;
     toast('تغيّر المضيف — جاري إعادة الاتصال');
     const code=d.code||Net.code;
-    try{Net.hostConn&&Net.hostConn.close();}catch{}
-    Net.hostConn=null;
-    try{Net.peer&&Net.peer.destroy();}catch{}
-    Net.peer=null;
-    setTimeout(()=>{ Net._hostTransferring = false; joinRoom(code); },900);
+    stopNetLoop();closeMediaCallsOnly();clearJoinTimeout();
+    const oldConn=Net.hostConn;Net.hostConn=null;
+    try{oldConn&&oldConn.close();}catch{}
+    const oldPeer=Net.peer;Net.peer=null;
+    try{oldPeer&&oldPeer.destroy();}catch{}
+    scheduleTransferredReconnect(code,2700);
   }
 }
 function startNetLoop(){stopNetLoop();
@@ -1845,13 +2112,14 @@ function startNetLoop(){stopNetLoop();
     else if(Net.mode==='guest')safeSend(Net.hostConn,st);},80);}
 function stopNetLoop(){if(netTimer){clearInterval(netTimer);netTimer=null;}}
 function disposeNet(){
-  unregisterRoom();
-  stopNetLoop();
-  try{if(typeof stopAllVoice==='function') stopAllVoice();}catch(e){}
-  try{Net.hostConn&&Net.hostConn.close();}catch{}
+  unregisterRoom();stopNetLoop();Net._isLeaving=true;
+  try{if(typeof stopAllVoice==='function')stopAllVoice();}catch(e){}
+  const oldHostConn=Net.hostConn;Net.hostConn=null;try{oldHostConn&&oldHostConn.close();}catch{}
   Net.conns.forEach(c=>{try{c.close();}catch{}});Net.conns=[];
-  try{Net.peer&&Net.peer.destroy();}catch{}
-  Net.peer=null;Net.mode=null;Net.hostConn=null;Net.code='';}
+  const oldPeer=Net.peer;Net.peer=null;try{oldPeer&&oldPeer.destroy();}catch{}
+  Net.mode=null;Net.code='';
+  incomingVrmTransfers.clear();remoteVrmBuffers.clear();Net._transferRoster=null;clearJoinTimeout();Net._reconnecting=false;Net._hostTransferring=false;Net._isLeaving=false;transferReconnectAttempts=0;if(transferReconnectTimer){clearTimeout(transferReconnectTimer);transferReconnectTimer=null;}
+}
 
 const bubbles=new Map();
 function spawnBubble(id,msg){
@@ -1910,7 +2178,7 @@ const camGoal=new THREE.Vector3();
 async function enterWorld(randomSpawn){
   if(!renderer)initGame();applyQuality();
   if(localMgr){localMgr.dispose();}
-  localMgr=new RigManager(S.pf);scene.add(localMgr.root);addTag(localMgr,S.pf.name);
+  localMgr=new RigManager(S.pf,true);scene.add(localMgr.root);addTag(localMgr,S.pf.name);
   localMgr.onUpgrade=()=>{
     addTag(localMgr,S.pf.name);
     const badge=$('#vrmBadge');badge.classList.add('show');
@@ -1930,23 +2198,20 @@ async function enterWorld(randomSpawn){
   const h=$('#hintSwipe');h.classList.remove('hidden');setTimeout(()=>h.classList.add('hidden'),3800);
   return true;}
 function leaveWorld(){
-  // نقل الاستضافة في الغرف العامة قبل الخروج
-  if(Net.mode==='host' && (Net.roomType==='public' || Net.isPublic) && Net.conns.length>0){
-    try{
-      const next = Net.conns[0];
-      if(next && next.open){
-        const roster=[{id:'host',pf:S.pf},...Net.conns.map(c=>({id:c.pid,pf:c.pf}))];
+  // نقل الاستضافة في الغرف العامة: نرسل التعليمات أولاً ثم نمنح القنوات وقتاً كافياً للتسليم.
+  if(Net.mode==='host'&&(Net.roomType==='public'||Net.isPublic)&&Net.conns.some(c=>c&&c.open)){
+    const next=Net.conns.find(c=>c&&c.open);
+    if(next){
+      Net._hostTransferring=true;Net._isLeaving=true;
+      try{
+        const roster=[{id:'host',pf:S.pf},...Net.conns.filter(c=>c&&c.open).map(c=>({id:c.pid,pf:c.pf}))];
         safeSend(next,{t:'host_transfer',code:Net.code,cap:Net.cap,roomType:'public',roster,newHostId:next.pid});
-        // أخبر الباقين بالانتقال
-        for(const c of Net.conns){
-          if(c!==next) safeSend(c,{t:'host_changed',code:Net.code,newHostPeer:next.peer});
-        }
-        toast('تم نقل الاستضافة');
-      }
-    }catch(e){console.warn('host transfer',e);}
-    // أعطِ وقتاً قصيراً لاستلام الرسالة قبل إغلاق الاتصال
-    setTimeout(()=>{_finishLeave();},450);
-    return;
+        for(const c of Net.conns){if(c!==next&&c&&c.open)safeSend(c,{t:'host_changed',code:Net.code});}
+        toast('تم إرسال نقل الاستضافة');
+      }catch(e){console.warn('host transfer',e);}
+      setTimeout(()=>_finishLeave(),1800);
+      return;
+    }
   }
   _finishLeave();
 }
@@ -1955,13 +2220,13 @@ function _finishLeave(){
   Avatars.forEach(a=>a.mgr.dispose());Avatars.clear();bubbles.clear();
   if(localMgr){localMgr.dispose();localMgr=null;}
   $('#hud').classList.add('hidden');$('#chatBar').classList.add('hidden');$('#emoteBar').classList.add('hidden');
-  const cl=document.getElementById('chatLog');if(cl)cl.innerHTML='';
+  const cl=document.getElementById('chatLog');if(cl){cl.innerHTML='';cl.classList.remove('hidden');}$('#chatVisibilityBtn').classList.remove('on');
   showScreen('scr-title');
 }
 function updateRoomChip(){const chip=$('#roomChip');
   if(!Net.mode){chip.classList.add('hidden');return;}
   chip.classList.remove('hidden');
-  const n=Net.mode==='host'?Net.conns.length+1:Avatars.size+1;
+  const n=Net.mode==='host'?Math.max(Net.conns.length,Avatars.size)+1:Avatars.size+1;
   chip.innerHTML=`<span class="dot"></span> غرفة <b dir="ltr">${Net.code}</b> &nbsp; ${n}/${Net.cap}`;
   if(Net.mode==='host') publishRoomState();
 }
@@ -2038,9 +2303,8 @@ function updateGame(dt){
     localMgr.root.position.copy(player.pos);
     localMgr.root.rotation.y=player.yaw;
     localMgr.setMode(player.mode,mag);
+    localMgr.setFaceTracking(camOn&&faceTarget.active?faceTarget:null);
     localMgr.update(dt);
-    // تتبع الوجه يُطبَّق بعد الأنيميشن حتى لا يُلغى
-    if(camOn) applyFaceAfterAnim();
   }
   const k=1-Math.exp(-dt*10);
   Avatars.forEach(a=>{
@@ -2327,6 +2591,7 @@ $('#btnSavePf').onclick=async ()=>{
 
 $('#chatToggle').onclick=()=>{AudioSys.click();const b=$('#chatBar');b.classList.toggle('hidden');
   if(!b.classList.contains('hidden'))setTimeout(()=>$('#chatInput').focus(),80);};
+$('#chatVisibilityBtn').onclick=()=>{AudioSys.click();const log=$('#chatLog');log.classList.toggle('hidden');const hidden=log.classList.contains('hidden');$('#chatVisibilityBtn').classList.toggle('on',!hidden);$('#chatVisibilityBtn').title=hidden?'إظهار سجل الدردشة':'إخفاء سجل الدردشة';$('#chatVisibilityBtn').setAttribute('aria-label',$('#chatVisibilityBtn').title);};
 $('#chatSend').onclick=sendChat;
 $('#chatInput').addEventListener('keydown',e=>{if(e.key==='Enter')sendChat();e.stopPropagation();});
 $('#emoteBtn').onclick=()=>{AudioSys.click();$('#emoteBar').classList.toggle('hidden');};
@@ -2358,285 +2623,284 @@ $('#clearCacheBtn').onclick=async()=>{
   } catch(e) { toast('حدث خطأ'); }
 };
 
-/* ========== نظام المايك والكاميرا (آمن بدون قطع الغرفة) ========== */
-let localStream = null;
-let localVideoStream = null;
-let micOn = false;
-let camOn = false;
-const remoteAudios = new Map();
-const mediaCalls = new Map(); // peerId -> MediaConnection
-let faceDetector = null;
-let faceTrackBusy = false;
-let faceSmooth = {yaw:0, pitch:0, mouth:0, brow:0};
+/* ========== نظام المايك والكاميرا وتتبع الرأس ========== */
+let localStream=null;
+let localVideoStream=null;
+let micOn=false;
+let camOn=false;
+const remoteAudios=new Map();
+const mediaCalls=new Map();
+let silentVoiceStream=null;
+let silentVoiceOscillator=null;
+let silentVoiceGain=null;
+let silentVoiceDestination=null;
+let faceLandmarker=null;
+let faceLandmarkerPromise=null;
+let faceLandmarkerFailed=false;
+let faceDetectorFallback=null;
+let faceTrackBusy=false;
+let lastFaceTrackAt=0;
+let faceLastTimestamp=0;
+let faceNeutral=null;
+let faceSmooth={yaw:0,pitch:0,roll:0,mouth:0,smile:0,blink:0,blinkLeft:0,blinkRight:0};
+const faceTarget={yaw:0,pitch:0,roll:0,mouth:0,smile:0,blink:0,blinkLeft:0,blinkRight:0,active:false};
 
-function playRemoteAudio(id, stream){
+function playRemoteAudio(id,stream){
   try{
-    let audio = remoteAudios.get(id);
+    if(!stream)return;
+    let audio=remoteAudios.get(id);
     if(!audio){
-      audio = document.createElement('audio');
-      audio.autoplay = true;
-      audio.playsInline = true;
-      audio.setAttribute('playsinline','');
-      document.body.appendChild(audio);
-      remoteAudios.set(id, audio);
+      audio=document.createElement('audio');audio.autoplay=true;audio.playsInline=true;
+      audio.setAttribute('playsinline','');audio.setAttribute('aria-label','صوت لاعب');
+      document.body.appendChild(audio);remoteAudios.set(id,audio);
     }
-    audio.srcObject = stream;
-    audio.play().catch(()=>{});
+    if(audio.srcObject!==stream){audio.srcObject=stream;}
+    const p=audio.play();if(p&&typeof p.catch==='function')p.catch(()=>{});
   }catch(e){console.warn('audio play',e);}
 }
-
-function stopMediaCall(peerId){
-  const c = mediaCalls.get(peerId);
-  if(c){
-    try{c.close();}catch(e){}
-    mediaCalls.delete(peerId);
-  }
-}
-
-function callPeerSafe(remotePeerId, tag){
-  if(!Net.peer || !localStream || !remotePeerId || !micOn) return;
-  // أغلق الاتصال القديم إن وُجد ثم أعد الاتصال (إصلاح مشاكل الانقطاع)
-  if(mediaCalls.has(remotePeerId)){
-    try{mediaCalls.get(remotePeerId).close();}catch(e){}
-    mediaCalls.delete(remotePeerId);
-  }
+function getVoiceStream(){
+  const live=localStream?.getAudioTracks?.().some(t=>t.readyState==='live');
+  if(live)return localStream;
   try{
-    const call = Net.peer.call(remotePeerId, localStream, {metadata:{from:Net.myId, type:'voice'}});
-    if(!call) return;
-    mediaCalls.set(remotePeerId, call);
-    call.on('stream', remote => {
-      playRemoteAudio(tag || remotePeerId, remote);
-    });
-    call.on('close', ()=> mediaCalls.delete(remotePeerId));
-    call.on('error', (err)=>{ console.warn('media call error', err); mediaCalls.delete(remotePeerId); });
-  }catch(e){console.warn('call failed', e);}
-}
-
-function startVoiceWithAllPeers(){
-  if(!micOn || !localStream || !Net.peer) return;
-  try{
-    if(Net.mode==='host'){
-      Net.conns.forEach(c=>{
-        if(c && c.peer) callPeerSafe(c.peer, c.pid || c.peer);
-      });
-    } else if(Net.mode==='guest' && Net.hostConn && Net.hostConn.peer){
-      callPeerSafe(Net.hostConn.peer, 'host');
+    if(!silentVoiceStream||!silentVoiceStream.getAudioTracks().some(t=>t.readyState==='live')){
+      const ctx=AudioSys.ctx||(window.AudioContext||window.webkitAudioContext?new (window.AudioContext||window.webkitAudioContext)():null);
+      if(!ctx)return localStream||null;
+      const destination=ctx.createMediaStreamDestination();
+      const oscillator=ctx.createOscillator();
+      const gain=ctx.createGain();gain.gain.value=0;
+      oscillator.type='sine';oscillator.frequency.value=220;
+      oscillator.connect(gain);gain.connect(destination);oscillator.start();
+      silentVoiceStream=destination.stream;silentVoiceOscillator=oscillator;silentVoiceGain=gain;silentVoiceDestination=destination;
+      if(ctx.state==='suspended')ctx.resume().catch(()=>{});
     }
-  }catch(e){console.warn(e);}
+    return silentVoiceStream;
+  }catch(e){console.warn('silent voice track unavailable',e);return localStream||null;}
 }
-
+function disposeSilentVoiceStream(){
+  try{silentVoiceOscillator?.stop();}catch(e){}
+  try{silentVoiceOscillator?.disconnect();silentVoiceGain?.disconnect();}catch(e){}
+  try{silentVoiceStream?.getTracks().forEach(t=>t.stop());}catch(e){}
+  silentVoiceStream=null;silentVoiceOscillator=null;silentVoiceGain=null;silentVoiceDestination=null;
+}
+function stopMediaCall(peerId){
+  const call=mediaCalls.get(peerId);
+  if(call){try{call.close();}catch(e){}if(mediaCalls.get(peerId)===call)mediaCalls.delete(peerId);}
+}
+function closeMediaCallsOnly(){
+  for(const id of [...mediaCalls.keys()])stopMediaCall(id);
+}
+function callPeerSafe(remotePeerId,tag,force=false){
+  if(!Net.peer||Net.peer.destroyed||!remotePeerId||Net.mode!=='host')return;
+  const existing=mediaCalls.get(remotePeerId);
+  if(existing&&!force)return;
+  if(existing)stopMediaCall(remotePeerId);
+  try{
+    // حتى مع إغلاق مايك المضيف، نرسل مساراً صامتاً ليتمكن الضيف من إرسال صوته عبر نفس المكالمة.
+    const outgoing=getVoiceStream()||new MediaStream();
+    const call=Net.peer.call(remotePeerId,outgoing,{metadata:{from:'host',type:'voice'}});
+    if(!call)return;
+    mediaCalls.set(remotePeerId,call);
+    call.on('stream',remote=>playRemoteAudio(tag||remotePeerId,remote));
+    call.on('close',()=>{if(mediaCalls.get(remotePeerId)===call)mediaCalls.delete(remotePeerId);});
+    call.on('error',err=>{console.warn('media call error',err);if(mediaCalls.get(remotePeerId)===call)mediaCalls.delete(remotePeerId);});
+  }catch(e){console.warn('call failed',e);}
+}
+function startVoiceWithAllPeers(){
+  // المضيف فقط يبدأ المكالمات لتجنّب اتصالات متقاطعة ومكررة.
+  if(Net.mode!=='host'||!Net.peer)return;
+  Net.conns.forEach(c=>{if(c&&c.peer)callPeerSafe(c.peer,c.pid||c.peer,false);});
+}
+function restartHostVoiceCalls(){
+  if(Net.mode!=='host'||!Net.peer)return;
+  Net.conns.forEach(c=>{if(c&&c.peer)callPeerSafe(c.peer,c.pid||c.peer,true);});
+}
+function stopLocalMic(){
+  if(localStream){try{localStream.getTracks().forEach(t=>t.stop());}catch(e){}localStream=null;}
+  micOn=false;const mb=$('#micBtn');if(mb){mb.classList.remove('on');mb.classList.remove('muted');}
+}
 function stopAllVoice(){
-  [...mediaCalls.keys()].forEach(stopMediaCall);
-  remoteAudios.forEach(a=>{ try{a.srcObject=null;a.remove();}catch(e){} });
-  remoteAudios.clear();
-  if(localStream){
-    try{localStream.getTracks().forEach(t=>t.stop());}catch(e){}
-    localStream = null;
-  }
-  micOn = false;
-  const mb = $('#micBtn');
-  if(mb){mb.classList.remove('on'); mb.classList.remove('muted');}
+  closeMediaCallsOnly();
+  remoteAudios.forEach(a=>{try{a.pause();a.srcObject=null;a.remove();}catch(e){}});remoteAudios.clear();
+  stopLocalMic();disposeSilentVoiceStream();
 }
-
 async function toggleMic(){
   AudioSys.click();
   if(micOn){
-    stopAllVoice();
-    toast('تم إغلاق المايك');
-    try{
-      if(Net.mode==='host') broadcast({t:'mic',id:Net.myId,on:false});
-      else if(Net.mode==='guest') safeSend(Net.hostConn,{t:'mic',on:false});
-    }catch(e){}
+    stopLocalMic();toast('تم إغلاق المايك');
+    if(Net.mode==='host'){broadcast({t:'mic',id:'host',on:false});setTimeout(restartHostVoiceCalls,120);}
+    else if(Net.mode==='guest')safeSend(Net.hostConn,{t:'mic',on:false});
     return;
   }
+  if(!navigator.mediaDevices?.getUserMedia){toast('الميكروفون يحتاج اتصال HTTPS ومتصفحاً يدعم الوسائط');return;}
   try{
-    localStream = await navigator.mediaDevices.getUserMedia({
-      audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true},
-      video:false
+    localStream=await navigator.mediaDevices.getUserMedia({
+      audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1},video:false
     });
-    micOn = true;
-    $('#micBtn').classList.add('on');
-    $('#micBtn').classList.remove('muted');
+    if(!localStream.getAudioTracks().some(t=>t.readyState==='live'))throw new Error('No live microphone track');
+    micOn=true;$('#micBtn').classList.add('on');$('#micBtn').classList.remove('muted');
     toast('المايك مفتوح');
-    // تأخير بسيط حتى لا يتعارض مع قنوات البيانات
-    setTimeout(()=> startVoiceWithAllPeers(), 200);
-    try{
-      if(Net.mode==='host') broadcast({t:'mic',id:Net.myId,on:true});
-      else if(Net.mode==='guest') safeSend(Net.hostConn,{t:'mic',on:true});
-    }catch(e){}
+    if(Net.mode==='host'){
+      broadcast({t:'mic',id:'host',on:true});restartHostVoiceCalls();
+    }else if(Net.mode==='guest')safeSend(Net.hostConn,{t:'mic',on:true});
+    remoteAudios.forEach(a=>a.play().catch(()=>{}));
   }catch(e){
-    micOn = false;
-    localStream = null;
-    toast('تعذر فتح المايك — اسمح بالأذونات');
-    console.warn(e);
+    stopLocalMic();
+    const msg=e?.name==='NotAllowedError'?'ارفض المتصفح إذن الميكروفون — فعّل الإذن من إعدادات الموقع':
+      e?.name==='NotFoundError'?'لم يتم العثور على ميكروفون متصل':'تعذر تشغيل الميكروفون — تحقق من الإذن وعدم استخدامه في تطبيق آخر';
+    toast(msg);console.warn('getUserMedia audio failed',e);
   }
 }
-
 function setupPeerMedia(peer){
-  if(!peer || peer.__mediaHooked) return;
-  peer.__mediaHooked = true;
-  peer.on('call', call=>{
+  if(!peer||peer.__mediaHooked)return;
+  peer.__mediaHooked=true;
+  peer.on('call',call=>{
     try{
-      const streamToSend = (micOn && localStream) ? localStream : new MediaStream();
-      call.answer(streamToSend);
-      mediaCalls.set(call.peer, call);
-      call.on('stream', remote => playRemoteAudio(call.peer, remote));
-      call.on('close', ()=> mediaCalls.delete(call.peer));
-      call.on('error', ()=> mediaCalls.delete(call.peer));
-      // إذا فتحنا المايك لاحقاً، أعد الاتصال من جهتنا
-      if(micOn && localStream && call.peer){
-        setTimeout(()=>callPeerSafe(call.peer, call.peer), 400);
-      }
-    }catch(e){console.warn('answer call', e);}
+      // المضيف هو المتصل الوحيد؛ الضيف يجيب بمسار صوتي أو مسار فارغ حسب حالة المايك.
+      const old=mediaCalls.get(call.peer);if(old&&old!==call){try{old.close();}catch(e){}}
+      call.answer(getVoiceStream()||new MediaStream());
+      mediaCalls.set(call.peer,call);
+      call.on('stream',remote=>playRemoteAudio(Net.mode==='guest'?'host':call.peer,remote));
+      call.on('close',()=>{if(mediaCalls.get(call.peer)===call)mediaCalls.delete(call.peer);});
+      call.on('error',err=>{console.warn('incoming media call',err);if(mediaCalls.get(call.peer)===call)mediaCalls.delete(call.peer);});
+    }catch(e){console.warn('answer call',e);}
   });
 }
+document.addEventListener('pointerdown',()=>{remoteAudios.forEach(a=>{if(a.srcObject)a.play().catch(()=>{});});});
 
-/* ----- تتبع الوجه للكاميرا (يُطبَّق بعد أنيميشن الشخصية) ----- */
-async function ensureFaceDetector(){
-  if(faceDetector) return faceDetector;
-  if(window.FaceDetector){
-    try{
-      faceDetector = new FaceDetector({fastMode:true, maxDetectedFaces:1});
-      return faceDetector;
-    }catch(e){}
+async function ensureFaceLandmarker(){
+  if(faceLandmarker)return faceLandmarker;
+  if(faceLandmarkerFailed)return null;
+  if(!faceLandmarkerPromise){
+    faceLandmarkerPromise=(async()=>{
+      try{
+        const mod=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm');
+        const vision=await mod.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+        const opts={baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',delegate:'GPU'},
+          runningMode:'VIDEO',numFaces:1,outputFaceBlendshapes:true,outputFacialTransformationMatrixes:true};
+        try{faceLandmarker=await mod.FaceLandmarker.createFromOptions(vision,opts);}
+        catch(gpuError){console.warn('Face landmarker GPU unavailable; using CPU',gpuError);opts.baseOptions.delegate='CPU';faceLandmarker=await mod.FaceLandmarker.createFromOptions(vision,opts);}
+        return faceLandmarker;
+      }catch(e){console.warn('MediaPipe face tracker unavailable',e);faceLandmarkerFailed=true;faceLandmarkerPromise=null;return null;}
+    })();
   }
-  return null;
+  return await faceLandmarkerPromise;
 }
-
-// قيم الهدف — تُطبَّق في نهاية كل إطار بعد update الأنيميشن
-const faceTarget = {yaw:0, pitch:0, mouth:0, happy:0, active:false};
-
-function applyFaceToCharacter(yaw, pitch, mouthOpen, happy){
-  faceTarget.yaw = yaw;
-  faceTarget.pitch = pitch;
-  faceTarget.mouth = mouthOpen;
-  faceTarget.happy = happy ? 1 : 0;
-  faceTarget.active = true;
+async function ensureFaceDetectorFallback(){
+  if(faceDetectorFallback)return faceDetectorFallback;
+  if('FaceDetector' in window){try{faceDetectorFallback=new FaceDetector({fastMode:true,maxDetectedFaces:1});}catch(e){}}
+  return faceDetectorFallback;
 }
-
-function applyFaceAfterAnim(){
-  if(!localMgr || !faceTarget.active || !camOn) return;
-  const rig = localMgr.current;
-  if(!rig) return;
-  const yaw = faceTarget.yaw, pitch = faceTarget.pitch;
-  const mouthOpen = faceTarget.mouth, happy = faceTarget.happy;
-  try{
-    if(rig.bones && rig.bones.head){
-      const h = rig.bones.head;
-      // أضف الإزاحة فوق وضعية الأنيميشن الحالية
-      h.rotation.y += yaw * 0.85;
-      h.rotation.x += pitch * 0.85;
-    } else if(rig.b && rig.b.P && rig.b.P.head){
-      const h = rig.b.P.head;
-      h.rotation.y += yaw * 0.85;
-      h.rotation.x += pitch * 0.85;
-    }
-  }catch(e){}
-  try{
-    if(rig.vrm && rig.vrm.expressionManager){
-      const em = rig.vrm.expressionManager;
-      try{em.setValue('aa', Math.min(1, mouthOpen));}catch(e){}
-      try{em.setValue('happy', Math.max(happy*0.7, mouthOpen>0.4?0.25:0));}catch(e){}
-      try{if(mouthOpen<0.15 && happy<0.3) em.setValue('aa', 0);}catch(e){}
-    } else if(rig.setExpression){
-      if(mouthOpen > 0.4) rig.setExpression(happy>0.5 ? 'laugh' : 'surprised', 0.4);
-      else if(happy > 0.5) rig.setExpression('happy', 0.45);
-    }
-  }catch(e){}
+function clampAngle(v){while(v>Math.PI)v-=Math.PI*2;while(v<-Math.PI)v+=Math.PI*2;return v;}
+function readBlendshapes(result){
+  const out={};
+  const categories=result?.faceBlendshapes?.[0]?.categories||[];
+  for(const item of categories)out[item.categoryName]=item.score;
+  return out;
 }
-
-async function trackFaceFrame(){
-  if(!camOn || faceTrackBusy) return;
-  const vid = $('#localCam');
-  if(!vid || vid.readyState < 2) return;
-  faceTrackBusy = true;
-  try{
-    const det = await ensureFaceDetector();
-    if(det){
-      const faces = await det.detect(vid);
-      if(faces && faces.length){
-        const f = faces[0].boundingBox;
-        const vw = vid.videoWidth || 320, vh = vid.videoHeight || 240;
-        const cx = (f.x + f.width/2) / vw;
-        const cy = (f.y + f.height/2) / vh;
-        // مرآة أفقية لأن الفيديو معكوس (scaleX(-1))
-        const targetYaw = (cx - 0.5) * 1.35;
-        const targetPitch = (cy - 0.42) * 1.05;
-        faceSmooth.yaw += (targetYaw - faceSmooth.yaw) * 0.4;
-        faceSmooth.pitch += (targetPitch - faceSmooth.pitch) * 0.4;
-        const aspect = f.height / Math.max(1, f.width);
-        const mouth = clamp((aspect - 1.12) * 2.4, 0, 1);
-        faceSmooth.mouth += (mouth - faceSmooth.mouth) * 0.35;
-        applyFaceToCharacter(faceSmooth.yaw, faceSmooth.pitch, faceSmooth.mouth, faceSmooth.mouth > 0.42);
-      }
-    } else {
-      // متصفحات بدون FaceDetector: حركة خفيفة فقط
-      const t = performance.now()/1000;
-      faceSmooth.yaw = Math.sin(t*0.7)*0.1;
-      faceSmooth.pitch = Math.sin(t*0.55)*0.06;
-      applyFaceToCharacter(faceSmooth.yaw, faceSmooth.pitch, 0, false);
-    }
-  }catch(e){}
-  faceTrackBusy = false;
-}
-
-async function toggleCam(){
-  AudioSys.click();
-  const vid = $('#localCam');
-  if(camOn){
-    if(localVideoStream){
-      try{localVideoStream.getTracks().forEach(t=>t.stop());}catch(e){}
-      localVideoStream = null;
-    }
-    if(vid){vid.srcObject = null; vid.classList.add('hidden');}
-    camOn = false;
-    faceTarget.active = false;
-    faceTarget.yaw = faceTarget.pitch = faceTarget.mouth = faceTarget.happy = 0;
-    $('#camBtn').classList.remove('on');
-    toast('تم إغلاق الكاميرا');
-    return;
-  }
-  try{
-    localVideoStream = await navigator.mediaDevices.getUserMedia({
-      video:{facingMode:'user', width:{ideal:320}, height:{ideal:240}},
-      audio:false
-    });
-    vid.srcObject = localVideoStream;
-    vid.classList.remove('hidden');
-    camOn = true;
-    faceTarget.active = true;
-    $('#camBtn').classList.add('on');
-    const det = await ensureFaceDetector();
-    toast(det ? 'الكاميرا مفتوحة — تتبع الوجه يعمل' : 'الكاميرا مفتوحة (تتبع محدود في هذا المتصفح)');
-  }catch(e){
-    camOn = false;
-    faceTarget.active = false;
-    toast('تعذر فتح الكاميرا — اسمح بالأذونات');
-    console.warn(e);
-  }
-}
-
-$('#micBtn').onclick = toggleMic;
-$('#camBtn').onclick = toggleCam;
-
-// دمج تتبع الوجه في حلقة اللعبة
-const _origUpdateGame = typeof updateGame === 'function' ? updateGame : null;
-if(_origUpdateGame){
-  // يُستدعى من loop مباشرة — نضيف استدعاء خفيف كل إطارين
-}
-let _faceTick = 0;
-const _loopRef = loop;
-// hook via existing updateGame
-(function hookFace(){
-  const g = updateGame;
-  updateGame = function(dt){
-    g(dt);
-    if(camOn){
-      _faceTick++;
-      if(_faceTick % 2 === 0) trackFaceFrame();
-    }
+function publishFaceTarget(yaw,pitch,roll,blend={}){
+  const mouth=clamp(blend.jawOpen||0,0,1);
+  const smile=clamp(((blend.mouthSmileLeft||0)+(blend.mouthSmileRight||0))*.5,0,1);
+  const blinkLeft=clamp(blend.eyeBlinkLeft||0,0,1),blinkRight=clamp(blend.eyeBlinkRight||0,0,1);
+  const blink=Math.max(blinkLeft,blinkRight);
+  const smooth={
+    yaw:clamp(yaw,-.75,.75),pitch:clamp(pitch,-.55,.55),roll:clamp(roll,-.5,.5),
+    mouth,smile,blink,blinkLeft,blinkRight
   };
-})();
+  const k=.28;
+  for(const key of Object.keys(smooth))faceSmooth[key]+= (smooth[key]-faceSmooth[key])*k;
+  Object.assign(faceTarget,faceSmooth,{active:true});
+}
+async function trackFaceFrame(){
+  if(!camOn||faceTrackBusy)return;
+  const now=performance.now();if(now-lastFaceTrackAt<85)return;
+  const vid=$('#localCam');if(!vid||vid.readyState<2||!vid.videoWidth)return;
+  faceTrackBusy=true;lastFaceTrackAt=now;
+  try{
+    const tracker=await ensureFaceLandmarker();
+    if(tracker){
+      const stamp=Math.max(Math.round(now),faceLastTimestamp+1);faceLastTimestamp=stamp;
+      const result=tracker.detectForVideo(vid,stamp);
+      const landmarks=result?.faceLandmarks?.[0];
+      if(landmarks){
+        let rawYaw=0,rawPitch=0,rawRoll=0;
+        const matrixData=result?.facialTransformationMatrixes?.[0]?.data;
+        if(matrixData&&matrixData.length===16){
+          const matrix=new THREE.Matrix4().fromArray(Array.from(matrixData));
+          const pos=new THREE.Vector3(),q=new THREE.Quaternion(),scale=new THREE.Vector3();
+          matrix.decompose(pos,q,scale);
+          const e=new THREE.Euler().setFromQuaternion(q,'YXZ');
+          const rot={yaw:e.y,pitch:e.x,roll:e.z};
+          if(!faceNeutral)faceNeutral={...rot};
+          rawYaw=clampAngle(rot.yaw-faceNeutral.yaw)*-1.15;
+          rawPitch=clampAngle(rot.pitch-faceNeutral.pitch)*1.05;
+          rawRoll=clampAngle(rot.roll-faceNeutral.roll)*-1.0;
+        }else{
+          const nose=landmarks[1],le=landmarks[33],re=landmarks[263],top=landmarks[10],chin=landmarks[152],left=landmarks[234],right=landmarks[454];
+          const width=Math.max(.08,Math.abs(right.x-left.x));
+          const center=(left.x+right.x)*.5;
+          const eyeY=(le.y+re.y)*.5;
+          const height=Math.max(.08,Math.abs(chin.y-top.y));
+          const raw={yaw:(nose.x-center)/width*2.2,pitch:((nose.y-eyeY)/height-.34)*3.0,roll:Math.atan2(re.y-le.y,re.x-le.x)};
+          if(!faceNeutral)faceNeutral={...raw};
+          rawYaw=(raw.yaw-faceNeutral.yaw)*1.0;rawPitch=(raw.pitch-faceNeutral.pitch)*.9;rawRoll=(raw.roll-faceNeutral.roll)*.8;
+        }
+        publishFaceTarget(rawYaw,rawPitch,rawRoll,readBlendshapes(result));
+      }else{
+        faceTarget.active=false;
+      }
+    }else{
+      const detector=await ensureFaceDetectorFallback();
+      if(detector){
+        const faces=await detector.detect(vid);
+        if(faces?.length){
+          const b=faces[0].boundingBox,vw=vid.videoWidth||640,vh=vid.videoHeight||480;
+          const cx=(b.x+b.width*.5)/vw,cy=(b.y+b.height*.5)/vh;
+          publishFaceTarget((.5-cx)*.8,(cy-.42)*.7,0,{});
+        }else faceTarget.active=false;
+      }else faceTarget.active=false;
+    }
+  }catch(e){console.warn('face tracking frame failed',e);}
+  finally{faceTrackBusy=false;}
+}
+async function toggleCam(){
+  AudioSys.click();const vid=$('#localCam');
+  if(camOn){
+    if(localVideoStream){try{localVideoStream.getTracks().forEach(t=>t.stop());}catch(e){}localVideoStream=null;}
+    if(vid){vid.pause();vid.srcObject=null;vid.classList.add('hidden');}
+    camOn=false;faceNeutral=null;faceTarget.active=false;
+    Object.assign(faceTarget,{yaw:0,pitch:0,roll:0,mouth:0,smile:0,blink:0,blinkLeft:0,blinkRight:0});
+    if(localMgr)localMgr.setFaceTracking(null);
+    $('#camBtn').classList.remove('on');toast('تم إغلاق الكاميرا');return;
+  }
+  if(!navigator.mediaDevices?.getUserMedia){toast('الكاميرا تحتاج اتصال HTTPS ومتصفحاً يدعم الوسائط');return;}
+  try{
+    localVideoStream=await navigator.mediaDevices.getUserMedia({
+      video:{facingMode:{ideal:'user'},width:{ideal:640},height:{ideal:480},frameRate:{ideal:24,max:30}},audio:false
+    });
+    vid.srcObject=localVideoStream;vid.classList.remove('hidden');
+    await vid.play().catch(()=>{});camOn=true;faceNeutral=null;lastFaceTrackAt=0;
+    Object.assign(faceSmooth,{yaw:0,pitch:0,roll:0,mouth:0,smile:0,blink:0,blinkLeft:0,blinkRight:0});
+    $('#camBtn').classList.add('on');
+    const tracker=await ensureFaceLandmarker();
+    if(tracker)toast('الكاميرا مفتوحة — تتبع الرأس والملامح يعمل');
+    else if(await ensureFaceDetectorFallback())toast('الكاميرا مفتوحة — تتبع الرأس الأساسي يعمل');
+    else toast('الكاميرا مفتوحة، لكن تتبع الوجه غير مدعوم في هذا المتصفح');
+  }catch(e){
+    if(localVideoStream){try{localVideoStream.getTracks().forEach(t=>t.stop());}catch(err){}localVideoStream=null;}
+    camOn=false;faceTarget.active=false;$('#camBtn').classList.remove('on');
+    const msg=e?.name==='NotAllowedError'?'ارفض المتصفح إذن الكاميرا — فعّل الإذن من إعدادات الموقع':
+      e?.name==='NotFoundError'?'لم يتم العثور على كاميرا':'تعذر فتح الكاميرا — تحقق من الإذن';
+    toast(msg);console.warn('getUserMedia video failed',e);
+  }
+}
+$('#micBtn').onclick=toggleMic;
+$('#camBtn').onclick=toggleCam;
+const _baseUpdateGame=updateGame;
+let _faceTick=0;
+updateGame=function(dt){
+  _baseUpdateGame(dt);
+  if(camOn){_faceTick++;if(_faceTick%2===0)trackFaceFrame();}
+};
 
 initMQTT();
 updateProfChips();
