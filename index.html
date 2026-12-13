@@ -163,6 +163,40 @@ svg.icon{width:18px;height:18px;fill:currentColor;display:block}
 #chatToggle{left:12px}
 #micBtn{left:64px}
 @media (orientation:landscape){#chatBar{top:calc(56px + env(safe-area-inset-top));width:min(350px,48vw)}#chatLog{top:calc(108px + env(safe-area-inset-top));width:min(300px,40vw);max-height:34vh}}
+
+/* Final HUD/chat positioning: keep the composer clear of the top-right menu. */
+#chatToggle,#micBtn{
+  position:absolute!important;top:calc(8px + env(safe-area-inset-top))!important;
+  width:42px!important;height:42px!important;min-width:42px;min-height:42px;
+  box-sizing:border-box;border-radius:13px!important;
+}
+#chatToggle{left:12px!important}
+#micBtn{left:64px!important}
+#btnPause{width:42px!important;height:42px!important;min-width:42px;min-height:42px;box-sizing:border-box}
+#chatBar{
+  top:calc(58px + env(safe-area-inset-top))!important;
+  left:12px!important;right:auto!important;transform:none!important;
+  width:min(230px,calc(100vw - 92px))!important;max-width:none!important;
+  margin:0!important;z-index:36!important;box-sizing:border-box;
+}
+#chatBar.hidden{display:none!important}
+#chatLog{
+  top:calc(112px + env(safe-area-inset-top))!important;
+  left:12px!important;right:auto!important;
+  width:min(280px,calc(100vw - 24px))!important;
+  max-height:30vh!important;z-index:29!important;
+}
+#chatVisibilityBtn{
+  top:calc(104px + env(safe-area-inset-top))!important;
+  left:min(258px,calc(100vw - 58px))!important;right:auto!important;
+  width:34px!important;height:28px!important;z-index:38!important;
+}
+@media (orientation:landscape){
+  #chatBar{width:min(300px,calc(100vw - 110px))!important;top:calc(58px + env(safe-area-inset-top))!important}
+  #chatLog{width:min(300px,calc(100vw - 24px))!important;max-height:34vh!important}
+  #chatVisibilityBtn{left:min(278px,calc(100vw - 58px))!important}
+}
+
 </style>
 </head>
 <body>
@@ -269,7 +303,7 @@ svg.icon{width:18px;height:18px;fill:currentColor;display:block}
   <button id="chatVisibilityBtn" title="إخفاء سجل الدردشة" class="hudIconBtn" aria-label="إخفاء سجل الدردشة">
     <svg class="icon" viewBox="0 0 24 24"><path d="M6.7 8.3 12 13.6l5.3-5.3 1.4 1.4-6.7 6.7-6.7-6.7z"/></svg>
   </button>
-  <div id="chatBar">
+  <div id="chatBar" class="hidden">
     <input type="text" id="chatInput" maxlength="60" placeholder="اكتب رسالتك..">
     <button id="chatSend">إرسال</button>
   </div>
@@ -1646,7 +1680,7 @@ function clampToWorldHex(pos,margin=1.25){
   const limit=WORLD_APOTHEM-margin;
   // عدة تمريرات تمنع التسرب عند زوايا التقاء ضلعين.
   for(let pass=0;pass<3;pass++)for(let i=0;i<WORLD_SIDES;i++){
-    const a=i*Math.PI/3;
+    const a=i*Math.PI/3+Math.PI/3;
     const nx=Math.cos(a), nz=Math.sin(a);
     const d=pos.x*nx+pos.z*nz;
     if(d>limit){const push=d-limit;pos.x-=nx*push;pos.z-=nz*push;}
@@ -1656,73 +1690,97 @@ function clampToWorldHex(pos,margin=1.25){
 function distanceToWorldHex(pos){
   let nearest=Infinity;
   for(let i=0;i<WORLD_SIDES;i++){
-    const a=i*Math.PI/3;
+    const a=i*Math.PI/3+Math.PI/3;
     const d=WORLD_APOTHEM-(pos.x*Math.cos(a)+pos.z*Math.sin(a));
     nearest=Math.min(nearest,d);
   }
   return Math.max(0,nearest);
 }
 function buildHexBoundary(){
-  const group=new THREE.Group(), radius=WORLD_RADIUS, height=13;
-  const outlinePts=[];
+  const group=new THREE.Group();
+  const radius=WORLD_RADIUS, height=13;
   const verts=[];
   for(let i=0;i<6;i++){
     const a=i*Math.PI/3+Math.PI/6;
     verts.push(new THREE.Vector3(Math.cos(a)*radius,0,Math.sin(a)*radius));
   }
-  for(let i=0;i<6;i++){outlinePts.push(verts[i],verts[(i+1)%6]);}
-  const edgeMat=new THREE.LineBasicMaterial({color:0x8bbcff,transparent:true,opacity:0,depthWrite:false});
-  const edge=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(outlinePts),edgeMat);
-  edge.position.y=.12;group.add(edge);
-  const glowMat=new THREE.LineBasicMaterial({color:0x5b8dff,transparent:true,opacity:0,depthWrite:false});
-  const glow=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(outlinePts),glowMat);
-  glow.scale.set(1.004,1,1.004);glow.position.y=.2;group.add(glow);
-
-  // Honeycomb cells are laid out in a true staggered hexagonal lattice on each vertical face.
-  const cellR=1.55, horizStep=cellR*1.5, vertStep=Math.sqrt(3)*cellR;
-  const linePositions=[], facePositions=[];
+  const cellR=1.55, vertStep=Math.sqrt(3)*cellR;
+  const segmentData=[];
+  // Each short wall section is its own render group. Only sections within
+  // 15 world-units of the player are rendered, not the complete perimeter.
   for(let side=0;side<6;side++){
     const p1=verts[side], p2=verts[(side+1)%6];
     const tangent=p2.clone().sub(p1).normalize();
     const outward=new THREE.Vector3(tangent.z,0,-tangent.x);
     const length=p1.distanceTo(p2);
-    const cols=Math.ceil(length/horizStep)+2;
-    const rows=Math.ceil(height/vertStep)+2;
+    const cols=Math.ceil(length/(cellR*1.5));
+    const segmentLength=length/cols;
     for(let col=0;col<cols;col++){
-      const along=(col-(cols-1)/2)*horizStep+length/2;
-      const stagger=(col%2)*vertStep*.5;
+      const along=(col+.5)*segmentLength;
+      const centerBase=p1.clone().addScaledVector(tangent,along).addScaledVector(outward,.10);
+      const linePositions=[],facePositions=[];
+      const rows=Math.ceil(height/vertStep)+1;
       for(let row=0;row<rows;row++){
-        const y=1+row*vertStep+stagger;
-        if(along< -cellR*.2||along>length+cellR*.2||y< -cellR*.2||y>height+cellR*.2)continue;
-        const center=p1.clone().addScaledVector(tangent,along).addScaledVector(outward,.10);center.y=y;
+        const y=1+row*vertStep+(col%2)*vertStep*.5;
+        if(y>height+cellR*.25)continue;
+        const center=centerBase.clone();center.y=y;
         const hex=[];
         for(let k=0;k<6;k++){
           const a=k*Math.PI/3;
-          hex.push(center.clone().addScaledVector(tangent,Math.cos(a)*cellR).add(new THREE.Vector3(0,Math.sin(a)*cellR,0)));
+          hex.push(center.clone()
+            .addScaledVector(tangent,Math.cos(a)*cellR)
+            .add(new THREE.Vector3(0,Math.sin(a)*cellR,0)));
         }
         for(let k=0;k<6;k++){
-          linePositions.push(hex[k].x,hex[k].y,hex[k].z,hex[(k+1)%6].x,hex[(k+1)%6].y,hex[(k+1)%6].z);
-          // Subtle translucent honeycomb plate behind each cell outline.
-          facePositions.push(center.x,center.y,center.z,hex[k].x,hex[k].y,hex[k].z,hex[(k+1)%6].x,hex[(k+1)%6].y,hex[(k+1)%6].z);
+          linePositions.push(hex[k].x,hex[k].y,hex[k].z,
+            hex[(k+1)%6].x,hex[(k+1)%6].y,hex[(k+1)%6].z);
+          facePositions.push(center.x,center.y,center.z,
+            hex[k].x,hex[k].y,hex[k].z,
+            hex[(k+1)%6].x,hex[(k+1)%6].y,hex[(k+1)%6].z);
         }
       }
+      const section=new THREE.Group();
+      const lineGeo=new THREE.BufferGeometry();
+      lineGeo.setAttribute('position',new THREE.Float32BufferAttribute(linePositions,3));
+      const lineMat=new THREE.LineBasicMaterial({color:0xa8d4ff,transparent:true,opacity:0,depthWrite:false});
+      section.add(new THREE.LineSegments(lineGeo,lineMat));
+      const faceGeo=new THREE.BufferGeometry();
+      faceGeo.setAttribute('position',new THREE.Float32BufferAttribute(facePositions,3));
+      faceGeo.computeVertexNormals();
+      const faceMat=new THREE.MeshBasicMaterial({color:0x477ed0,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false});
+      section.add(new THREE.Mesh(faceGeo,faceMat));
+      const topA=p1.clone().addScaledVector(tangent,col*segmentLength);topA.y=height;
+      const topB=p1.clone().addScaledVector(tangent,(col+1)*segmentLength);topB.y=height;
+      const topMat=new THREE.LineBasicMaterial({color:0xb8d4ff,transparent:true,opacity:0,depthWrite:false});
+      section.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([topA,topB]),topMat));
+      group.add(section);
+      segmentData.push({p1:p1.clone().addScaledVector(tangent,col*segmentLength),
+        p2:p1.clone().addScaledVector(tangent,(col+1)*segmentLength),
+        lineMat,faceMat,topMat,section});
     }
   }
-  const lineGeo=new THREE.BufferGeometry();lineGeo.setAttribute('position',new THREE.Float32BufferAttribute(linePositions,3));
-  const lineMat=new THREE.LineBasicMaterial({color:0xa8d4ff,transparent:true,opacity:0,depthWrite:false});
-  const honeyLines=new THREE.LineSegments(lineGeo,lineMat);group.add(honeyLines);
-  const faceGeo=new THREE.BufferGeometry();faceGeo.setAttribute('position',new THREE.Float32BufferAttribute(facePositions,3));faceGeo.computeVertexNormals();
-  const faceMat=new THREE.MeshBasicMaterial({color:0x477ed0,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false});
-  const honeyFaces=new THREE.Mesh(faceGeo,faceMat);group.add(honeyFaces);
-  const topPts=[];for(let i=0;i<6;i++){const a=verts[i].clone();const b=verts[(i+1)%6].clone();a.y=height;b.y=height;topPts.push(a,b);}
-  const topMat=new THREE.LineBasicMaterial({color:0xb8d4ff,transparent:true,opacity:0,depthWrite:false});
-  const topLine=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(topPts),topMat);group.add(topLine);
-  group.userData.updateNear=(distanceToEdge)=>{
-    const t=1-THREE.MathUtils.smoothstep(distanceToEdge,7,32);
-    lineMat.opacity=.88*t;faceMat.opacity=.16*t;edgeMat.opacity=.65*t;glowMat.opacity=.3*t;topMat.opacity=.42*t;
-    group.visible=t>.005;
+  const pointSegmentDistance=(p,a,b)=>{
+    const abx=b.x-a.x, abz=b.z-a.z;
+    const denom=abx*abx+abz*abz;
+    const u=denom?THREE.MathUtils.clamp(((p.x-a.x)*abx+(p.z-a.z)*abz)/denom,0,1):0;
+    return Math.hypot(p.x-(a.x+abx*u),p.z-(a.z+abz*u));
   };
-  group.userData.updateNear(9999);
+  group.userData.updateNear=(playerPosition)=>{
+    if(!playerPosition){group.visible=false;return;}
+    let anyVisible=false;
+    for(const seg of segmentData){
+      const d=pointSegmentDistance(playerPosition,seg.p1,seg.p2);
+      // Fully clear nearby cells, fade only through the final 5 units.
+      const t=1-THREE.MathUtils.smoothstep(d,10,15);
+      seg.section.visible=t>.005;
+      seg.lineMat.opacity=.92*t;
+      seg.faceMat.opacity=.22*t;
+      seg.topMat.opacity=.62*t;
+      if(t>.005)anyVisible=true;
+    }
+    group.visible=anyVisible;
+  };
+  group.userData.updateNear(null);
   return group;
 }
 
@@ -2413,7 +2471,7 @@ function updateGame(dt){
     a.mgr.update(dt);});
   updateBubbles(dt);
   if(typeof updateSpatialVoice==='function')updateSpatialVoice();
-  if(worldBoundary)worldBoundary.userData.updateNear(distanceToWorldHex(player.pos));
+  if(worldBoundary)worldBoundary.userData.updateNear(player.pos);
   
   if(sparkPts)sparkPts.rotation.y+=dt*.005;
   
@@ -2687,11 +2745,12 @@ $('#btnSavePf').onclick=async ()=>{
   if(pendingCb){const c=pendingCb;pendingCb=null;showScreen(null);c();}else showScreen('scr-title');
 };
 
-$('#chatToggle').onclick=()=>{AudioSys.click();const b=$('#chatBar');b.classList.toggle('hidden');
-  if(!b.classList.contains('hidden'))setTimeout(()=>$('#chatInput').focus(),80);};
-// سجل الدردشة ظاهر افتراضياً؛ الزر المثبت على حافته يخفيه أو يعيده.
+// يبدأ مربع كتابة الرسائل مغلقاً، بينما سجل الرسائل ظاهر افتراضياً.
+$('#chatBar').classList.add('hidden');
 $('#chatLog').classList.remove('hidden');
 $('#chatVisibilityBtn').classList.add('on');
+$('#chatToggle').onclick=()=>{AudioSys.click();const b=$('#chatBar');b.classList.toggle('hidden');
+  if(!b.classList.contains('hidden'))setTimeout(()=>$('#chatInput').focus(),80);};
 $('#chatVisibilityBtn').onclick=()=>{AudioSys.click();const log=$('#chatLog');log.classList.toggle('hidden');const hidden=log.classList.contains('hidden');$('#chatVisibilityBtn').classList.toggle('on',!hidden);$('#chatVisibilityBtn').style.transform=hidden?'rotate(180deg)':'';$('#chatVisibilityBtn').title=hidden?'إظهار سجل الدردشة':'إخفاء سجل الدردشة';$('#chatVisibilityBtn').setAttribute('aria-label',$('#chatVisibilityBtn').title);};
 $('#chatSend').onclick=sendChat;
 $('#chatInput').addEventListener('keydown',e=>{if(e.key==='Enter')sendChat();e.stopPropagation();});
