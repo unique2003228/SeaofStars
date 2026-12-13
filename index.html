@@ -197,6 +197,37 @@ svg.icon{width:18px;height:18px;fill:currentColor;display:block}
   #chatVisibilityBtn{left:min(278px,calc(100vw - 58px))!important}
 }
 
+/* Final correction: move chat controls away from the menu and keep composer closed until tapped. */
+#chatToggle{left:64px!important;right:auto!important;top:calc(8px + env(safe-area-inset-top))!important;z-index:40!important}
+#micBtn{left:116px!important;right:auto!important;top:calc(8px + env(safe-area-inset-top))!important;z-index:40!important}
+#chatBar,#chatBar.hidden{display:none!important}
+#chatBar:not(.hidden){display:flex!important}
+@media (max-width:420px){
+  #chatToggle{left:62px!important}
+  #micBtn{left:110px!important}
+}
+
+
+/* Chat history: anchor the history frame to the upper-right, just below the player header. */
+#chatLog{
+  position:absolute!important;
+  top:calc(58px + env(safe-area-inset-top))!important;
+  right:12px!important;
+  left:auto!important;
+  width:min(280px,calc(100vw - 24px))!important;
+  max-height:30vh!important;
+  z-index:29!important;
+  box-sizing:border-box;
+}
+#chatVisibilityBtn{
+  top:calc(58px + env(safe-area-inset-top))!important;
+  right:12px!important;
+  left:auto!important;
+  z-index:39!important;
+}
+@media (orientation:landscape){
+  #chatLog{width:min(300px,40vw)!important;max-height:34vh!important}
+}
 </style>
 </head>
 <body>
@@ -2345,7 +2376,7 @@ async function enterWorld(randomSpawn){
   const off=new THREE.Vector3(Math.sin(camYaw)*Math.cos(camPitch),Math.sin(camPitch),Math.cos(camYaw)*Math.cos(camPitch)).multiplyScalar(camDist);
   camera.position.copy(player.pos).add(new THREE.Vector3(0,1,0)).add(off);
   camera.lookAt(player.pos.x,player.pos.y+.95,player.pos.z);
-  gameActive=true;showScreen(null);$('#hud').classList.remove('hidden');$('#chatBar').classList.remove('hidden');
+  gameActive=true;showScreen(null);$('#hud').classList.remove('hidden');$('#chatBar').classList.add('hidden');
   $('#hudName').textContent=S.pf.name;
   setTimeMode(S.st.time||'day',true);
   AudioSys.init();AudioSys.resume();AudioSys.setAmbient(1);
@@ -2747,10 +2778,11 @@ $('#btnSavePf').onclick=async ()=>{
 
 // يبدأ مربع كتابة الرسائل مغلقاً، بينما سجل الرسائل ظاهر افتراضياً.
 $('#chatBar').classList.add('hidden');
+$('#chatBar').style.display='none';
 $('#chatLog').classList.remove('hidden');
 $('#chatVisibilityBtn').classList.add('on');
-$('#chatToggle').onclick=()=>{AudioSys.click();const b=$('#chatBar');b.classList.toggle('hidden');
-  if(!b.classList.contains('hidden'))setTimeout(()=>$('#chatInput').focus(),80);};
+$('#chatToggle').onclick=()=>{AudioSys.click();const b=$('#chatBar');const opening=b.classList.contains('hidden');b.classList.toggle('hidden',!opening);b.style.display=opening?'flex':'none';
+  if(opening)setTimeout(()=>$('#chatInput').focus(),80);};
 $('#chatVisibilityBtn').onclick=()=>{AudioSys.click();const log=$('#chatLog');log.classList.toggle('hidden');const hidden=log.classList.contains('hidden');$('#chatVisibilityBtn').classList.toggle('on',!hidden);$('#chatVisibilityBtn').style.transform=hidden?'rotate(180deg)':'';$('#chatVisibilityBtn').title=hidden?'إظهار سجل الدردشة':'إخفاء سجل الدردشة';$('#chatVisibilityBtn').setAttribute('aria-label',$('#chatVisibilityBtn').title);};
 $('#chatSend').onclick=sendChat;
 $('#chatInput').addEventListener('keydown',e=>{if(e.key==='Enter')sendChat();e.stopPropagation();});
