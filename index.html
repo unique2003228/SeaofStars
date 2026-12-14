@@ -832,11 +832,9 @@ class FallbackRig{
 class VRMRig{
   constructor(vrm){this.vrm=vrm;this.root=new THREE.Group();
     const sc=vrm.scene;
-    // VRM 0.0 models use the same +Z local forward direction as the game's
-    // fallback rig. Do not add a 180-degree correction here: the player root
-    // already supplies the world yaw, and an extra half-turn makes VRM walk
-    // backwards (showing its face while moving forward).
-    sc.rotation.y = 0;
+    // Forward-axis normalization for VRM 0.0 is performed exactly once
+    // in loadVRMFromBuffer via VRMUtils.rotateVRM0(). Keep this scene rotation
+    // intact; the root yaw is reserved for the player's actual movement.
     this.root.add(sc);
     const box=new THREE.Box3().setFromObject(sc);
     const h0=Math.max(box.getSize(new THREE.Vector3()).y,0.001);
@@ -1017,6 +1015,15 @@ async function loadVRMFromBuffer(raw){
   const gltf=await new Promise((resolve,reject)=>loader.parse(buffer,'',resolve,e=>reject(e||new Error('فشل تحليل ملف VRM'))));
   const vrm=gltf?.userData?.vrm;
   if(!vrm?.scene)throw new Error('لم يتم العثور على نموذج VRM داخل الملف');
+  // VRM 0.0 uses the opposite forward axis from the game's character rigs.
+  // Normalize it once at import time with the official three-vrm helper.
+  // Do not change player.yaw or movement vectors: those are already correct.
+  const metaVersion=String(vrm.meta?.metaVersion ?? '');
+  if(metaVersion.startsWith('0')){
+    if(typeof VRMUtils.rotateVRM0==='function') VRMUtils.rotateVRM0(vrm);
+    else vrm.scene.rotation.y += Math.PI;
+    vrm.scene.updateMatrixWorld(true);
+  }
   try{VRMUtils.removeUnnecessaryVertices(vrm.scene);VRMUtils.removeUnnecessaryJoints(vrm.scene);}catch(e){}
   return vrm;
 }
