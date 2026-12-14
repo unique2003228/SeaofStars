@@ -449,9 +449,9 @@ svg.icon{width:18px;height:18px;fill:currentColor;display:block}
 <div class="modal hidden" id="modalAdmin">
   <div class="card">
     <h2>إدارة الخادم</h2>
-    <p style="text-align:center;color:#59699d;font-size:12px;font-weight:700">هذه اللوحة متاحة لمالك الخادم الحالي فقط.</p>
-    <div class="fLabel">اسم الخادم</div><input id="adminRoomName" type="text" maxlength="28" placeholder="اسم الخادم" style="width:100%;padding:10px;border-radius:10px;border:1px solid #9aa9dc">
-    <button class="btn small" id="saveAdminRoomName" style="width:100%;margin-top:7px">حفظ اسم الخادم</button>
+    <p style="text-align:center;color:#59699d;font-size:12px;font-weight:700">هذه اللوحة متاحة لمالك الخادم والمشرفين المعتمدين.</p>
+    <div class="adminRoomNameWrap"><div class="fLabel">اسم الخادم</div><input id="adminRoomName" type="text" maxlength="28" placeholder="اسم الخادم" style="width:100%;padding:10px;border-radius:10px;border:1px solid #9aa9dc">
+    <button class="btn small" id="saveAdminRoomName" style="width:100%;margin-top:7px">حفظ اسم الخادم</button></div>
     <div class="fLabel">اللاعبون والإدارة</div>
     <div id="adminPlayers"><p style="text-align:center;color:#59699d">لا يوجد لاعبون آخرون حالياً.</p></div>
     <button class="btn ghost small" id="closeAdmin" style="width:100%">إغلاق</button>
@@ -979,18 +979,23 @@ async function cacheVRM(url, buffer) {
   } catch(e) {}
 }
 
+let vrmParseQueue=Promise.resolve();
 async function loadVRMFromBuffer(buffer, basePath=''){
   try{
     const loader = new GLTFLoader();
     loader.crossOrigin = 'anonymous';
     loader.register(p => new VRMLoaderPlugin(p));
-    const gltf = await loader.parseAsync(buffer, basePath || '/');
+    const parseJob=vrmParseQueue.then(()=>new Promise(resolve=>{
+      const start=()=>resolve();
+      if('requestIdleCallback' in window)requestIdleCallback(start,{timeout:900});else setTimeout(start,120);
+    })).then(()=>loader.parseAsync(buffer, basePath || '/'));
+    vrmParseQueue=parseJob.then(()=>undefined,()=>undefined);
+    const gltf = await parseJob;
     const vrm = gltf.userData.vrm || null;
     if(vrm){
       VRMUtils.rotateVRM0(vrm);
-      try{VRMUtils.removeUnnecessaryVertices(vrm.scene);}catch(e){}
-      try{VRMUtils.combineSkeletons(vrm.scene);}catch(e){}
-      try{VRMUtils.combineMorphs(vrm);}catch(e){}
+      // تجنّب عمليات دمج ثقيلة وقت الدخول؛ تحميل النموذج لا ينبغي أن يجمّد اللعب.
+      // التحسينات الثقيلة تُترك لوقت البناء/المصدر بدلاً من تنفيذها على الجوال أثناء اللعب.
     }
     return vrm;
   }catch(e){
@@ -1036,7 +1041,7 @@ class VRMRig{
     sc.scale.multiplyScalar(CHAR_H/h0);
     const b2=new THREE.Box3().setFromObject(sc);sc.position.y-=b2.min.y;
     this.height=CHAR_H;
-    sc.traverse(o=>{if(o.isMesh){o.castShadow=true;o.frustumCulled=false;}});
+    sc.traverse(o=>{if(o.isMesh){o.castShadow=false;o.frustumCulled=true;}});
     const H=n=>vrm.humanoid?.getNormalizedBoneNode(n)||null;
     this.bones={};
     ['hips','spine','chest','neck','head','leftUpperArm','leftLowerArm','rightUpperArm','rightLowerArm','leftUpperLeg','leftLowerLeg','rightUpperLeg','rightLowerLeg','leftFoot','rightFoot','leftToes','rightToes','leftHand','rightHand']
@@ -1048,7 +1053,7 @@ class VRMRig{
     this.lookTarget=new THREE.Object3D();this.lookTarget.position.set(0,2,5);this.root.add(this.lookTarget);
     try{vrm.lookAt.target=this.lookTarget;}catch(e){}
     this._onGround=true;this.jumpTime=0;this.pose={};
-    this.bT=rand(1,3);this.bPh=undefined;this.exprMood=null;this.exprUntil=0;this._ex={};}
+    this.bT=rand(1,3);this.bPh=undefined;this.exprMood=null;this.exprUntil=0;this._ex={};this._vrmAccum=0;}
   calibrate(){const B=this.bones,Sg=this.signs,root=this.root;
     root.updateWorldMatrix(true,true);
     const loc=v=>root.worldToLocal(v.clone());
@@ -1160,7 +1165,7 @@ class VRMRig{
         else if(M==='sad')setE('sad',1);
         else setE('happy',base);
         setE('blink',blink);}}catch(e){}
-    this.vrm.update(dt);}
+    this._vrmAccum+=dt;if(this._vrmAccum>=1/30){const vdt=Math.min(this._vrmAccum,.1);this._vrmAccum=0;this.vrm.update(vdt);}}
   dispose(){try{this.root.parent&&this.root.parent.remove(this.root);VRMUtils.deepDispose(this.vrm.scene);}catch(e){}}
 }
 
@@ -2355,6 +2360,27 @@ function hostData(conn,d){
   }else if(d.t==='voice_refresh'){
     broadcast({t:'voice_refresh',id:conn.pid},conn);
     if(conn.peer)setTimeout(()=>callPeerSafe(conn.peer,conn.pid,true),180);
+  }else if(d.t==='admin_action'){
+    const senderIsAdmin=Net.admins.has(conn.deviceId);
+    if(!senderIsAdmin||!conn.deviceId)return;
+    const target=Net.conns.find(c=>c&&c.open&&c.deviceId===String(d.targetDeviceId||''));
+    if(!target||!target.deviceId||target.deviceId===DEVICE_ID)return;
+    const targetIsAdmin=Net.admins.has(target.deviceId);
+    // المشرف المفوّض لا يستطيع المساس بمالك الخادم أو بمشرف آخر من رتبته.
+    if(targetIsAdmin)return;
+    if(d.action==='toggle_admin'){
+      Net.admins.add(target.deviceId);
+      broadcast({t:'admin_roster',admins:[...Net.admins]});
+      if(!$('#modalAdmin').classList.contains('hidden'))renderAdminPanel();
+      return;
+    }
+    if(d.action==='voice'||d.action==='chat'){
+      const kind=d.action;
+      if(kind==='voice'){const allowed=Net.mutedVoice.has(target.deviceId);applyVoiceRestriction(target.deviceId,allowed);broadcast({t:'admin_voice',deviceId:target.deviceId,allowed});}
+      else{const allowed=Net.mutedChat.has(target.deviceId);if(allowed)Net.mutedChat.delete(target.deviceId);else Net.mutedChat.add(target.deviceId);broadcast({t:'admin_chat',deviceId:target.deviceId,allowed});}
+      saveRoomModeration();return;
+    }
+    if(d.action==='kick'||d.action==='ban')removeAdminPlayer(target,d.action==='ban');
   }
 }
 let transferReconnectTimer=null;
@@ -2381,8 +2407,8 @@ function joinRoom(code){
     const continuingTransfer=!!Net._hostTransferring;
     Net.mode='guest';Net.code=code;Net._isLeaving=false;
     if(!continuingTransfer){Net.roomType='private';Net.isPublic=false;voiceBlocked=false;chatBlocked=false;Net.mutedVoice.clear();Net.mutedChat.clear();adminMutedDevices.clear();}
-    showLoading('جاري الاتصال بالخادم','نبحث عن المضيف ونجهّز اتصال اللاعبين',true);
-    $('#ovCancel').onclick=()=>{Net._hostTransferring=false;Net._reconnecting=false;disposeNet();hideOverlay();};
+    showLoading('جاري دخول الخادم','نجهّز الاتصال — انتظر 3 ثوانٍ',true);
+    $('#ovCancel').onclick=()=>{Net._hostTransferring=false;Net._reconnecting=false;disposeNet();hideOverlay(true);};
     let peer;
     try{peer=new Peer({debug:1});}catch(e){toast('تعذر إنشاء اتصال');return;}
     Net.peer=peer;setupPeerMedia(peer);setupGuestMesh(peer);
@@ -2436,7 +2462,7 @@ function joinRoom(code){
 }
 function handleUnexpectedHostLoss(){
   if(Net.mode!=='guest'||Net.roomType!=='public'||Net._electionStarted)return;
-  Net._electionStarted=true;Net._hostTransferring=true;Net._reconnecting=true;
+  Net._electionStarted=true;Net._hostTransferring=true;Net._reconnecting=true;Net.admins.clear();updateRoomChip();
   Net.shutdownAt=Net.shutdownAt||Date.now()+10*60*1000;startServerCountdown(Net.shutdownAt);
   toast('انقطع المضيف — جارٍ اختيار مالك جديد من اللاعبين المتصلين');
   const code=Net.code,cap=Net.cap;
@@ -2465,7 +2491,7 @@ function handleUnexpectedHostLoss(){
     closeGuestMeshConnections();closeMediaCallsOnly();stopNetLoop();
     const oldHostConn=Net.hostConn;Net.hostConn=null;try{oldHostConn&&oldHostConn.close();}catch(e){}
     Net.mode='host';Net.myId='host';Net.code=code;Net.cap=cap;Net.roomType='public';Net.isPublic=true;
-    Net.conns=[];Net.deviceId=DEVICE_ID;Net._isLeaving=false;Net._peerRetryCount=0;
+    Net.conns=[];Net.deviceId=DEVICE_ID;Net._isLeaving=false;Net._peerRetryCount=0;Net.admins.clear();
     Net._transferRoster=new Map(peers.map(e=>[e.id,{pf:e.pf,deviceId:e.deviceId||''}]));
     saveRoomModeration();
     removeAvatar('host');
@@ -2507,7 +2533,7 @@ function guestData(d){
     toast('تم طردك من الخادم');setTimeout(()=>_finishLeave(),450);
   }else if(d.t==='server_shutdown'){
     stopServerCountdown();toast('تم إيقاف الخادم');setTimeout(()=>_finishLeave(),350);
-  }else if(d.t==='admin_roster'){Net.admins=new Set(d.admins||[]);updateRoomChip();}else if(d.t==='admin_voice'){
+  }else if(d.t==='admin_roster'){Net.admins=new Set(d.admins||[]);updateRoomChip();if(!$('#modalAdmin').classList.contains('hidden'))renderAdminPanel();}else if(d.t==='admin_voice'){
     applyVoiceRestriction(d.deviceId,!!d.allowed);
   }else if(d.t==='admin_chat'){
     if(d.deviceId===DEVICE_ID){chatBlocked=!d.allowed;if(chatBlocked)Net.mutedChat.add(DEVICE_ID);else Net.mutedChat.delete(DEVICE_ID);toast(chatBlocked?'تم منعك من الكتابة':'تم السماح لك بالكتابة');}
@@ -2528,7 +2554,7 @@ function guestData(d){
     toast('انتقلت ملكية الخادم إلى لاعب آخر');
     const code=d.code||Net.code,cap=d.cap||4;
     const oldRoster=(d.roster||[]).filter(e=>e.id!==d.newHostId&&e.id!=='host');
-    Net.bans=new Set(d.bans||[]);Net.mutedVoice=new Set(d.mutedVoice||[]);Net.mutedChat=new Set(d.mutedChat||[]);Net.admins=new Set(d.admins||[]);Net.roomName=d.roomName||Net.roomName;
+    Net.bans=new Set(d.bans||[]);Net.mutedVoice=new Set(d.mutedVoice||[]);Net.mutedChat=new Set(d.mutedChat||[]);Net.admins.clear();Net.roomName=d.roomName||Net.roomName;
     saveRoomModeration();applyModerationSnapshot({mutedVoice:[...Net.mutedVoice],mutedChat:[...Net.mutedChat]});
     Net.shutdownAt=Number(d.shutdownAt)||Net.shutdownAt||Date.now()+600000;startServerCountdown(Net.shutdownAt);
     stopNetLoop();closeMediaCallsOnly();closeGuestMeshConnections();clearJoinTimeout();
@@ -2546,7 +2572,7 @@ function guestData(d){
     });
     setTimeout(()=>{if(Net.mode==='host'&&Net.code===code){startPeer();updateRoomChip();}},2300);
   }else if(d.t==='host_changed'){
-    Net._hostTransferring=true;Net._reconnecting=true;
+    Net._hostTransferring=true;Net._reconnecting=true;Net.admins.clear();updateRoomChip();
     toast('تغيّر مالك الخادم — جاري إعادة الاتصال');
     const code=d.code||Net.code;
     Net.shutdownAt=Number(d.shutdownAt)||Net.shutdownAt||Date.now()+600000;startServerCountdown(Net.shutdownAt);
@@ -2630,7 +2656,7 @@ function sendChat(){
 
 const camGoal=new THREE.Vector3();
 async function enterWorld(randomSpawn){
-  showLoading('جاري تحميل العالم','يتم تجهيز البيئة والشخصيات الافتراضية');
+  showLoading('جاري تحميل العالم','تجهيز العالم — يبدأ اللعب بعد 3 ثوانٍ');
   await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,30)));
   if(!renderer)initGame();applyQuality();
   if(localMgr){localMgr.dispose();}
@@ -2664,7 +2690,7 @@ function leaveWorld(){
       const roster=[{id:'host',pf:S.pf,deviceId:DEVICE_ID,peerId:Net.peer?.id||null},...candidates.map(c=>({id:c.pid,pf:c.pf,deviceId:c.deviceId||'',peerId:c.peer||null}))];
       try{
         safeSend(next,{t:'host_transfer',code:Net.code,cap:Net.cap,roomType:'public',roster,newHostId:next.pid,shutdownAt,
-          bans:[...Net.bans],mutedVoice:[...Net.mutedVoice],mutedChat:[...Net.mutedChat],admins:[...Net.admins],roomName:Net.roomName});
+          bans:[...Net.bans],mutedVoice:[...Net.mutedVoice],mutedChat:[...Net.mutedChat],admins:[],roomName:Net.roomName});
         for(const c of candidates){if(c!==next)safeSend(c,{t:'host_changed',code:Net.code,shutdownAt,
           moderation:{mutedVoice:[...Net.mutedVoice],mutedChat:[...Net.mutedChat]}});}
         toast('تم نقل ملكية الخادم إلى لاعب عشوائي');
@@ -2686,7 +2712,7 @@ function _finishLeave(){
 }
 function updateRoomChip(){const chip=$('#roomChip');const admin=$('#adminBtn');
   if(!Net.mode){chip.classList.add('hidden');admin?.classList.add('hidden');return;}
-  chip.classList.remove('hidden');admin?.classList.toggle('hidden',Net.mode!=='host');
+  chip.classList.remove('hidden');admin?.classList.toggle('hidden',!(Net.mode==='host'||(Net.mode==='guest'&&Net.admins.has(DEVICE_ID))));
   const n=Net.mode==='host'?Math.max(Net.conns.length,Avatars.size)+1:Avatars.size+1;
   chip.innerHTML=`<span class="dot"></span> غرفة <b dir="ltr">${Net.code}</b> &nbsp; ${n}/${Net.cap}`;
   if(Net.mode==='host') publishRoomState();}
@@ -2864,11 +2890,13 @@ addEventListener('resize',()=>{
   if(pvRenderer&&!$('#scr-profile').classList.contains('hidden'))sizePreview();});
 
 function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('hidden',s.id!==id));}
+let loadingMinUntil=0,loadingHideTimer=null;
 function showOverlay(html){const o=$('#overlay');o.innerHTML=html;o.classList.remove('hidden');}
 function showLoading(title='جاري التحميل',subtitle='لحظات ونكون جاهزين',cancellable=false){
+  loadingMinUntil=Date.now()+3000;if(loadingHideTimer){clearTimeout(loadingHideTimer);loadingHideTimer=null;}
   showOverlay(`<div class="loadingPanel"><div class="loadingMark"></div><div class="loadingTitle">${title}</div><div class="loadingSub">${subtitle}</div><div class="loadingTrack"><i></i></div>${cancellable?'<button class="loadingCancel" id="ovCancel">إلغاء</button>':''}</div>`);
 }
-function hideOverlay(){const o=$('#overlay');o.classList.add('hidden');o.innerHTML='';}
+function hideOverlay(force=false){const o=$('#overlay');if(!force&&Date.now()<loadingMinUntil){if(loadingHideTimer)clearTimeout(loadingHideTimer);loadingHideTimer=setTimeout(()=>{loadingHideTimer=null;hideOverlay(true);},loadingMinUntil-Date.now());return;}if(loadingHideTimer){clearTimeout(loadingHideTimer);loadingHideTimer=null;}o.classList.add('hidden');o.innerHTML='';}
 function updateProfChips(){
   const nm=S.pf?S.pf.name:'أنشئ ملفك';
   let av='★';
@@ -2937,23 +2965,33 @@ function adminButton(label,handler,danger=false){
   const b=document.createElement('button');b.textContent=label;if(danger)b.classList.add('danger');b.onclick=handler;return b;
 }
 function renderAdminPanel(){
-  if(Net.mode!=='host'){toast('لوحة الإدارة لمالك الخادم فقط');$('#modalAdmin').classList.add('hidden');return;}
-  const list=$('#adminPlayers');list.innerHTML='';const rn=$('#adminRoomName');if(rn)rn.value=Net.roomName||'';
-  const players=Net.conns.filter(c=>c&&c.open&&c.pid);
+  const isOwner=Net.mode==='host';
+  const isAdmin=Net.mode==='guest'&&Net.admins.has(DEVICE_ID);
+  if(!isOwner&&!isAdmin){toast('لوحة الإدارة للمصرّح لهم فقط');$('#modalAdmin').classList.add('hidden');return;}
+  const list=$('#adminPlayers');list.innerHTML='';
+  const rn=$('#adminRoomName');if(rn){rn.value=Net.roomName||'';rn.closest('.adminRoomNameWrap')?.classList.toggle('hidden',!isOwner);}
+  let players=[];
+  if(isOwner)players=Net.conns.filter(c=>c&&c.open&&c.pid).map(c=>({pid:c.pid,deviceId:c.deviceId||'',pf:c.pf,conn:c}));
+  else players=(Net.lastHostRoster||[]).filter(e=>e&&e.id&&e.id!=='host'&&e.id!==Net.myId).map(e=>({pid:e.id,deviceId:e.deviceId||'',pf:e.pf}));
   if(!players.length){list.innerHTML='<p style="text-align:center;color:#59699d;font-weight:700">لا يوجد لاعبون آخرون حالياً.</p>';return;}
-  for(const conn of players){
+  for(const player of players){
     const card=document.createElement('div');card.className='adminPlayer';
     const head=document.createElement('div');head.className='adminPlayerHead';
-    const name=document.createElement('span');name.textContent=conn.pf?.name||'لاعب';
-    const id=document.createElement('span');id.className='adminPlayerId';id.textContent=(conn.deviceId||conn.pid||'').slice(0,24);
+    const name=document.createElement('span');name.textContent=player.pf?.name||'لاعب';
+    const id=document.createElement('span');id.className='adminPlayerId';id.textContent=(player.deviceId||player.pid||'').slice(0,24);
     head.append(name,id);card.appendChild(head);
     const actions=document.createElement('div');actions.className='adminActions';
-    const dev=conn.deviceId||'';
-    actions.appendChild(adminButton(Net.admins.has(dev)?'إزالة الإدارة':'منح الإدارة',()=>togglePlayerAdmin(conn)));
-    actions.appendChild(adminButton(Net.mutedVoice.has(dev)?'إلغاء منع الصوت':'منع الصوت',()=>setPlayerRestriction(conn,'voice')));
-    actions.appendChild(adminButton(Net.mutedChat.has(dev)?'السماح بالكتابة':'منع الكتابة',()=>setPlayerRestriction(conn,'chat')));
-    actions.appendChild(adminButton('طرد اللاعب',()=>removeAdminPlayer(conn,false),true));
-    actions.appendChild(adminButton('حظر اللاعب',()=>removeAdminPlayer(conn,true),true));
+    const targetIsAdmin=Net.admins.has(player.deviceId);
+    const act=(action)=>{if(isOwner){if(action==='toggle_admin')togglePlayerAdmin(player.conn);else if(action==='voice'||action==='chat')setPlayerRestriction(player.conn,action);else removeAdminPlayer(player.conn,action==='ban');}else sendGuestPacket({t:'admin_action',action,targetDeviceId:player.deviceId});};
+    if(isOwner||!targetIsAdmin){
+      actions.appendChild(adminButton(targetIsAdmin?'إزالة الإدارة':'منح الإدارة',()=>act('toggle_admin')));
+      actions.appendChild(adminButton(Net.mutedVoice.has(player.deviceId)?'إلغاء منع الصوت':'منع الصوت',()=>act('voice')));
+      actions.appendChild(adminButton(Net.mutedChat.has(player.deviceId)?'السماح بالكتابة':'منع الكتابة',()=>act('chat')));
+      actions.appendChild(adminButton('طرد اللاعب',()=>act('kick'),true));
+      actions.appendChild(adminButton('حظر اللاعب',()=>act('ban'),true));
+    }else{
+      const rank=document.createElement('div');rank.style.cssText='grid-column:1/-1;text-align:center;color:#8b5a16;font-weight:800;font-size:12px';rank.textContent='مشرف — لا يمكن تعديل صلاحياته من مشرف آخر';actions.appendChild(rank);
+    }
     card.appendChild(actions);list.appendChild(card);
   }
 }
@@ -2993,7 +3031,7 @@ function removeAdminPlayer(conn,ban){
   toast(ban?'تم حظر اللاعب من هذا الخادم':'تم طرد اللاعب');
 }
 function openAdminPanel(){
-  if(Net.mode!=='host'){toast('لوحة الإدارة لمالك الخادم فقط');return;}
+  if(!(Net.mode==='host'||(Net.mode==='guest'&&Net.admins.has(DEVICE_ID)))){toast('ليست لديك صلاحية الإدارة');return;}
   renderAdminPanel();$('#modalAdmin').classList.remove('hidden');
 }
 function openLobby(){
