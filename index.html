@@ -312,6 +312,8 @@ svg.icon{width:18px;height:18px;fill:currentColor;display:block}
 #modalSettings .strengthControl input[type=range]::-moz-range-track{height:9px;border-radius:99px;background:linear-gradient(90deg,#526fe0,#9bb4ff)}
 #modalSettings .strengthControl input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #7894ff;box-shadow:0 2px 8px #0006}
 #modalSettings .strengthControl input:disabled{opacity:.35}
+#modalSettings #vignetteStrengthRange::-webkit-slider-runnable-track{background:linear-gradient(90deg,#526fe0,#9bb4ff)}
+#modalSettings #vignetteStrengthRange::-moz-range-track{background:linear-gradient(90deg,#526fe0,#9bb4ff)}
 #modalSettings #timeRow button{min-height:43px;font-size:14px}
 #modalSettings .switchRow{padding:8px 2px 13px;color:#edf1ff;font-weight:800}
 #modalSettings #fsBtn,#modalSettings #clearCacheBtn{min-height:43px;border-radius:12px}
@@ -491,7 +493,8 @@ svg.icon{width:18px;height:18px;fill:currentColor;display:block}
       <label class="graphicsExtra"><span><b>Bloom</b><small>التوهج الضوئي</small></span><input type="checkbox" id="bloomToggle"></label>
       <div class="graphicsExtra strengthControl"><div><b>قوة التوهج</b><strong id="bloomValue">0.00</strong></div><input type="range" id="bloomStrengthRange" min="0" max="1.8" step="0.05" value="0"></div>
       <label class="graphicsExtra"><span><b>التباين السينمائي</b><small>تحسين التباين والألوان</small></span><input type="checkbox" id="cinemaToneToggle"></label>
-      <label class="graphicsExtra"><span><b>Vignette</b><small>تعتيم أطراف الشاشة</small></span><input type="checkbox" id="vignetteToggle"></label>
+      <label class="graphicsExtra"><span><b>تعتيم أطراف الشاشة</b><small>إظهار أو إخفاء التعتيم حول الحواف</small></span><input type="checkbox" id="vignetteToggle"></label>
+      <div class="graphicsExtra strengthControl"><div><b>قوة تعتيم الأطراف</b><strong id="vignetteValue">0.35</strong></div><input type="range" id="vignetteStrengthRange" min="0" max="1" step="0.01" value="0.35"></div>
     </section>
     <section class="settingsGroup">
       <div class="settingsHeading"><b>وقت العالم</b><small>تغيير الإضاءة والسماء</small></div>
@@ -943,7 +946,7 @@ class VRMRig{
     try{const em=this.vrm.expressionManager;
       if(em){
         const setE=(n,v)=>{try{
-          if(this._ex[n]===undefined)this._ex[n]=!!em.getExpression(n);
+          if(this._ex[n]===undefined){const ex=em.getExpression?.(n);this._ex[n]=!!ex;}
           if(this._ex[n])em.setValue(n,v);}catch(e){}};
         let blink=0;
         if(this.bPh!==undefined){this.bPh+=dt;blink=Math.sin(clamp(this.bPh/0.16,0,1)*Math.PI);
@@ -957,7 +960,7 @@ class VRMRig{
         else if(M==='surprised')setE('surprised',1);
         else if(M==='sad')setE('sad',1);
         else setE('happy',base);
-        setE('blink',blink);}}catch(e){}
+        setE('blink',blink);setE('blinkLeft',blink);setE('blinkRight',blink);}}catch(e){}
     this.vrm.update(dt);}
   dispose(){try{this.root.parent&&this.root.parent.remove(this.root);VRMUtils.deepDispose(this.vrm.scene);}catch(e){}}
 }
@@ -1342,7 +1345,7 @@ function applyPal(){
   if (bloomPass) {
     bloomPass.enabled=bloomEnabled;
     bloomPass.strength = bloomStrengthUser;
-    if(vignettePass){vignettePass.enabled=vignetteEnabled;vignettePass.uniforms.darkness.value=cinemaToneEnabled?.34:.18;}
+    if(vignettePass){vignettePass.enabled=vignetteEnabled;vignettePass.uniforms.darkness.value=vignetteStrengthUser;}
     bloomPass.threshold = curPal.bloomThreshold;
   }
   
@@ -1404,7 +1407,7 @@ const QUAL={
 const Q=()=>QUAL[S.st.q]||QUAL.high;
 
 let renderer,scene,camera,sun,sunTarget,sparkPts,gameActive=false;
-let bloomEnabled=true,cinemaToneEnabled=false,vignetteEnabled=false,bloomStrengthUser=0,vignettePass=null;
+let bloomEnabled=true,cinemaToneEnabled=false,vignetteEnabled=false,bloomStrengthUser=0,vignetteStrengthUser=0.35,vignettePass=null;
 let hemiLight,ambientLight,rimLight,charLight;
 let worldGroup=null,platforms=[],decorList=[];
 let localMgr=null;
@@ -3142,14 +3145,15 @@ $('#btnExit').onclick=()=>{$('#modalPause').classList.add('hidden');leaveWorld()
 function openSettings(){
   document.querySelectorAll('#modalSettings [data-q]').forEach(b=>b.classList.toggle('sel',b.dataset.q===S.st.q));
   updateTimeUI();
-  $('#bloomToggle').checked=bloomEnabled;$('#cinemaToneToggle').checked=cinemaToneEnabled;$('#vignetteToggle').checked=vignetteEnabled;$('#bloomStrengthRange').value=bloomStrengthUser;$('#bloomValue').textContent=bloomStrengthUser.toFixed(2);$('#bloomStrengthRange').disabled=!bloomEnabled;
+  $('#bloomToggle').checked=bloomEnabled;$('#cinemaToneToggle').checked=cinemaToneEnabled;$('#vignetteToggle').checked=vignetteEnabled;$('#bloomStrengthRange').value=bloomStrengthUser;$('#bloomValue').textContent=bloomStrengthUser.toFixed(2);$('#bloomStrengthRange').disabled=!bloomEnabled;$('#vignetteStrengthRange').value=vignetteStrengthUser;$('#vignetteValue').textContent=vignetteStrengthUser.toFixed(2);$('#vignetteStrengthRange').disabled=!vignetteEnabled;
   $('#sndBtn').textContent=S.st.snd?'تشغيل ✓':'إيقاف';
   $('#modalSettings').classList.remove('hidden');}
 document.querySelectorAll('#modalSettings [data-q]').forEach(b=>{
   b.onclick=()=>{S.st.q=b.dataset.q;S.saveSt();AudioSys.click();applyQuality();openSettings();toast('تم تغيير الجودة');};});
 $('#bloomToggle').onchange=e=>{bloomEnabled=e.target.checked;if(bloomPass){bloomPass.enabled=bloomEnabled;bloomPass.strength=bloomStrengthUser;}$('#bloomStrengthRange').disabled=!bloomEnabled;};
 $('#cinemaToneToggle').onchange=e=>{cinemaToneEnabled=e.target.checked;if(curPal)applyPal();};
-$('#vignetteToggle').onchange=e=>{vignetteEnabled=e.target.checked;if(vignettePass)vignettePass.enabled=vignetteEnabled;};
+$('#vignetteToggle').onchange=e=>{vignetteEnabled=e.target.checked;if(vignettePass){vignettePass.enabled=vignetteEnabled;vignettePass.uniforms.darkness.value=vignetteStrengthUser;}$('#vignetteStrengthRange').disabled=!vignetteEnabled;};
+$('#vignetteStrengthRange').oninput=e=>{vignetteStrengthUser=Number(e.target.value);$('#vignetteValue').textContent=vignetteStrengthUser.toFixed(2);if(vignettePass)vignettePass.uniforms.darkness.value=vignetteStrengthUser;};
 $('#bloomStrengthRange').oninput=e=>{bloomStrengthUser=Number(e.target.value);$('#bloomValue').textContent=bloomStrengthUser.toFixed(2);if(bloomPass) bloomPass.strength=bloomStrengthUser;};
 document.querySelectorAll('#timeRow [data-t]').forEach(b=>{
   b.onclick=()=>{AudioSys.click();setTimeMode(b.dataset.t);openSettings();};});
