@@ -285,6 +285,39 @@ svg.icon{width:18px;height:18px;fill:currentColor;display:block}
 @keyframes loadTravel{0%{transform:translateX(260%)}100%{transform:translateX(-300%)}}
 @media(max-width:420px){#serverCountdown{font-size:10px;padding:4px 9px}#adminBtn{min-width:54px;padding:0 8px;font-size:13px}}
 
+
+/* Settings panel refresh */
+#modalSettings{padding:14px!important;align-items:center;justify-content:center}
+#modalSettings .card{width:min(560px,100%);max-width:560px;max-height:min(92dvh,900px);padding:20px 18px 16px;border-radius:24px;background:linear-gradient(160deg,rgba(19,27,67,.98),rgba(8,12,36,.98));border:1px solid rgba(145,170,255,.28);box-shadow:0 24px 80px rgba(0,0,0,.55),inset 0 1px rgba(255,255,255,.08);color:#edf2ff;overscroll-behavior:contain}
+#modalSettings .card>h2{font-family:'Lalezar';font-size:27px;text-align:center;color:#f4f6ff;margin:0 0 15px;letter-spacing:.2px}
+#modalSettings .settingsGroup{margin:11px 0;padding:14px;border:1px solid rgba(135,158,240,.2);border-radius:17px;background:linear-gradient(135deg,rgba(48,61,119,.32),rgba(22,30,72,.3));}
+#modalSettings .settingsHeading{gap:3px;margin-bottom:12px;color:#edf1ff}
+#modalSettings .settingsHeading b{font-size:16px;font-weight:800}
+#modalSettings .settingsHeading small,#modalSettings .graphicsExtra small{font-size:11px;color:#a8b6e5;line-height:1.5}
+#modalSettings .qRow{grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+#modalSettings .qRow button{min-height:42px;padding:8px 3px;border-radius:11px;background:rgba(13,20,53,.85);border:1px solid rgba(135,158,240,.25);color:#cbd6ff;font-size:12px;font-weight:800}
+#modalSettings .qRow button.sel{background:linear-gradient(135deg,#718fff,#4b5fd0);border-color:#a7b9ff;color:#fff;box-shadow:0 4px 14px rgba(74,99,220,.3)}
+#modalSettings .graphicsExtra{margin:8px 0;padding:12px 13px;min-height:58px;border-radius:13px;background:rgba(7,13,39,.55);border:1px solid rgba(140,160,230,.15);color:#edf1ff;font-size:14px}
+#modalSettings .graphicsExtra span{display:flex;flex-direction:column;gap:2px}
+#modalSettings .graphicsExtra input[type=checkbox]{appearance:none;-webkit-appearance:none;position:relative;flex:0 0 48px;width:48px;height:27px;border-radius:99px;background:#39415e;border:1px solid #68759c;transition:.18s;cursor:pointer}
+#modalSettings .graphicsExtra input[type=checkbox]::after{content:'';position:absolute;top:3px;right:3px;width:19px;height:19px;border-radius:50%;background:#e5eaff;box-shadow:0 1px 4px #0006;transition:.18s}
+#modalSettings .graphicsExtra input[type=checkbox]:checked{background:#5878ed;border-color:#8da5ff;box-shadow:0 0 12px #5878ed55}
+#modalSettings .graphicsExtra input[type=checkbox]:checked::after{right:24px;background:white}
+#modalSettings .strengthControl{display:block;padding:14px 15px 12px;min-height:100px}
+#modalSettings .strengthControl>div{display:flex;align-items:center;justify-content:space-between;color:#edf1ff;font-size:14px}
+#modalSettings .strengthControl strong{min-width:64px;padding:5px 9px;border-radius:9px;text-align:center;background:rgba(87,119,237,.2);border:1px solid rgba(130,157,255,.28);color:#cbd7ff;font-size:14px;font-variant-numeric:tabular-nums}
+#modalSettings .strengthControl input[type=range]{display:block;width:100%;height:48px;margin:9px 0 0;padding:0 2px;background:transparent;accent-color:#7894ff;cursor:pointer;touch-action:pan-x}
+#modalSettings .strengthControl input[type=range]::-webkit-slider-runnable-track{height:9px;border-radius:99px;background:linear-gradient(90deg,#526fe0,#9bb4ff)}
+#modalSettings .strengthControl input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:27px;height:27px;margin-top:-9px;border-radius:50%;background:#fff;border:3px solid #7894ff;box-shadow:0 2px 8px #0006}
+#modalSettings .strengthControl input[type=range]::-moz-range-track{height:9px;border-radius:99px;background:linear-gradient(90deg,#526fe0,#9bb4ff)}
+#modalSettings .strengthControl input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #7894ff;box-shadow:0 2px 8px #0006}
+#modalSettings .strengthControl input:disabled{opacity:.35}
+#modalSettings #timeRow button{min-height:43px;font-size:14px}
+#modalSettings .switchRow{padding:8px 2px 13px;color:#edf1ff;font-weight:800}
+#modalSettings #fsBtn,#modalSettings #clearCacheBtn{min-height:43px;border-radius:12px}
+#modalSettings .rowBtns{display:flex;justify-content:center;margin-top:13px}
+#modalSettings #closeSettings{min-width:130px;min-height:42px;border-radius:12px}
+@media(max-width:390px){#modalSettings .card{padding:16px 12px 13px}#modalSettings .settingsGroup{padding:11px}#modalSettings .qRow{gap:5px}#modalSettings .qRow button{font-size:11px}}
 </style>
 </head>
 <body>
@@ -329,11 +362,13 @@ svg.icon{width:18px;height:18px;fill:currentColor;display:block}
       <div class="fLabel">الشخصية الافتراضية</div>
       <div class="seg" id="charSeg">
         <button id="segGhost" class="sel">Ghost — الشبح</button>
-        <button id="segCustom">تحميل VRM مخصص</button>
+        <button id="segBoy">ذكر VRM</button>
+        <button id="segGirl">أنثى VRM</button>
       </div>
       <div id="customVrmBox" class="hidden" style="margin-top:10px">
         <input type="file" id="vrmFileInput" accept=".vrm,model/gltf-binary,model/gltf+json" style="display:none">
         <button class="btn small" id="btnPickVrm" style="width:100%;margin-bottom:6px">اختر ملف VRM من جهازك</button>
+        <p style="font-size:11px;color:#7785b4;text-align:center;margin:4px 0 0">اختر ذكر أو أنثى ثم اربط بها ملف VRM الخاص بها.</p>
         <p id="vrmFileName" style="font-size:12px;color:#4a5a9a;text-align:center;margin:0">لم يتم اختيار ملف</p>
       </div>
       <div style="margin-top:13px"><button class="btn gold" id="btnSavePf" style="width:100%">حفظ والدخول</button></div>
@@ -569,7 +604,7 @@ const S={
   save(pf){this.pf=pf;localStorage.setItem('cg_pf',JSON.stringify(pf));},
   saveSt(){localStorage.setItem('cg_st',JSON.stringify(this.st));}};
 // Defaults requested for the refreshed graphics settings (applied once to existing profiles).
-if(!localStorage.getItem('cg_visual_defaults_v2')){S.st.q='high';S.st.time='day';S.st.snd=true;S.saveSt();localStorage.setItem('cg_visual_defaults_v2','1');}
+if(!localStorage.getItem('cg_visual_defaults_v3')){S.st.q='high';S.st.time='day';S.st.snd=true;S.saveSt();localStorage.setItem('cg_visual_defaults_v3','1');}
 
 /* ========== نظام الغرف MQTT ========== */
 let mqttClient = null;
@@ -927,14 +962,65 @@ class VRMRig{
   dispose(){try{this.root.parent&&this.root.parent.remove(this.root);VRMUtils.deepDispose(this.vrm.scene);}catch(e){}}
 }
 
-async function tryLoadVRM(charId, customBuffer=null, allowLocalCustom=false){
-  if(charId !== 'custom')return null;
-  if(charId === 'custom'){
-    if(customBuffer) return await loadVRMFromBuffer(customBuffer);
-    return allowLocalCustom ? await loadCustomVRM() : null;
+// VRM assets are stored locally in IndexedDB (large files cannot reliably fit localStorage).
+const CUSTOM_VRM_KEY='cg_custom_vrm_v1';
+const VRM_DB_NAME='bahar_vrm_assets_v1';
+const VRM_STORE='assets';
+const isVrmCharacter=id=>id==='custom'||id==='boy'||id==='girl';
+const localVrmKey=id=>id==='custom'?CUSTOM_VRM_KEY:('cg_vrm_'+(id==='girl'?'girl':'boy')+'_v1');
+let vrmDbPromise=null;
+function openVrmDb(){
+  if(vrmDbPromise)return vrmDbPromise;
+  vrmDbPromise=new Promise((resolve,reject)=>{
+    if(!('indexedDB' in window)){reject(new Error('IndexedDB غير مدعوم في هذا المتصفح'));return;}
+    const req=indexedDB.open(VRM_DB_NAME,1);
+    req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains(VRM_STORE))db.createObjectStore(VRM_STORE);};
+    req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error('تعذر فتح قاعدة ملفات VRM'));
+  });
+  return vrmDbPromise;
+}
+async function cacheVRM(key,buffer){
+  const data=asArrayBuffer(buffer);if(!data||!data.byteLength)throw new Error('ملف VRM فارغ');
+  const db=await openVrmDb();
+  await new Promise((resolve,reject)=>{const tx=db.transaction(VRM_STORE,'readwrite');tx.objectStore(VRM_STORE).put(data,key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('تعذر حفظ ملف VRM'));tx.onabort=()=>reject(tx.error||new Error('تم إلغاء حفظ ملف VRM'));});
+}
+async function getCachedVRM(key){
+  try{const db=await openVrmDb();return await new Promise((resolve,reject)=>{const tx=db.transaction(VRM_STORE,'readonly');const req=tx.objectStore(VRM_STORE).get(key);req.onsuccess=()=>resolve(asArrayBuffer(req.result));req.onerror=()=>reject(req.error||new Error('تعذر قراءة ملف VRM'));});}
+  catch(e){console.warn('VRM cache read',e);return null;}
+}
+async function readFileBuffer(file){
+  if(file&&typeof file.arrayBuffer==='function'){
+    try{return await file.arrayBuffer();}catch(e){console.warn('File.arrayBuffer failed; trying FileReader',e);}
   }
-  const ch = CHARACTERS.find(c => c.id === charId) || CHARACTERS[0];
-  return await loadVRMFrom(ch.url);
+  return await new Promise((resolve,reject)=>{
+    const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error||new Error('تعذرت قراءة الملف من الجهاز'));
+    reader.onabort=()=>reject(new Error('تم إلغاء قراءة الملف'));reader.readAsArrayBuffer(file);
+  });
+}
+async function loadVRMFromBuffer(raw){
+  const buffer=asArrayBuffer(raw);
+  if(!buffer||buffer.byteLength<20)throw new Error('الملف صغير أو فارغ');
+  // VRM 0.x/1.0 files are GLB containers and start with the glTF magic bytes.
+  const head=new DataView(buffer,0,4).getUint32(0,true);
+  if(head!==0x46546c67)throw new Error('صيغة الملف ليست VRM/GLB صحيحة');
+  const loader=new GLTFLoader();
+  loader.register(parser=>new VRMLoaderPlugin(parser));
+  const gltf=await new Promise((resolve,reject)=>loader.parse(buffer,'',resolve,e=>reject(e||new Error('فشل تحليل ملف VRM'))));
+  const vrm=gltf?.userData?.vrm;
+  if(!vrm?.scene)throw new Error('لم يتم العثور على نموذج VRM داخل الملف');
+  try{VRMUtils.removeUnnecessaryVertices(vrm.scene);VRMUtils.removeUnnecessaryJoints(vrm.scene);}catch(e){}
+  return vrm;
+}
+async function loadCustomVRM(charId='custom'){
+  const buffer=await getCachedVRM(localVrmKey(charId));
+  if(!buffer)throw new Error('لا يوجد ملف VRM محفوظ لهذا الاختيار');
+  return loadVRMFromBuffer(buffer);
+}
+
+async function tryLoadVRM(charId, customBuffer=null, allowLocalCustom=false){
+  if(!isVrmCharacter(charId))return null;
+  if(customBuffer)return await loadVRMFromBuffer(customBuffer);
+  return allowLocalCustom ? await loadCustomVRM(charId) : null;
 }
 
 class RigManager{
@@ -953,7 +1039,7 @@ class RigManager{
       if(this._disposed||token!==this._upgradeToken)return;
       tryLoadVRM(id,customBuffer,this.isLocal).then(vrm=>{
       if(this._disposed || token!==this._upgradeToken){if(vrm)try{VRMUtils.deepDispose(vrm.scene);}catch(e){};return;}
-      if(!vrm){if(this.isLocal && id==='custom')toast('تعذر تحميل ملف VRM المحلي');return;}
+      if(!vrm){if(this.isLocal&&isVrmCharacter(id))toast('تعذر تحميل ملف VRM المحفوظ لهذا الاختيار');return;}
       const old=this.current;
       const newRig=new VRMRig(vrm);
       newRig.root.position.copy(old.root.position);
@@ -965,7 +1051,7 @@ class RigManager{
       this.current=newRig;this.vrm=newRig;this.root=newRig.root;this.height=newRig.height;
       this._appliedFaceOffset={x:0,y:0,z:0,active:false};
       if(this.onUpgrade)this.onUpgrade();
-      }).catch(e=>console.warn('VRM upgrade failed',e));
+      }).catch(e=>{console.warn('VRM upgrade failed',e);if(this.isLocal)toast('فشل تحميل VRM: '+(e?.message||'ملف غير صالح'));});
     };
     if(this.isLocal)setTimeout(run,0);
     else setTimeout(run,0);
@@ -1318,7 +1404,7 @@ const QUAL={
 const Q=()=>QUAL[S.st.q]||QUAL.high;
 
 let renderer,scene,camera,sun,sunTarget,sparkPts,gameActive=false;
-let bloomEnabled=false,cinemaToneEnabled=false,vignetteEnabled=false,bloomStrengthUser=0,vignettePass=null;
+let bloomEnabled=true,cinemaToneEnabled=false,vignetteEnabled=false,bloomStrengthUser=0,vignettePass=null;
 let hemiLight,ambientLight,rimLight,charLight;
 let worldGroup=null,platforms=[],decorList=[];
 let localMgr=null;
@@ -1730,7 +1816,7 @@ function initGame(){
   composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
   bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0, 0.4, 0.85);
-  bloomPass.enabled=false;bloomPass.strength=0;composer.addPass(bloomPass);
+  bloomPass.enabled=true;bloomPass.strength=0;composer.addPass(bloomPass);
   const VignetteShader={uniforms:{tDiffuse:{value:null},offset:{value:1.0},darkness:{value:.32}},vertexShader:'varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'uniform sampler2D tDiffuse;uniform float offset;uniform float darkness;varying vec2 vUv;void main(){vec4 color=texture2D(tDiffuse,vUv);vec2 uv=(vUv-vec2(.5))*vec2(offset);float vig=1.0-smoothstep(.18,.82,dot(uv,uv));color.rgb*=mix(1.0,vig,clamp(darkness,0.0,1.0));gl_FragColor=color;}'};
   vignettePass=new ShaderPass(VignetteShader);vignettePass.enabled=false;composer.addPass(vignettePass);
   buildWorld();
@@ -1761,7 +1847,7 @@ function refreshPreview(){if(!pvRenderer)initPreview();
   pvMgr=new RigManager(draft,true);pvScene.add(pvMgr.root);
   pvMgr.onUpgrade=()=>{if(pvMgr&&pvScene){const p=pvMgr.root.position.clone();const r=pvMgr.root.rotation.clone();
     pvScene.add(pvMgr.root);pvMgr.root.position.copy(p);pvMgr.root.rotation.copy(r);}};
-  if(draft.charId==='custom')pvMgr.startUpgrade();}
+  if(isVrmCharacter(draft.charId))pvMgr.startUpgrade();}
 
 const IDP='mojtama-ghoom-v19-';
 const Net={mode:null,peer:null,conns:[],hostConn:null,myId:'host',code:'',cap:4,roomType:'private',isPublic:false,
@@ -1884,7 +1970,7 @@ const localState=()=>({
 function addAvatar(id,pf,deviceId=''){
   if(Avatars.has(id)||!pf)return;
   const mgr=new RigManager(pf,false);scene.add(mgr.root);
-  const isCustom=pf.charId==='custom';
+  const isCustom=isVrmCharacter(pf.charId);
   const spawn=(typeof player!=='undefined'&&player?.pos?player.pos.clone():new THREE.Vector3()).add(new THREE.Vector3(rand(-1.8,1.8),0,rand(-1.8,1.8)));
   mgr.root.position.copy(spawn);addTag(mgr,pf.name);
   const entry={mgr,pf,deviceId:deviceId||'',target:spawn.clone(),prev:spawn.clone(),tYaw:0,mode:'idle',first:true,ghost:true};
@@ -1922,7 +2008,7 @@ let selectedRoomType='private';
 async function hydrateRemoteVRM(id,entry=Avatars.get(id)){
   try{
     const buffer=remoteVrmBuffers.get(id)||await getCachedVRM(remoteVrmKey(id));
-    if(buffer&&entry&&Avatars.get(id)===entry&&entry.pf?.charId==='custom'){
+    if(buffer&&entry&&Avatars.get(id)===entry&&isVrmCharacter(entry.pf?.charId)){
       remoteVrmBuffers.set(id,buffer);entry.mgr.startUpgrade(buffer);
     }
   }catch(e){console.warn('remote VRM cache read',e);}
@@ -1957,13 +2043,13 @@ function sendVrmBuffer(conn,ownerId,rawBuffer){
 async function sendAvailableVrmAssets(conn){
   if(!conn?.open)return;
   try{
-    if(S.pf?.charId==='custom'){
-      const own=await getCachedVRM(CUSTOM_VRM_KEY);
+    if(isVrmCharacter(S.pf?.charId)){
+      const own=await getCachedVRM(localVrmKey(S.pf.charId));
       if(own&&conn.open)await sendVrmBuffer(conn,'host',own);
     }
     for(const [id,entry] of Avatars.entries()){
       if(!conn.open)break;
-      if(entry.pf?.charId!=='custom')continue;
+      if(!isVrmCharacter(entry.pf?.charId))continue;
       let buffer=remoteVrmBuffers.get(id);
       if(!buffer)buffer=await getCachedVRM(remoteVrmKey(id));
       if(buffer){remoteVrmBuffers.set(id,buffer);await sendVrmBuffer(conn,id,buffer);}
@@ -1975,20 +2061,20 @@ async function finishIncomingVrm(ownerId,buffer,conn,isHost){
   let targetId=ownerId;
   if(isHost){
     targetId=conn?.pid;
-    if(!targetId||conn?.pf?.charId!=='custom')return;
+    if(!targetId||!isVrmCharacter(conn?.pf?.charId))return;
   }else{
     const entry=targetId==='host'?null:Avatars.get(targetId);
-    if(targetId!=='host'&&(!entry||entry.pf?.charId!=='custom'))return;
-    if(targetId==='host'&&Avatars.get('host')?.pf?.charId!=='custom')return;
+    if(targetId!=='host'&&(!entry||!isVrmCharacter(entry.pf?.charId)))return;
+    if(targetId==='host'&&!isVrmCharacter(Avatars.get('host')?.pf?.charId))return;
   }
   remoteVrmBuffers.set(targetId,buffer);
   await cacheVRM(remoteVrmKey(targetId),buffer);
   const avatar=Avatars.get(targetId);
-  if(!isHost&&avatar&&avatar.pf?.charId==='custom')avatar.mgr.startUpgrade(buffer);
+  if(!isHost&&avatar&&isVrmCharacter(avatar.pf?.charId))avatar.mgr.startUpgrade(buffer);
   if(isHost){
     const requester=pendingVrmRequests.get(targetId);pendingVrmRequests.delete(targetId);
     if(requester==='local'){
-      // startUpgrade تم بالفعل أعلاه بعد أن طلب المالك هذه الشخصية.
+      const localAvatar=Avatars.get(targetId);if(localAvatar&&isVrmCharacter(localAvatar.pf?.charId))localAvatar.mgr.startUpgrade(buffer);
     }else if(requester?.open)sendVrmBuffer(requester,targetId,buffer);
   }
 }
@@ -1999,7 +2085,7 @@ function handleVrmPacket(conn,d,isHost){
   if(d.t==='vrm_start'){
     const size=Number(d.size),total=Number(d.total);
     if(!Number.isFinite(size)||size<1||size>30*1024*1024||!Number.isInteger(total)||total<1||total>3000){incomingVrmTransfers.delete(ownerId);return true;}
-    if(isHost&&conn?.pf?.charId!=='custom')return true;
+    if(isHost&&!isVrmCharacter(conn?.pf?.charId))return true;
     incomingVrmTransfers.set(ownerId,{size,total,chunks:[],received:0,conn,isHost,next:0});
     return true;
   }
@@ -2021,12 +2107,12 @@ function handleVrmPacket(conn,d,isHost){
   return true;
 }
 async function sendMyCustomVrmToConn(conn,ownerId=Net.myId){
-  if(S.pf?.charId!=='custom'||!conn?.open)return;
-  try{const buffer=await getCachedVRM(CUSTOM_VRM_KEY);if(buffer&&conn.open)await sendVrmBuffer(conn,ownerId,buffer);}
+  if(!isVrmCharacter(S.pf?.charId)||!conn?.open)return;
+  try{const buffer=await getCachedVRM(localVrmKey(S.pf.charId));if(buffer&&conn.open)await sendVrmBuffer(conn,ownerId,buffer);}
   catch(e){console.warn('send own VRM',e);}
 }
 async function sendMyCustomVrmToHost(){
-  if(Net.mode!=='guest'||!Net.hostConn?.open||S.pf?.charId!=='custom')return;
+  if(Net.mode!=='guest'||!Net.hostConn?.open||!isVrmCharacter(S.pf?.charId))return;
   return sendMyCustomVrmToConn(Net.hostConn,Net.myId);
 }
 function createRoom(cap){
@@ -2097,8 +2183,8 @@ function hostData(conn,d){
   if(handleVrmPacket(conn,d,true))return;
   if(d.t==='vrm_request'){
     const targetId=String(d.id||'');
-    if(targetId==='host'&&S.pf?.charId==='custom'){getCachedVRM(CUSTOM_VRM_KEY).then(buf=>{if(buf&&conn.open)sendVrmBuffer(conn,'host',buf);});return;}
-    const owner=Net.conns.find(c=>c&&c.open&&c.pid===targetId&&c.pf?.charId==='custom');
+    if(targetId==='host'&&isVrmCharacter(S.pf?.charId)){getCachedVRM(localVrmKey(S.pf.charId)).then(buf=>{if(buf&&conn.open)sendVrmBuffer(conn,'host',buf);});return;}
+    const owner=Net.conns.find(c=>c&&c.open&&c.pid===targetId&&isVrmCharacter(c.pf?.charId));
     if(owner){pendingVrmRequests.set(targetId,conn);safeSend(owner,{t:'vrm_request',id:targetId});}return;
   }
   if(d.t==='hello'){
@@ -2447,7 +2533,7 @@ async function enterWorld(randomSpawn){
     const badge=$('#vrmBadge');badge.classList.add('show');
     setTimeout(()=>badge.classList.remove('show'),3500);
     toast('تم تحميل شخصية VRM ✨');};
-  if(S.pf.charId==='custom')localMgr.startUpgrade();
+  if(isVrmCharacter(S.pf.charId))localMgr.startUpgrade();
   if(randomSpawn)player.pos.set(rand(2,4),0,rand(2,4));else player.pos.set(0,0,0);
   player.vy=0;player.yaw=Math.PI;camYaw=0;camPitch=.3;
   const off=new THREE.Vector3(Math.sin(camYaw)*Math.cos(camPitch),Math.sin(camPitch),Math.cos(camYaw)*Math.cos(camPitch)).multiplyScalar(camDist);
@@ -2680,7 +2766,7 @@ function showLoading(title='جاري التحميل',subtitle='لحظات ونك
 function hideOverlay(force=false){const o=$('#overlay');if(!force&&Date.now()<loadingMinUntil){if(loadingHideTimer)clearTimeout(loadingHideTimer);loadingHideTimer=setTimeout(()=>{loadingHideTimer=null;hideOverlay(true);},loadingMinUntil-Date.now());return;}if(loadingHideTimer){clearTimeout(loadingHideTimer);loadingHideTimer=null;}o.classList.add('hidden');o.innerHTML='';}
 function updateProfChips(){
   const nm=S.pf?S.pf.name:'أنشئ ملفك';
-  const av=S.pf?(S.pf.charId==='custom'?'VRM':'👻'):'★';
+  const av=S.pf?(isVrmCharacter(S.pf.charId)?'VRM':'👻'):'★';
   $('#chipName').textContent=nm;$('#chipAva').textContent=av;}
 function roomModerationKey(kind,code=Net.code){return `cg_room_${kind}_${String(code||'').replace(/[^A-Z0-9]/gi,'')}`;}
 function loadRoomSet(kind,code){
@@ -2746,12 +2832,12 @@ function renderPlayersList(){
     const row=document.createElement('div');row.className='playerRow';
     const meta=document.createElement('div');meta.className='playerMeta';
     const name=document.createElement('b');name.textContent=r.name+(r.local?' (أنت)':'');
-    const sub=document.createElement('small');sub.textContent=r.local?'شخصيتك على جهازك':(r.entry?.mgr?.vrm?'شخصية VRM محمّلة':(r.pf?.charId==='custom'?'شبح مؤقت — VRM مخصص':'شخصية Ghost'));
+    const sub=document.createElement('small');sub.textContent=r.local?'شخصيتك على جهازك':(r.entry?.mgr?.vrm?'شخصية VRM محمّلة':(isVrmCharacter(r.pf?.charId)?'شبح مؤقت — VRM مخصص':'شخصية Ghost'));
     meta.append(name,sub);row.append(meta);
     if(!r.local){
       const actions=document.createElement('div');actions.className='playerActions';
-      if(r.pf?.charId==='custom'){
-        const loaded=!!r.entry?.mgr?.vrm;const btn=document.createElement('button');btn.dataset.playerId=r.id;btn.textContent=loaded?'تم التحميل ✓':'تحميل VRM';btn.disabled=loaded;btn.onclick=()=>requestAvatarVRM(r.id);actions.append(btn);
+      if(isVrmCharacter(r.pf?.charId)){
+        const loaded=!!r.entry?.mgr?.vrm;const btn=document.createElement('button');btn.dataset.playerId=r.id;btn.textContent=loaded?'تم التحميل ✓':'تحميل '+(r.pf?.gender==='female'||r.pf?.charId==='girl'?'VRM أنثى':'VRM ذكر');btn.disabled=loaded;btn.onclick=()=>requestAvatarVRM(r.id);actions.append(btn);
       }
       const voiceBtn=document.createElement('button');voiceBtn.classList.toggle('active',localMutedVoice.has(r.id));voiceBtn.textContent=localMutedVoice.has(r.id)?'إلغاء كتم الصوت':'كتم الصوت';voiceBtn.onclick=()=>{if(localMutedVoice.has(r.id))localMutedVoice.delete(r.id);else localMutedVoice.add(r.id);const a=remoteAudios.get(r.id);if(a&&localMutedVoice.has(r.id))a.volume=0;else updateSpatialVoice();renderPlayersList();};actions.append(voiceBtn);
       const chatBtn=document.createElement('button');chatBtn.classList.toggle('active',localMutedChat.has(r.id));chatBtn.textContent=localMutedChat.has(r.id)?'إظهار الدردشة':'كتم الدردشة';chatBtn.onclick=()=>{if(localMutedChat.has(r.id))localMutedChat.delete(r.id);else localMutedChat.add(r.id);renderPlayersList();};actions.append(chatBtn);
@@ -2762,7 +2848,7 @@ function renderPlayersList(){
   if(!rows.length)list.innerHTML='<p style="text-align:center;color:#59699d">لا يوجد لاعبون.</p>';
 }
 async function requestAvatarVRM(id){
-  const entry=Avatars.get(id);if(!entry||entry.pf?.charId!=='custom')return;
+  const entry=Avatars.get(id);if(!entry||!isVrmCharacter(entry.pf?.charId))return;
   if(entry.mgr.vrm){toast('الشخصية محمّلة بالفعل');return;}
   const cached=remoteVrmBuffers.get(id)||await getCachedVRM(remoteVrmKey(id));
   if(cached){remoteVrmBuffers.set(id,cached);entry.mgr.startUpgrade(cached);toast('جاري تجهيز الشخصية');renderPlayersList();return;}
@@ -2932,33 +3018,38 @@ $('#btnDoJoin').onclick=()=>{const c=$('#codeInput').value.trim();
 let draft=null;
 let pendingCustomBuffer=null;
 
-function openProfile(){
+async function openProfile(){
   draft=Object.assign({name:'',charId:'ghost',gender:'ghost'},S.pf||{});
+  // ترحيل ملفات النسخة السابقة إلى خانة الذكر/الأنثى قبل عرض الملف الشخصي.
+  if(draft.charId==='custom'){
+    const oldKey=CUSTOM_VRM_KEY;draft.charId=draft.gender==='female'?'girl':'boy';
+    try{const oldBuffer=await getCachedVRM(oldKey);if(oldBuffer)await cacheVRM(localVrmKey(draft.charId),oldBuffer);}catch(e){console.warn('VRM migration',e);}
+  }
   pendingCustomBuffer=null;
   showScreen('scr-profile');
   renderProfileUI();
 }
 function renderProfileUI(){
   $('#nameInput').value=draft.name||'';
-  const isCustom = draft.charId === 'custom';
-
-  $('#segGhost').classList.toggle('sel', !isCustom);
-  $('#segCustom').classList.toggle('sel', isCustom);
-  $('#customVrmBox').classList.toggle('hidden', !isCustom);
-  
-  if(isCustom){
-    getCachedVRM(CUSTOM_VRM_KEY).then(buf=>{
-      if(buf) $('#vrmFileName').textContent = 'ملف VRM محفوظ محلياً ✓';
-      else if(pendingCustomBuffer) $('#vrmFileName').textContent = 'ملف جاهز للحفظ';
-      else $('#vrmFileName').textContent = 'لم يتم اختيار ملف';
+  const isVrm=isVrmCharacter(draft.charId);
+  $('#segGhost').classList.toggle('sel',draft.charId==='ghost');
+  $('#segBoy').classList.toggle('sel',draft.charId==='boy');
+  $('#segGirl').classList.toggle('sel',draft.charId==='girl');
+  $('#customVrmBox').classList.toggle('hidden',!isVrm);
+  if(isVrm){
+    getCachedVRM(localVrmKey(draft.charId)).then(buf=>{
+      if(buf)$('#vrmFileName').textContent='ملف VRM محفوظ محلياً ✓';
+      else if(pendingCustomBuffer)$('#vrmFileName').textContent='ملف جاهز للحفظ';
+      else $('#vrmFileName').textContent='لم يتم اختيار ملف';
     });
   }
   refreshPreview();
 }
 
 $('#btnBackPf').onclick=()=>{showScreen('scr-title');pendingCb=null;};
-$('#segGhost').onclick=()=>{draft.charId='ghost';draft.gender='ghost';AudioSys.click();renderProfileUI();};
-$('#segCustom').onclick=()=>{draft.charId='custom';draft.gender='ghost';AudioSys.click();renderProfileUI();};
+$('#segGhost').onclick=()=>{draft.charId='ghost';draft.gender='ghost';pendingCustomBuffer=null;AudioSys.click();renderProfileUI();};
+$('#segBoy').onclick=()=>{draft.charId='boy';draft.gender='male';pendingCustomBuffer=null;AudioSys.click();renderProfileUI();};
+$('#segGirl').onclick=()=>{draft.charId='girl';draft.gender='female';pendingCustomBuffer=null;AudioSys.click();renderProfileUI();};
 
 function isFullscreen(){
   return !!(document.fullscreenElement || document.webkitFullscreenElement);
@@ -2972,6 +3063,7 @@ function requestFSAgain(){
 }
 let wasFullscreenBeforeFile = false;
 $('#btnPickVrm').onclick=()=>{
+  $('#vrmFileInput').value='';
   wasFullscreenBeforeFile = isFullscreen();
   $('#vrmFileInput').click();
 };
@@ -2985,35 +3077,34 @@ $('#vrmFileInput').onchange=async (e)=>{
   if(!file) return;
   if(file.size > 30*1024*1024){toast('الملف كبير جداً (الحد 30MB)');return;}
   try{
-    const buf = await file.arrayBuffer();
-    pendingCustomBuffer = buf;
-    $('#vrmFileName').textContent = file.name + ' (' + (file.size/1024/1024).toFixed(1) + ' MB)';
-    const vrm = await loadVRMFromBuffer(buf);
-    if(vrm && pvMgr){
-      draft.charId = 'custom';
-      await cacheVRM(CUSTOM_VRM_KEY, buf);
-      refreshPreview();
-      toast('تم تحميل المعاينة');
-    } else {
-      toast('الملف ليس VRM صالحاً');
-      pendingCustomBuffer = null;
-    }
-  }catch(err){toast('فشل قراءة الملف');console.warn(err);}
+    if(!isVrmCharacter(draft.charId)){draft.charId='boy';draft.gender='male';}
+    const buf=await readFileBuffer(file);
+    const vrm=await loadVRMFromBuffer(buf);
+    pendingCustomBuffer=buf;
+    await cacheVRM(localVrmKey(draft.charId),buf);
+    $('#vrmFileName').textContent=file.name+' ('+(file.size/1024/1024).toFixed(1)+' MB)';
+    if(vrm){try{VRMUtils.deepDispose(vrm.scene);}catch(e){};refreshPreview();toast('تم التحقق من ملف VRM وحفظه');}
+  }catch(err){
+    pendingCustomBuffer=null;
+    $('#vrmFileName').textContent='فشل تحميل الملف — اختر ملف VRM آخر';
+    toast(err?.message?('تعذر قراءة VRM: '+err.message):'تعذر قراءة ملف VRM');
+    console.error('VRM file load failed',err);
+  }
   if(wasFullscreenBeforeFile) setTimeout(requestFSAgain, 400);
 };
 
 $('#btnSavePf').onclick=async ()=>{
   const nm=$('#nameInput').value.trim()||('زائر'+Math.floor(rand(10,99)));
   draft.name=nm;
-  draft.charId=draft.charId==='custom'?'custom':'ghost';
-  draft.gender='ghost';
+  draft.charId=isVrmCharacter(draft.charId)?draft.charId:'ghost';
+  if(draft.charId==='boy')draft.gender='male';else if(draft.charId==='girl')draft.gender='female';else draft.gender='ghost';
   
-  if(draft.charId==='custom'){
+  if(isVrmCharacter(draft.charId)){
     if(pendingCustomBuffer){
-      await cacheVRM(CUSTOM_VRM_KEY, pendingCustomBuffer);
+      await cacheVRM(localVrmKey(draft.charId), pendingCustomBuffer);
       pendingCustomBuffer=null;
     } else {
-      const existing = await getCachedVRM(CUSTOM_VRM_KEY);
+      const existing = await getCachedVRM(localVrmKey(draft.charId));
       if(!existing){toast('اختر ملف VRM أولاً');return;}
     }
   }
@@ -3056,7 +3147,7 @@ function openSettings(){
   $('#modalSettings').classList.remove('hidden');}
 document.querySelectorAll('#modalSettings [data-q]').forEach(b=>{
   b.onclick=()=>{S.st.q=b.dataset.q;S.saveSt();AudioSys.click();applyQuality();openSettings();toast('تم تغيير الجودة');};});
-$('#bloomToggle').onchange=e=>{bloomEnabled=e.target.checked;if(bloomPass)bloomPass.enabled=bloomEnabled;$('#bloomStrengthRange').disabled=!bloomEnabled;};
+$('#bloomToggle').onchange=e=>{bloomEnabled=e.target.checked;if(bloomPass){bloomPass.enabled=bloomEnabled;bloomPass.strength=bloomStrengthUser;}$('#bloomStrengthRange').disabled=!bloomEnabled;};
 $('#cinemaToneToggle').onchange=e=>{cinemaToneEnabled=e.target.checked;if(curPal)applyPal();};
 $('#vignetteToggle').onchange=e=>{vignetteEnabled=e.target.checked;if(vignettePass)vignettePass.enabled=vignetteEnabled;};
 $('#bloomStrengthRange').oninput=e=>{bloomStrengthUser=Number(e.target.value);$('#bloomValue').textContent=bloomStrengthUser.toFixed(2);if(bloomPass) bloomPass.strength=bloomStrengthUser;};
