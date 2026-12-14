@@ -831,7 +831,13 @@ class FallbackRig{
 
 class VRMRig{
   constructor(vrm){this.vrm=vrm;this.root=new THREE.Group();
-    const sc=vrm.scene;this.root.add(sc);
+    const sc=vrm.scene;
+    // VRM 0.0 models use the same +Z local forward direction as the game's
+    // fallback rig. Do not add a 180-degree correction here: the player root
+    // already supplies the world yaw, and an extra half-turn makes VRM walk
+    // backwards (showing its face while moving forward).
+    sc.rotation.y = 0;
+    this.root.add(sc);
     const box=new THREE.Box3().setFromObject(sc);
     const h0=Math.max(box.getSize(new THREE.Vector3()).y,0.001);
     sc.scale.multiplyScalar(CHAR_H/h0);
