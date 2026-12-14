@@ -320,6 +320,12 @@ svg.icon{width:18px;height:18px;fill:currentColor;display:block}
 #modalSettings .rowBtns{display:flex;justify-content:center;margin-top:13px}
 #modalSettings #closeSettings{min-width:130px;min-height:42px;border-radius:12px}
 @media(max-width:390px){#modalSettings .card{padding:16px 12px 13px}#modalSettings .settingsGroup{padding:11px}#modalSettings .qRow{gap:5px}#modalSettings .qRow button{font-size:11px}}
+
+/* Desktop-only controls: hide touch joystick/buttons on real desktop browsers. */
+body.pc-mode #joyZone,body.pc-mode #jumpBtn,body.pc-mode #emoteBtn{display:none!important}
+body.pc-mode #hintSwipe{display:block!important}
+#pcControlsInfo{display:none}
+body.pc-mode #pcControlsInfo{display:block}
 </style>
 </head>
 <body>
@@ -502,6 +508,17 @@ svg.icon{width:18px;height:18px;fill:currentColor;display:block}
       <button data-t="day">نهار</button>
       <button data-t="deep">ليل</button>
     </div>
+    </section>
+    <section class="settingsGroup" id="pcControlsInfo">
+      <div class="settingsHeading"><b>تحكم الكمبيوتر</b><small>تم اكتشاف جهاز كمبيوتر — أزرار اللمس مخفية</small></div>
+      <div style="font-size:13px;line-height:2;color:#34416f">
+        <b>W A S D</b> أو الأسهم: الحركة<br>
+        <b>Space</b>: القفز<br>
+        <b>سحب بزر الفأرة الأيسر</b>: تدوير الكاميرا<br>
+        <b>عجلة الفأرة</b>: تقريب وإبعاد الكاميرا<br>
+        <b>Enter</b>: فتح الدردشة<br>
+        <b>+</b> / <b>-</b>: تقريب وإبعاد الكاميرا
+      </div>
     </section>
     <section class="settingsGroup">
     <div class="switchRow"><span>الأصوات</span><button class="btn small gold" id="sndBtn">تشغيل</button></div>
@@ -994,6 +1011,15 @@ async function cacheVRM(key,buffer){
 async function getCachedVRM(key){
   try{const db=await openVrmDb();return await new Promise((resolve,reject)=>{const tx=db.transaction(VRM_STORE,'readonly');const req=tx.objectStore(VRM_STORE).get(key);req.onsuccess=()=>resolve(asArrayBuffer(req.result));req.onerror=()=>reject(req.error||new Error('تعذر قراءة ملف VRM'));});}
   catch(e){console.warn('VRM cache read',e);return null;}
+}
+async function deleteCachedVRM(key){
+  const db=await openVrmDb();
+  await new Promise((resolve,reject)=>{const tx=db.transaction(VRM_STORE,'readwrite');tx.objectStore(VRM_STORE).delete(key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('تعذر حذف ملف VRM'));tx.onabort=()=>reject(tx.error||new Error('تم إلغاء حذف ملف VRM'));});
+}
+async function clearAllVrmCache(){
+  const db=await openVrmDb();
+  await new Promise((resolve,reject)=>{const tx=db.transaction(VRM_STORE,'readwrite');tx.objectStore(VRM_STORE).clear();tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('تعذر مسح ذاكرة الشخصيات'));tx.onabort=()=>reject(tx.error||new Error('تم إلغاء مسح ذاكرة الشخصيات'));});
+  remoteVrmBuffers.clear();incomingVrmTransfers.clear();pendingVrmRequests.clear();
 }
 async function readFileBuffer(file){
   if(file&&typeof file.arrayBuffer==='function'){
@@ -2007,7 +2033,17 @@ function applyRoster(list){const ids=new Set();
     if(!e||!e.id||e.id===Net.myId)continue;
     ids.add(e.id);
     if(!Avatars.has(e.id))addAvatar(e.id,e.pf,e.deviceId);
-    else if(e.deviceId)Avatars.get(e.id).deviceId=e.deviceId;
+    else {
+      const existing=Avatars.get(e.id);
+      if(e.deviceId)existing.deviceId=e.deviceId;
+      if(e.pf&&JSON.stringify(existing.pf)!==JSON.stringify(e.pf)){
+        existing.pf=e.pf;existing.mgr.pf=e.pf;
+        // إذا تغيّر نوع/هوية الشخصية، لا نعرض ملفاً قديماً مرتبطاً باللاعب نفسه.
+        remoteVrmBuffers.delete(e.id);
+        getCachedVRM(remoteVrmKey(e.id)).then(buf=>{if(buf){remoteVrmBuffers.delete(e.id);}});
+        if(existing.mgr.vrm){existing.mgr.dispose();const fresh=new RigManager(e.pf,false);scene.add(fresh.root);fresh.root.position.copy(existing.target);existing.mgr=fresh;existing.ghost=true;fresh.onUpgrade=()=>{existing.ghost=false;};}
+      }
+    }
     if(e.id!=='host'&&e.peerId)meshRoster.set(e.id,e);
   }
   for(const id of [...Avatars.keys()])if(!ids.has(id))removeAvatar(id);
@@ -2702,6 +2738,16 @@ function updateGame(dt){
 
 const joy={id:null,dx:0,dy:0};
 const keys={};
+// لا نعتمد على عرض الشاشة وحده: نتحقق من نوع المتصفح ومؤشر الفأرة وقدرات اللمس.
+const IS_DESKTOP_DEVICE=(()=>{
+  const ua=navigator.userAgent||'';
+  const mobileUA=/Android|iPhone|iPad|iPod|Mobile|Tablet|Silk|Kindle/i.test(ua);
+  const desktopPlatform=/Win|Mac|Linux|CrOS/i.test(navigator.platform||'');
+  const finePointer=!!(window.matchMedia&&matchMedia('(hover: hover) and (pointer: fine)').matches);
+  return !mobileUA&&desktopPlatform&&finePointer;
+})();
+document.body.classList.toggle('pc-mode',IS_DESKTOP_DEVICE);
+if(IS_DESKTOP_DEVICE){const pcHint=document.getElementById('hintSwipe');if(pcHint){pcHint.textContent='WASD للحركة • Space للقفز • اسحب بالفأرة لتدوير الكاميرا';pcHint.classList.remove('hidden');}}
 const joyZone=$('#joyZone'),joyBase=$('#joyBase'),joyKnob=$('#joyKnob');
 let joyOrigin={x:0,y:0};
 function showJoy(x,y){
@@ -2767,6 +2813,7 @@ addEventListener('keydown',e=>{
   if(e.code==='Minus'||e.code==='NumpadSubtract')zoomCamera(.5);
   if(e.code==='Enter'&&gameActive&&$('#chatBar').classList.contains('hidden'))$('#chatToggle').click();});
 addEventListener('keyup',e=>{delete keys[e.code];});
+addEventListener('blur',()=>{for(const k of Object.keys(keys))delete keys[k];});
 addEventListener('resize',()=>{
   if(document.activeElement&&document.activeElement.tagName==='INPUT')return;
   if(renderer){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();composer.setSize(innerWidth,innerHeight);}
@@ -2866,21 +2913,23 @@ function renderPlayersList(){
 async function requestAvatarVRM(id){
   const entry=Avatars.get(id);if(!entry||!isVrmCharacter(entry.pf?.charId))return;
   if(entry.mgr.vrm){toast('الشخصية محمّلة بالفعل');return;}
-  const cached=remoteVrmBuffers.get(id)||await getCachedVRM(remoteVrmKey(id));
-  if(cached){remoteVrmBuffers.set(id,cached);entry.mgr.startUpgrade(cached);toast('جاري تجهيز الشخصية');renderPlayersList();return;}
+  // لا نستخدم نسخة مخزنة للاعب آخر أو من جلسة سابقة؛ نطلب الملف الحالي من صاحبه دائماً.
+  remoteVrmBuffers.delete(id);
+  try{await deleteCachedVRM(remoteVrmKey(id));}catch(e){console.warn('stale remote VRM cleanup',e);}
+  incomingVrmTransfers.delete(id);
   if(Net.mode==='host'){
     const owner=Net.conns.find(c=>c&&c.open&&c.pid===id);
     if(!owner){toast('تعذر الوصول للاعب');return;}
-    pendingVrmRequests.set(id,'local');safeSend(owner,{t:'vrm_request',id});toast('طلبنا ملف الشخصية من اللاعب');
+    pendingVrmRequests.set(id,'local');safeSend(owner,{t:'vrm_request',id});toast('طلبنا ملف الشخصية الحالي من اللاعب');
   }else if(id==='host'){
-    safeSend(Net.hostConn,{t:'vrm_request',id:'host'});toast('جاري طلب شخصية المضيف');
+    safeSend(Net.hostConn,{t:'vrm_request',id:'host'});toast('جاري طلب شخصية المضيف الحالية');
   }else{
     const conn=meshConns.get(id);
-    if(conn?.open){safeSend(conn,{t:'vrm_request',id});toast('جاري طلب الشخصية من اللاعب');}
+    if(conn?.open){safeSend(conn,{t:'vrm_request',id});toast('طلبنا ملف الشخصية الحالي من اللاعب');}
     else{toast('اتصال اللاعب غير جاهز؛ حاول بعد لحظات');return;}
   }
   const btn=[...document.querySelectorAll('#playersList button')].find(b=>b.dataset.playerId===id);
-  if(btn){btn.disabled=true;btn.textContent='جارٍ الطلب...';setTimeout(()=>{if(Avatars.get(id)&&!Avatars.get(id).mgr.vrm&&btn.isConnected){btn.disabled=false;btn.textContent='إعادة المحاولة';}},12000);}
+  if(btn){btn.disabled=true;btn.textContent='جارٍ استلام الشخصية...';setTimeout(()=>{if(Avatars.get(id)&&!Avatars.get(id).mgr.vrm&&btn.isConnected){btn.disabled=false;btn.textContent='إعادة طلب الشخصية';}},15000);}
 }
 
 function adminButton(label,handler,danger=false){
@@ -3174,12 +3223,14 @@ $('#sndBtn').onclick=()=>{S.st.snd=!S.st.snd;S.saveSt();AudioSys.setAmbient(game
 $('#fsBtn').onclick=()=>{AudioSys.click();toggleFS();};
 $('#closeSettings').onclick=()=>$('#modalSettings').classList.add('hidden');
 $('#clearCacheBtn').onclick=async()=>{
+  const btn=$('#clearCacheBtn');btn.disabled=true;btn.textContent='جارٍ مسح ذاكرة الشخصيات...';
   try {
-    const db = await openDB();
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    tx.objectStore(STORE_NAME).clear();
-    tx.oncomplete = () => toast('تم مسح الذاكرة بنجاح');
-  } catch(e) { toast('حدث خطأ'); }
+    await clearAllVrmCache();
+    toast('تم مسح ذاكرة تحميل الشخصيات بنجاح');
+  } catch(e) {
+    console.error('clear VRM cache failed',e);
+    toast('تعذر مسح ذاكرة الشخصيات: '+(e?.message||'خطأ غير معروف'));
+  } finally {btn.disabled=false;btn.textContent='مسح ذاكرة تحميل الشخصيات';}
 };
 
 /* ========== نظام المايك والكاميرا وتتبع الرأس ========== */
