@@ -236,7 +236,21 @@ svg.icon{width:18px;height:18px;fill:currentColor;display:block}
 #adminBtn:active{transform:scale(.94)}
 #modalAdmin .card{display:block;max-width:520px;max-height:88dvh;overflow-y:auto}
 #modalPlayers .card{display:block;max-width:480px;max-height:88dvh;overflow-y:auto}
-#modalSettings .qRow{flex-wrap:wrap}
+#modalSettings .card{display:block;max-width:480px;max-height:90dvh;overflow-y:auto;padding:18px}
+#modalSettings .qRow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+#modalSettings .qRow button{border:1px solid rgba(90,110,190,.35);border-radius:10px;background:#edf1ff;color:#40518e;font-family:inherit;font-weight:800}
+#modalSettings .qRow button.sel{background:linear-gradient(135deg,#627fe8,#4559bd);color:#fff;border-color:#526bd2;box-shadow:0 3px 10px #526bd233}
+.settingsGroup{margin:12px 0;padding:12px;border:1px solid rgba(90,110,190,.18);border-radius:16px;background:rgba(230,237,255,.45)}
+.settingsHeading{display:flex;flex-direction:column;gap:2px;margin-bottom:8px;color:#2e3d79}
+.settingsHeading b{font-size:15px}.settingsHeading small,.graphicsExtra small{display:block;font-size:10px;color:#7885ad;font-weight:700}
+#modalSettings .graphicsExtra{margin:7px 0;background:rgba(255,255,255,.62);border:1px solid rgba(100,120,180,.14)}
+#modalSettings .strengthControl{display:block}
+.strengthControl>div{display:flex;justify-content:space-between;align-items:center;color:#33407a}
+.strengthControl strong{font-variant-numeric:tabular-nums}
+.strengthControl input{width:100%;margin-top:10px;accent-color:#526fe0}
+.playerActions{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end}
+.playerRow .playerActions button{padding:7px 9px;font-size:11px}
+.playerRow .playerActions button.active{background:#26345f;border-color:#26345f}
 #modalSettings .qRow button{font-size:14px;padding:8px 4px;min-width:0}
 .playersList{display:flex;flex-direction:column;gap:9px;margin:14px 0}
 .playerRow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;border-radius:14px;background:rgba(245,248,255,.9);border:1px solid rgba(90,122,255,.28);color:#1a2050}
@@ -312,11 +326,10 @@ svg.icon{width:18px;height:18px;fill:currentColor;display:block}
     <div>
       <div class="fLabel">اسم اللاعب</div>
       <input type="text" id="nameInput" maxlength="12" placeholder="اكتب اسمك..">
-      <div class="fLabel">اختر شخصيتك</div>
+      <div class="fLabel">الشخصية الافتراضية</div>
       <div class="seg" id="charSeg">
-        <button id="segBoy" class="sel">ذكر</button>
-        <button id="segGirl">أنثى</button>
-        <button id="segCustom">VRM مخصص</button>
+        <button id="segGhost" class="sel">Ghost — الشبح</button>
+        <button id="segCustom">تحميل VRM مخصص</button>
       </div>
       <div id="customVrmBox" class="hidden" style="margin-top:10px">
         <input type="file" id="vrmFileInput" accept=".vrm,model/gltf-binary,model/gltf+json" style="display:none">
@@ -432,27 +445,31 @@ svg.icon{width:18px;height:18px;fill:currentColor;display:block}
 <div class="modal hidden" id="modalSettings">
   <div class="card">
     <h2>الإعدادات</h2>
-    <div class="fLabel">جودة الجرافيك</div>
-    <div class="qRow">
-      <button data-q="low">منخفض</button>
-      <button data-q="med">متوسط</button>
-      <button data-q="high">عالي</button>
-      <button data-q="ultra">فائق</button>
-      <button data-q="cinema">سينمائي</button>
-    </div>
-    <div class="fLabel">معالجة الصورة (Post Processing)</div>
-    <label class="graphicsExtra"><span>توهج سينمائي Bloom</span><input type="checkbox" id="bloomToggle" checked></label>
-    <label class="graphicsExtra"><span>تباين سينمائي محسّن</span><input type="checkbox" id="cinemaToneToggle" checked></label>
-    <label class="graphicsExtra"><span>تظليل أطراف الصورة Vignette</span><input type="checkbox" id="vignetteToggle" checked></label>
-    <div class="graphicsExtra" style="display:block"><div style="display:flex;justify-content:space-between"><span>قوة التوهج</span><b id="bloomValue">0.8</b></div><input type="range" id="bloomStrengthRange" min="0" max="1.8" step="0.05" value="0.8" style="width:100%;margin-top:8px;accent-color:#526fe0"></div>
-    <div class="fLabel">مزاج الكون</div>
+    <section class="settingsGroup">
+      <div class="settingsHeading"><b>جودة الرسوم</b><small>اختر مستوى التفاصيل والأداء</small></div>
+      <div class="qRow">
+        <button data-q="low">منخفض</button><button data-q="med">متوسط</button><button data-q="high">عالي</button><button data-q="ultra">فائق</button><button data-q="cinema">سينمائي</button>
+      </div>
+    </section>
+    <section class="settingsGroup">
+      <div class="settingsHeading"><b>معالجة الصورة</b><small>تأثيرات إضافية اختيارية</small></div>
+      <label class="graphicsExtra"><span><b>Bloom</b><small>التوهج الضوئي</small></span><input type="checkbox" id="bloomToggle"></label>
+      <div class="graphicsExtra strengthControl"><div><b>قوة التوهج</b><strong id="bloomValue">0.00</strong></div><input type="range" id="bloomStrengthRange" min="0" max="1.8" step="0.05" value="0"></div>
+      <label class="graphicsExtra"><span><b>التباين السينمائي</b><small>تحسين التباين والألوان</small></span><input type="checkbox" id="cinemaToneToggle"></label>
+      <label class="graphicsExtra"><span><b>Vignette</b><small>تعتيم أطراف الشاشة</small></span><input type="checkbox" id="vignetteToggle"></label>
+    </section>
+    <section class="settingsGroup">
+      <div class="settingsHeading"><b>وقت العالم</b><small>تغيير الإضاءة والسماء</small></div>
     <div class="qRow" id="timeRow">
       <button data-t="day">نهار</button>
       <button data-t="deep">ليل</button>
     </div>
+    </section>
+    <section class="settingsGroup">
     <div class="switchRow"><span>الأصوات</span><button class="btn small gold" id="sndBtn">تشغيل</button></div>
     <button class="btn" id="fsBtn" style="width:100%">ملء الشاشة</button>
     <button class="btn ghost small" id="clearCacheBtn" style="width:100%;margin-top:10px;font-size:12px">مسح ذاكرة تحميل الشخصيات</button>
+    </section>
     <div class="rowBtns"><button class="btn ghost small" id="closeSettings">إغلاق</button></div>
   </div>
 </div>
@@ -548,9 +565,11 @@ function getStableDeviceId(){
 const DEVICE_ID=getStableDeviceId();
 const S={
   pf:JSON.parse(localStorage.getItem('cg_pf')||'null'),
-  st:JSON.parse(localStorage.getItem('cg_st')||'null')||{q:((navigator.deviceMemory||8)<=4?'med':'high'),snd:true,time:'day'},
+  st:JSON.parse(localStorage.getItem('cg_st')||'null')||{q:'high',snd:true,time:'day'},
   save(pf){this.pf=pf;localStorage.setItem('cg_pf',JSON.stringify(pf));},
   saveSt(){localStorage.setItem('cg_st',JSON.stringify(this.st));}};
+// Defaults requested for the refreshed graphics settings (applied once to existing profiles).
+if(!localStorage.getItem('cg_visual_defaults_v2')){S.st.q='high';S.st.time='day';S.st.snd=true;S.saveSt();localStorage.setItem('cg_visual_defaults_v2','1');}
 
 /* ========== نظام الغرف MQTT ========== */
 let mqttClient = null;
@@ -742,328 +761,34 @@ const AudioSys={
 document.addEventListener('pointerdown',()=>{AudioSys.init();AudioSys.resume();AudioSys.setAmbient(gameActive?1:0);},{once:false});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)AudioSys.setAmbient(0);else if(gameActive)AudioSys.setAmbient(1);});
 
-const gradTex=(()=>{const d=new Uint8Array([40,90,140,190,240,255]);const t=new THREE.DataTexture(d,6,1,THREE.RedFormat);t.minFilter=t.magFilter=THREE.NearestFilter;t.needsUpdate=true;return t;})();
-const matCache=new Map();
-function toon(hex){const k=''+hex;if(!matCache.has(k))matCache.set(k,new THREE.MeshToonMaterial({color:hex,gradientMap:gradTex}));return matCache.get(k);}
-
-/* ========== وجه الأنمي ========== */
-function animeFaceTex(gender,mood='normal'){
-  const c=document.createElement('canvas');c.width=512;c.height=400;const x=c.getContext('2d');
-  const iris=gender==='girl'?'#3f86d6':'#6a3f1c';
-  const girl=gender==='girl';
-  const cy0=195;
-  const drawBrow=(cx,rx,ry,type)=>{
-    x.strokeStyle='#2a2035';x.lineWidth=girl?8:10;x.lineCap='round';
-    if(type==='angry'){
-      if(cx<256){x.beginPath();x.moveTo(cx-rx*1.05,cy0-ry-28);x.lineTo(cx+rx*.75,cy0-ry-6);x.stroke();}
-      else{x.beginPath();x.moveTo(cx+rx*1.05,cy0-ry-28);x.lineTo(cx-rx*.75,cy0-ry-6);x.stroke();}
-    }else if(type==='sad'){
-      if(cx<256){x.beginPath();x.moveTo(cx-rx*1.05,cy0-ry-8);x.lineTo(cx+rx*.75,cy0-ry-28);x.stroke();}
-      else{x.beginPath();x.moveTo(cx+rx*1.05,cy0-ry-8);x.lineTo(cx-rx*.75,cy0-ry-28);x.stroke();}
-    }else{
-      x.beginPath();x.ellipse(cx,cy0-ry-22,rx*.85,girl?13:16,0,Math.PI*1.12,Math.PI*1.88);x.stroke();}};
-  const drawEye=(cx,sc)=>{
-    const rx=52*sc*(mood==='surprised'?1.18:1),ry=68*sc*(mood==='surprised'?1.22:1),cy=cy0;
-    if(mood==='blink'){
-      x.strokeStyle='#1c2130';x.lineWidth=girl?14:11;x.lineCap='round';
-      x.beginPath();x.arc(cx,cy-6,rx*.95,Math.PI*.15,Math.PI*.85);x.stroke();
-      drawBrow(cx,rx,ry,'normal');return;}
-    if(mood==='happy'||mood==='laugh'){
-      x.strokeStyle='#1c2130';x.lineWidth=girl?15:12;x.lineCap='round';
-      x.beginPath();x.arc(cx,cy+(mood==='laugh'?20:16),rx*.95,Math.PI*1.12,Math.PI*1.88);x.stroke();
-      drawBrow(cx,rx,ry,'normal');return;}
-    x.save();x.beginPath();x.ellipse(cx,cy,rx,ry,0,0,7);x.clip();
-    const gr=x.createLinearGradient(0,cy-ry,0,cy+ry);
-    gr.addColorStop(0,'#1a1f2e');gr.addColorStop(.4,iris);gr.addColorStop(1,'#2c3550');
-    x.fillStyle=gr;x.fillRect(cx-rx,cy-ry,rx*2,ry*2);
-    x.fillStyle='#0a0d16';x.beginPath();x.ellipse(cx,cy+4,rx*.5,ry*.55,0,0,7);x.fill();
-    x.fillStyle='rgba(255,255,255,.95)';x.beginPath();x.ellipse(cx-rx*.35,cy-ry*.35,rx*.32,ry*.26,0,0,7);x.fill();
-    x.fillStyle='rgba(255,255,255,.6)';x.beginPath();x.ellipse(cx+rx*.28,cy+ry*.38,rx*.16,ry*.12,0,0,7);x.fill();
-    x.restore();
-    x.strokeStyle='#1c2130';x.lineWidth=girl?16:12;x.lineCap='round';
-    x.beginPath();x.ellipse(cx,cy-4,rx+8,ry+6,0,Math.PI*1.08,Math.PI*1.92);x.stroke();
-    if(girl&&mood!=='angry'&&mood!=='sad'){x.lineWidth=9;
-      for(let i=0;i<5;i++){const ang=Math.PI*1.15+i*.15;
-        const px=cx+Math.cos(ang)*(rx+10),py=cy-4+Math.sin(ang)*(ry+8);
-        x.beginPath();x.moveTo(px,py);x.lineTo(px+Math.cos(ang)*14,py+Math.sin(ang)*14);x.stroke();}}
-    drawBrow(cx,rx,ry,mood);};
-  drawEye(155,girl?1.05:.95);drawEye(357,girl?1.05:.95);
-  const blushA=(mood==='happy'||mood==='laugh')?(girl?'.6':'.35'):(mood==='sad'?'.25':(girl?'.45':'.2'));
-  x.fillStyle='rgba(255,140,165,'+blushA+')';
-  x.beginPath();x.ellipse(95,275,30,18,0,0,7);x.fill();
-  x.beginPath();x.ellipse(417,275,30,18,0,0,7);x.fill();
-  if(mood==='sad'){x.fillStyle='rgba(120,190,255,.9)';
-    x.beginPath();x.ellipse(150,268,9,14,0,0,7);x.fill();
-    x.beginPath();x.arc(150,258,7,0,7);x.fill();}
-  x.strokeStyle='#b04a5a';x.lineWidth=7;x.lineCap='round';
-  if(mood==='surprised'){
-    x.fillStyle='#d9576c';x.beginPath();x.ellipse(256,300,13,17,0,0,7);x.fill();
-    x.fillStyle='#8e3346';x.beginPath();x.ellipse(256,304,8,10,0,0,7);x.fill();
-  }else if(mood==='laugh'){
-    x.fillStyle='#e8697d';x.beginPath();x.ellipse(256,298,32,24,0,0,Math.PI);x.closePath();x.fill();
-    x.fillStyle='#8e3346';x.beginPath();x.ellipse(256,300,24,14,0,0,Math.PI);x.closePath();x.fill();
-    x.fillStyle='#ff9aa8';x.beginPath();x.ellipse(256,312,14,7,0,0,7);x.fill();
-  }else if(mood==='happy'){
-    x.fillStyle='#e8697d';x.beginPath();x.arc(256,288,26,0,Math.PI);x.closePath();x.fill();
-    x.fillStyle='#b04a5a';x.beginPath();x.arc(256,288,26,Math.PI*.15,Math.PI*.85);x.closePath();x.fill();
-    x.fillStyle='#ff9aa8';x.beginPath();x.ellipse(256,306,12,7,0,0,7);x.fill();
-  }else if(mood==='angry'){
-    x.beginPath();x.arc(256,318,26,Math.PI*1.15,Math.PI*1.85);x.stroke();
-  }else if(mood==='sad'){
-    x.beginPath();x.arc(256,316,18,Math.PI*1.2,Math.PI*1.8);x.stroke();
-  }else if(girl){
-    x.fillStyle='#e8697d';x.beginPath();x.arc(256,295,18,0,Math.PI);x.fill();
-    x.beginPath();x.arc(256,292,20,Math.PI*.12,Math.PI*.88);x.stroke();
-  }else{x.beginPath();x.arc(256,292,24,Math.PI*.08,Math.PI*.92);x.stroke();}
-  if(mood==='angry'){x.strokeStyle='#e05555';x.lineWidth=6;
-    x.beginPath();x.arc(430,110,16,0,Math.PI*.5);x.stroke();
-    x.beginPath();x.arc(446,126,16,Math.PI*.5,Math.PI);x.stroke();
-    x.beginPath();x.arc(430,142,16,Math.PI,Math.PI*1.5);x.stroke();
-    x.beginPath();x.arc(414,126,16,Math.PI*1.5,0);x.stroke();}
-  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;}
-const faceTexCache={};
-function faceTex(g,m){const k=g+'_'+m;if(!faceTexCache[k])faceTexCache[k]=animeFaceTex(g,m);return faceTexCache[k];}
-
 const CHAR_H=1.3;
 
-function buildAnimeChar(gender){
-  const root=new THREE.Group(),inner=new THREE.Group();root.add(inner);
-  const skin=toon(0xffecd0);
-  const hairHex=gender==='girl'?0xff8fb1:0x3a2a1a;
-  const outfitHex=gender==='girl'?0xff6f91:0x3a6fd8;
-  const outfitDark=gender==='girl'?0xd94f70:0x1c4791;
-  const outfit=toon(outfitHex);
-  const shoe=toon(0x3a2a44);
-  const hairDS=new THREE.MeshToonMaterial({color:hairHex,gradientMap:gradTex,side:THREE.DoubleSide});
-  const P={};
-  const mkLeg=side=>{const pv=new THREE.Group();pv.position.set(.12*side,.82,0);
-    if(gender==='girl'){
-      const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.082,.5,6,12),skin);leg.position.y=-.33;pv.add(leg);
-      const sock=new THREE.Mesh(new THREE.CylinderGeometry(.095,.09,.18,10),toon(0xffffff));sock.position.y=-.53;pv.add(sock);
-    }else{const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.09,.55,6,12),toon(outfitDark));leg.position.y=-.36;pv.add(leg);}
-    const foot=new THREE.Mesh(new THREE.SphereGeometry(.12,12,10),shoe);
-    foot.scale.set(1,.6,1.45);foot.position.set(0,-.74,.06);pv.add(foot);
-    inner.add(pv);return pv;};
-  P.legL=mkLeg(1);P.legR=mkLeg(-1);
-  if(gender==='girl'){
-    const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.21,.28,8,16),outfit);torso.position.y=1.14;inner.add(torso);
-    const skirt=new THREE.Mesh(new THREE.CylinderGeometry(.21,.44,.32,14,1,true),new THREE.MeshToonMaterial({color:outfitHex,gradientMap:gradTex,side:THREE.DoubleSide}));
-    skirt.position.y=.86;inner.add(skirt);
-    const bow=toon(0xffd166);
-    [-1,1].forEach(s=>{const b=new THREE.Mesh(new THREE.ConeGeometry(.055,.11,8),bow);b.position.set(.06*s,1.32,.2);b.rotation.z=s*.5;inner.add(b);});
-    const knot=new THREE.Mesh(new THREE.SphereGeometry(.035,8,8),bow);knot.position.set(0,1.32,.21);inner.add(knot);
-  }else{
-    const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.23,.35,8,16),outfit);torso.position.y=1.16;inner.add(torso);
-    const col=new THREE.Mesh(new THREE.TorusGeometry(.13,.04,8,18),toon(0xffffff));col.rotation.x=Math.PI/2;col.position.y=1.44;inner.add(col);
-    const logo=new THREE.Mesh(new THREE.CircleGeometry(.05,12),toon(0xffd166));logo.position.set(0,1.2,.225);inner.add(logo);
-    const pants=new THREE.Mesh(new THREE.CylinderGeometry(.25,.27,.25,12),toon(outfitDark));pants.position.y=.86;inner.add(pants);
-    const belt=new THREE.Mesh(new THREE.TorusGeometry(.25,.025,8,18),toon(0x3a2a44));belt.rotation.x=Math.PI/2;belt.position.y=.74;inner.add(belt);}
-  const mkArm=side=>{const pv=new THREE.Group();pv.position.set(.28*side,1.35,0);
-    if(gender==='girl'){
-      const sleeve=new THREE.Mesh(new THREE.CapsuleGeometry(.07,.1,6,10),outfit);sleeve.position.y=-.05;pv.add(sleeve);
-      const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.058,.28,6,12),skin);arm.position.y=-.28;pv.add(arm);
-    }else{const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.068,.35,6,12),outfit);arm.position.y=-.22;pv.add(arm);}
-    const hand=new THREE.Mesh(new THREE.SphereGeometry(.08,10,8),skin);hand.position.y=-.44;pv.add(hand);
-    inner.add(pv);return pv;};
-  P.armL=mkArm(1);P.armR=mkArm(-1);
-  const neck=new THREE.Mesh(new THREE.CylinderGeometry(.075,.075,.13,10),skin);neck.position.y=1.48;inner.add(neck);
-  const headG=new THREE.Group();headG.position.y=1.69;inner.add(headG);P.head=headG;
-  const head=new THREE.Mesh(new THREE.SphereGeometry(.35,24,20),skin);head.scale.set(1,1.04,.96);headG.add(head);
-  [-1,1].forEach(s=>{const ear=new THREE.Mesh(new THREE.SphereGeometry(.065,8,8),skin);ear.scale.set(.6,1,1);ear.position.set(.34*s,-.02,0);headG.add(ear);});
-  const face=new THREE.Mesh(new THREE.PlaneGeometry(.42,.33),new THREE.MeshBasicMaterial({map:faceTex(gender,'normal'),transparent:true}));
-  face.position.set(0,-.03,.34);face.rotation.x=-.05;headG.add(face);P.face=face;
-  if(gender==='girl'){
-    const cap=new THREE.Mesh(new THREE.SphereGeometry(.375,24,16,0,Math.PI*2,0,Math.PI*.5),hairDS);cap.position.set(0,.035,-.02);headG.add(cap);
-    for(let i=0;i<6;i++){const bx=-.22+i*.088;
-      const bg=new THREE.Mesh(new THREE.ConeGeometry(.09,.24,8),hairDS);
-      bg.position.set(bx,.14,.3-Math.abs(bx)*.3);bg.rotation.x=Math.PI-.3;bg.rotation.z=bx*1.3;headG.add(bg);}
-    const back=new THREE.Mesh(new THREE.SphereGeometry(.32,16,14),hairDS);back.scale.set(.95,1.7,.62);back.position.set(0,-.26,-.2);headG.add(back);
-    [-1,1].forEach(s=>{const tg=new THREE.Group();tg.position.set(.32*s,.22,-.06);tg.rotation.z=-s*.55;
-      const c=new THREE.Mesh(new THREE.CapsuleGeometry(.085,.45,6,12),hairDS);c.position.y=-.32;tg.add(c);
-      const tp=new THREE.Mesh(new THREE.SphereGeometry(.08,10,8),hairDS);tp.position.y=-.62;tg.add(tp);
-      const sc=new THREE.Mesh(new THREE.TorusGeometry(.075,.028,8,14),toon(0xffd166));sc.rotation.x=Math.PI/2;sc.position.y=-.03;tg.add(sc);
-      headG.add(tg);if(s<0)P.tailL=tg;else P.tailR=tg;});
-  }else{
-    // شعر ولد أكثر ثباتاً وملتصق بالرأس (بدون "طيران")
-    const cap=new THREE.Mesh(new THREE.SphereGeometry(.37,24,16,0,Math.PI*2,0,Math.PI*.52),hairDS);
-    cap.position.set(0,.02,-.02);headG.add(cap);
-    // طبقة خلفية أقصر
-    const back=new THREE.Mesh(new THREE.SphereGeometry(.3,16,12),hairDS);
-    back.scale.set(.95,1.15,.7);back.position.set(0,-.12,-.18);headG.add(back);
-    // مسامير شعر قصيرة وملتصقة
-    const spikes=[
-      [0,.28,.02,.14],[.14,.26,.06,.13],[-.14,.26,.06,.13],
-      [.2,.2,-.06,.12],[-.2,.2,-.06,.12],[.1,.27,-.1,.13],[-.1,.27,-.1,.13],
-      [0,.25,.14,.12],[.16,.22,.1,.11],[-.16,.22,.1,.11]
-    ];
-    spikes.forEach(([px,py,pz,sz])=>{
-      const sp=new THREE.Mesh(new THREE.ConeGeometry(sz*.42,sz*1.05,7),hairDS);
-      const dir=new THREE.Vector3(px, py+0.05, pz).normalize();
-      sp.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);
-      // ثبت القاعدة على سطح الرأس تقريباً
-      sp.position.set(px*0.85, py*0.75, pz*0.85);
-      headG.add(sp);
-    });
-  }
-  const blob=new THREE.Mesh(new THREE.CircleGeometry(.42,20),new THREE.MeshBasicMaterial({color:0x28406b,transparent:true,opacity:.35,depthWrite:false}));
-  blob.rotation.x=-Math.PI/2;blob.position.y=.02;root.add(blob);P.blob=blob;
-  root.traverse(m=>{if(m.isMesh)m.castShadow=true;});
-  return{root,inner,P,gender};}
-
 class FallbackRig{
-  constructor(pf){const b=buildAnimeChar(pf.gender);this.root=b.root;this.b=b;
-    this.root.scale.setScalar(CHAR_H/2.1);
-    this.st={mode:'idle',wt:0,bt:rand(0,6),spd:1,prev:'idle',onGround:true};this.height=CHAR_H;
-    this.faces={};['normal','happy','blink','surprised','laugh','angry','sad'].forEach(m=>this.faces[m]=faceTex(pf.gender,m));
-    this.faceMood='normal';this.mood=null;this.moodUntil=0;this.bT=rand(1,3);this.bPh=undefined;}
-  setMode(m,spd=1){if(m===this.st.mode)return;if(m==='walk')this.st.wt=0;this.st.mode=m;this.st.spd=spd||1;this.st.prev=m;}
+  constructor(pf){
+    this.root=new THREE.Group();this.body=new THREE.Group();this.root.add(this.body);
+    this.height=1.72;this.st={mode:'idle',wt:0,bt:rand(0,6),spd:1,onGround:true};
+    const ghostMat=new THREE.MeshStandardMaterial({color:0xd9fbff,emissive:0x4bdcff,emissiveIntensity:.42,roughness:.22,metalness:.04,transparent:true,opacity:.88});
+    const glowMat=new THREE.MeshBasicMaterial({color:0x8ceeff,transparent:true,opacity:.24,depthWrite:false});
+    const darkMat=new THREE.MeshBasicMaterial({color:0x14253d});
+    const bodyGeo=new THREE.BufferGeometry();const pos=[],idx=[];const rings=22,segments=40;
+    for(let j=0;j<=rings;j++){const v=j/rings,y=.12+v*1.34;const radius=(.44*Math.sin(Math.PI*(.10+v*.84))+.035)*(1-.10*v);for(let i=0;i<=segments;i++){const a=i/segments*Math.PI*2;const wave=(j===rings?0:.055*Math.sin(a*5+v*2));pos.push(Math.cos(a)*(radius+wave),y,Math.sin(a)*(radius+wave)*.78);}}
+    for(let j=0;j<rings;j++)for(let i=0;i<segments;i++){const a=j*(segments+1)+i,b=a+segments+1;idx.push(a,b,a+1,b,b+1,a+1);}
+    bodyGeo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));bodyGeo.setIndex(idx);bodyGeo.computeVertexNormals();
+    const shell=new THREE.Mesh(bodyGeo,ghostMat);shell.castShadow=true;this.body.add(shell);
+    const head=new THREE.Mesh(new THREE.SphereGeometry(.29,28,20),ghostMat);head.position.y=1.39;head.scale.set(1,.94,.84);this.body.add(head);
+    const halo=new THREE.Mesh(new THREE.SphereGeometry(.49,24,18),glowMat);halo.position.y=.91;halo.scale.set(1.04,1.2,.9);this.body.add(halo);
+    for(const x of [-.105,.105]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.043,14,10),darkMat);eye.position.set(x,1.43,.245);eye.scale.set(.8,1.35,.55);this.body.add(eye);}
+    const mouth=new THREE.Mesh(new THREE.SphereGeometry(.035,12,8),darkMat);mouth.position.set(0,1.30,.267);mouth.scale.set(1,.65,.45);this.body.add(mouth);
+    for(const side of [-1,1]){const arm=new THREE.Mesh(new THREE.SphereGeometry(.13,16,12),ghostMat);arm.position.set(side*.40,.92,0);arm.scale.set(.72,1.35,.72);arm.rotation.z=side*-.35;this.body.add(arm);}
+    const shadow=new THREE.Mesh(new THREE.CircleGeometry(.43,28),new THREE.MeshBasicMaterial({color:0x5bdfff,transparent:true,opacity:.16,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.025;this.root.add(shadow);this.shadow=shadow;
+    this.root.traverse(o=>{if(o.isMesh)o.castShadow=true;});
+    this.mood=null;this.moodUntil=0;
+  }
+  setMode(m,spd=1){this.st.mode=m;this.st.spd=spd||1;}
   setOnGround(v){this.st.onGround=v;}
   setExpression(m,d=2.5){this.mood=m;this.moodUntil=performance.now()/1000+d;}
-  update(dt){this.st.bt+=dt;const rig=this.b,P=rig.P,g=rig.gender,k=1-Math.exp(-dt*14);
-    const A=(o,p,v)=>{o[p]+=(v-o[p])*k;};const B=this.st;const pose={};
-    const now=performance.now()/1000;
-    let fm=(this.mood&&now<this.moodUntil)?this.mood:(B.mode==='jump'?'happy':'normal');
-    if(fm==='normal'){
-      if(this.bPh!==undefined){this.bPh+=dt;fm='blink';if(this.bPh>0.16){this.bPh=undefined;this.bT=rand(1.6,4.4);}}
-      else{this.bT-=dt;if(this.bT<=0)this.bPh=0;}}
-    if(fm!==this.faceMood){this.faceMood=fm;P.face.material.map=this.faces[fm]||this.faces.normal;P.face.material.needsUpdate=true;}
-    if(B.mode==='idle'){const breath=Math.sin(B.bt*1.8);
-      pose.innerY=breath*.022;pose.innerZ=Math.sin(B.bt*.9)*.02;
-      pose.headX=Math.sin(B.bt*.45)*.06;pose.headY=Math.sin(B.bt*.6)*.15;pose.headZ=Math.sin(B.bt*.7)*.04;
-      pose.armLX=breath*.06;pose.armRX=-breath*.06;
-      pose.armLZ=g?.15:.20;pose.armRZ=g?-.15:-.20;
-      pose.legLX=0;pose.legRX=0;pose.legLZ=0;pose.legRZ=0;pose.innerRX=0;pose.innerRY=0;
-      if(P.tailL){pose.tailLX=Math.sin(B.bt*1.1)*.1-.1;pose.tailRX=Math.sin(B.bt*1.1+.8)*.1-.1;
-        pose.tailLZ=-.55+Math.sin(B.bt*1.3)*.08;pose.tailRZ=.55-Math.sin(B.bt*1.3)*.08;}}
-    else if(B.mode==='walk'){B.wt+=dt*clamp(B.spd,.3,1.5)*9.5;
-      const s=Math.sin(B.wt),c=Math.cos(B.wt);
-      const hipSwing=g?.9:1.0;const baseZ=g?.15:.20;
-      pose.legLX=s*hipSwing*.65;pose.legRX=-s*hipSwing*.65;
-      pose.legLZ=Math.max(0,Math.sin(B.wt-.8))*.1;pose.legRZ=-Math.max(0,Math.sin(B.wt-.8+Math.PI))*.1;
-      pose.armLX=-s*(g?.65:.85)*.7;pose.armRX=s*(g?.65:.85)*.7;
-      pose.armLZ=baseZ+Math.max(0,-s)*.08;pose.armRZ=-baseZ-Math.max(0,s)*.08;
-      pose.innerY=Math.abs(c)*.04;pose.innerRY=s*.08;pose.innerRX=0;
-      pose.headY=-s*.06;pose.headX=Math.sin(B.wt*2)*.03;pose.headZ=s*.03;
-      if(P.tailL){pose.tailLX=Math.sin(B.wt*.6+1)*.25-.1;pose.tailRX=Math.sin(B.wt*.6+2.2)*.25-.1;
-        pose.tailLZ=-.55+Math.sin(B.wt*.6)*.1;pose.tailRZ=.55-Math.sin(B.wt*.6)*.1;}}
-    else if(B.mode==='jump'){pose.armLX=-2.2;pose.armRX=-2.2;
-      pose.armLZ=.55;pose.armRZ=-.55;pose.legLX=.55;pose.legRX=-.25;pose.legLZ=.12;pose.legRZ=-.12;
-      pose.innerY=0;pose.innerRX=-.05;pose.innerRY=0;pose.headX=-.15;pose.headY=0;pose.headZ=0;
-      if(P.tailL){pose.tailLX=.7;pose.tailRX=.7;pose.tailLZ=-.3;pose.tailRZ=.3;}}
-    A(rig.inner.position,'y',pose.innerY||0);
-    A(rig.inner.rotation,'x',pose.innerRX||0);A(rig.inner.rotation,'y',pose.innerRY||0);A(rig.inner.rotation,'z',pose.innerZ||0);
-    A(P.head.rotation,'x',pose.headX||0);A(P.head.rotation,'y',pose.headY||0);A(P.head.rotation,'z',pose.headZ||0);
-    A(P.armL.rotation,'x',pose.armLX||0);A(P.armR.rotation,'x',pose.armRX||0);
-    A(P.armL.rotation,'z',pose.armLZ||0);A(P.armR.rotation,'z',pose.armRZ||0);
-    A(P.legL.rotation,'x',pose.legLX||0);A(P.legR.rotation,'x',pose.legRX||0);
-    A(P.legL.rotation,'z',pose.legLZ||0);A(P.legR.rotation,'z',pose.legRZ||0);
-    if(P.tailL){A(P.tailL.rotation,'x',pose.tailLX||0);A(P.tailR.rotation,'x',pose.tailRX||0);
-      A(P.tailL.rotation,'z',pose.tailLZ||-.55);A(P.tailR.rotation,'z',pose.tailRZ||.55);}
-    P.blob.visible=B.mode!=='jump';}
-  dispose(){try{this.root.parent&&this.root.parent.remove(this.root);
-    this.root.traverse(o=>{if(o.isMesh){o.geometry&&o.geometry.dispose();
-      const ms=Array.isArray(o.material)?o.material:[o.material];
-      ms.forEach(m=>{if(!m)return;for(const k in m){const v=m[k];if(v&&v.isTexture&&v.dispose)v.dispose();}m.dispose();});}});}catch(e){}}
-}
-
-// الشخصيات الافتراضية + دعم VRM مخصص
-const CHARACTERS = [
-  { id: 'boy', name: 'ذكر', url: 'https://raw.githubusercontent.com/unique2003228/Vrm/main/2608284133256745833.vrm' },
-  { id: 'girl', name: 'أنثى', url: 'https://pixiv.github.io/three-vrm/packages/three-vrm/examples/models/VRM1_Constraint_Twist_Sample.vrm' },
-  { id: 'custom', name: 'VRM مخصص', url: null }
-];
-const CUSTOM_VRM_KEY = 'custom_vrm_buffer';
-
-const vrmLoader=new GLTFLoader();
-vrmLoader.crossOrigin='anonymous';
-vrmLoader.register(p=>new VRMLoaderPlugin(p));
-
-/* ========== ذاكرة التخزين المحلية (IndexedDB) ========== */
-const DB_NAME = 'VRMCache';
-const STORE_NAME = 'models';
-function openDB() {
-  return new Promise((res, rej) => {
-    const req = indexedDB.open(DB_NAME, 1);
-    req.onupgradeneeded = () => req.result.createObjectStore(STORE_NAME);
-    req.onsuccess = () => res(req.result);
-    req.onerror = () => rej(req.error);
-  });
-}
-async function getCachedVRM(url) {
-  try {
-    const db = await openDB();
-    return new Promise((res) => {
-      const tx = db.transaction(STORE_NAME, 'readonly');
-      const req = tx.objectStore(STORE_NAME).get(url);
-      req.onsuccess = () => res(req.result);
-      req.onerror = () => res(null);
-    });
-  } catch(e) { return null; }
-}
-async function cacheVRM(url, buffer) {
-  try {
-    const db = await openDB();
-    return new Promise((res) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).put(buffer, url);
-      tx.oncomplete = () => res();
-      tx.onerror = () => res();
-    });
-  } catch(e) {}
-}
-
-let vrmParseQueue=Promise.resolve();
-async function loadVRMFromBuffer(buffer, basePath=''){
-  try{
-    const loader = new GLTFLoader();
-    loader.crossOrigin = 'anonymous';
-    loader.register(p => new VRMLoaderPlugin(p));
-    const parseJob=vrmParseQueue.then(()=>new Promise(resolve=>{
-      const start=()=>resolve();
-      if('requestIdleCallback' in window)requestIdleCallback(start,{timeout:900});else setTimeout(start,120);
-    })).then(()=>loader.parseAsync(buffer, basePath || '/'));
-    vrmParseQueue=parseJob.then(()=>undefined,()=>undefined);
-    const gltf = await parseJob;
-    const vrm = gltf.userData.vrm || null;
-    if(vrm){
-      VRMUtils.rotateVRM0(vrm);
-      // تجنّب عمليات دمج ثقيلة وقت الدخول؛ تحميل النموذج لا ينبغي أن يجمّد اللعب.
-      // التحسينات الثقيلة تُترك لوقت البناء/المصدر بدلاً من تنفيذها على الجوال أثناء اللعب.
-    }
-    return vrm;
-  }catch(e){
-    console.warn("VRM parse failed",e);
-    return null;
-  }
-}
-
-async function loadVRMFrom(url){
-  if(!url) return null;
-  try{
-    let buffer = await getCachedVRM(url);
-    if(!buffer){
-      const res = await fetch(url,{cache:'force-cache',credentials:'omit'});
-      if(!res.ok) throw new Error("Fetch failed");
-      const length=Number(res.headers.get('content-length')||0);
-      if(length>30*1024*1024)throw new Error('VRM is larger than 30MB');
-      buffer = await res.arrayBuffer();
-      if(!buffer||buffer.byteLength<16||buffer.byteLength>30*1024*1024)throw new Error('Invalid VRM size');
-      await cacheVRM(url, buffer);
-    }
-    const basePath = url.substring(0, url.lastIndexOf('/') + 1);
-    return await loadVRMFromBuffer(buffer, basePath);
-  }catch(e){
-    console.warn("VRM load failed:",url,e);
-    return null;
-  }
-}
-
-async function loadCustomVRM(){
-  try{
-    const buffer = await getCachedVRM(CUSTOM_VRM_KEY);
-    if(!buffer) return null;
-    return await loadVRMFromBuffer(buffer);
-  }catch(e){ return null; }
+  update(dt){this.st.bt+=dt;const t=this.st.bt;const moving=this.st.mode==='walk';const jumping=this.st.mode==='jump';const bob=jumping?.12:Math.sin(t*(moving?7:1.8))*(moving?.055:.035);this.body.position.y=bob;this.body.rotation.z=Math.sin(t*(moving?5:.8))*(moving?.07:.025);this.body.rotation.y=Math.sin(t*.65)*.08;if(this.shadow)this.shadow.material.opacity=jumping?.09:.16;}
+  dispose(){try{this.root.parent&&this.root.parent.remove(this.root);this.root.traverse(o=>{if(o.isMesh){o.geometry?.dispose();const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>m?.dispose());}});}catch(e){}}
 }
 
 class VRMRig{
@@ -1203,6 +928,7 @@ class VRMRig{
 }
 
 async function tryLoadVRM(charId, customBuffer=null, allowLocalCustom=false){
+  if(charId !== 'custom')return null;
   if(charId === 'custom'){
     if(customBuffer) return await loadVRMFromBuffer(customBuffer);
     return allowLocalCustom ? await loadCustomVRM() : null;
@@ -1592,7 +1318,7 @@ const QUAL={
 const Q=()=>QUAL[S.st.q]||QUAL.high;
 
 let renderer,scene,camera,sun,sunTarget,sparkPts,gameActive=false;
-let bloomEnabled=true,cinemaToneEnabled=true,vignetteEnabled=true,bloomStrengthUser=.8,vignettePass=null;
+let bloomEnabled=false,cinemaToneEnabled=false,vignetteEnabled=false,bloomStrengthUser=0,vignettePass=null;
 let hemiLight,ambientLight,rimLight,charLight;
 let worldGroup=null,platforms=[],decorList=[];
 let localMgr=null;
@@ -2003,10 +1729,10 @@ function initGame(){
   
   composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.8, 0.4, 0.85);
-  composer.addPass(bloomPass);
+  bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0, 0.4, 0.85);
+  bloomPass.enabled=false;bloomPass.strength=0;composer.addPass(bloomPass);
   const VignetteShader={uniforms:{tDiffuse:{value:null},offset:{value:1.0},darkness:{value:.32}},vertexShader:'varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'uniform sampler2D tDiffuse;uniform float offset;uniform float darkness;varying vec2 vUv;void main(){vec4 color=texture2D(tDiffuse,vUv);vec2 uv=(vUv-vec2(.5))*vec2(offset);float vig=1.0-smoothstep(.18,.82,dot(uv,uv));color.rgb*=mix(1.0,vig,clamp(darkness,0.0,1.0));gl_FragColor=color;}'};
-  vignettePass=new ShaderPass(VignetteShader);composer.addPass(vignettePass);
+  vignettePass=new ShaderPass(VignetteShader);vignettePass.enabled=false;composer.addPass(vignettePass);
   buildWorld();
 }
 
@@ -2035,7 +1761,7 @@ function refreshPreview(){if(!pvRenderer)initPreview();
   pvMgr=new RigManager(draft,true);pvScene.add(pvMgr.root);
   pvMgr.onUpgrade=()=>{if(pvMgr&&pvScene){const p=pvMgr.root.position.clone();const r=pvMgr.root.rotation.clone();
     pvScene.add(pvMgr.root);pvMgr.root.position.copy(p);pvMgr.root.rotation.copy(r);}};
-  pvMgr.startUpgrade();}
+  if(draft.charId==='custom')pvMgr.startUpgrade();}
 
 const IDP='mojtama-ghoom-v19-';
 const Net={mode:null,peer:null,conns:[],hostConn:null,myId:'host',code:'',cap:4,roomType:'private',isPublic:false,
@@ -2155,21 +1881,13 @@ const localState=()=>({
     blinkLeft:+faceTarget.blinkLeft.toFixed(2),blinkRight:+faceTarget.blinkRight.toFixed(2)
   }:null
 });
-function makeGhostAvatar(mgr){
-  // مظهر شبح خفيف للشخصيات المخصصة قبل أن يطلب اللاعب تحميل ملف VRM.
-  mgr.root.traverse(o=>{if(!o.isMesh)return;const mats=Array.isArray(o.material)?o.material:[o.material];
-    for(let i=0;i<mats.length;i++){const m=mats[i];if(!m)continue;const c=m.clone();c.transparent=true;c.opacity=.34;c.depthWrite=false;c.color?.set(0x8deaff);if(c.emissive)c.emissive.set(0x1b9bc9);if('emissiveIntensity' in c)c.emissiveIntensity=.75;mats[i]=c;}
-    o.material=Array.isArray(o.material)?mats:mats[0];o.renderOrder=2;
-  });
-}
 function addAvatar(id,pf,deviceId=''){
   if(Avatars.has(id)||!pf)return;
   const mgr=new RigManager(pf,false);scene.add(mgr.root);
   const isCustom=pf.charId==='custom';
-  if(isCustom)makeGhostAvatar(mgr);
   const spawn=(typeof player!=='undefined'&&player?.pos?player.pos.clone():new THREE.Vector3()).add(new THREE.Vector3(rand(-1.8,1.8),0,rand(-1.8,1.8)));
   mgr.root.position.copy(spawn);addTag(mgr,pf.name);
-  const entry={mgr,pf,deviceId:deviceId||'',target:spawn.clone(),prev:spawn.clone(),tYaw:0,mode:'idle',first:true,ghost:isCustom};
+  const entry={mgr,pf,deviceId:deviceId||'',target:spawn.clone(),prev:spawn.clone(),tYaw:0,mode:'idle',first:true,ghost:true};
   mgr.onUpgrade=()=>{entry.ghost=false;addTag(mgr,pf.name);if(!$('#modalPlayers').classList.contains('hidden'))renderPlayersList();};
   Avatars.set(id,entry);updateRoomChip();if(!$('#modalPlayers').classList.contains('hidden'))renderPlayersList();
   // لا نحمّل أي VRM للاعبين الآخرين تلقائياً؛ تظهر الشخصية الافتراضية فوراً.
@@ -2696,13 +2414,14 @@ function resolveChatName(id){
   return (a && a.pf && a.pf.name) || 'لاعب';
 }
 function onChat(id,msg){
+  if(id!=='me'&&id!==Net.myId&&localMutedChat.has(id))return;
   spawnBubble(id,msg);
   pushChatLog(resolveChatName(id), msg);
   const mgr=id==='me'?localMgr:Avatars.get(id)?.mgr;if(mgr)mgr.setExpression('happy',2.2);
 }
 const EMOTES={laugh:'😂',happy:'😊',angry:'😡',surprised:'😲',sad:'😢',wave:'👋',love:'😍',think:'🤔'};
 const EMOTE_EXPR={laugh:'laugh',happy:'happy',angry:'angry',surprised:'surprised',sad:'sad',wave:'happy',love:'happy',think:'surprised'};
-function onEmote(id,m){if(!EMOTES[m])return;
+function onEmote(id,m){if(!EMOTES[m])return;if(id!=='me'&&id!==Net.myId&&localMutedChat.has(id))return;
   const mgr=id==='me'?localMgr:Avatars.get(id)?.mgr;if(!mgr)return;
   mgr.setExpression(EMOTE_EXPR[m]||'happy',3.2);spawnBubble(id,EMOTES[m]);}
 function sendEmote(m){
@@ -2728,7 +2447,7 @@ async function enterWorld(randomSpawn){
     const badge=$('#vrmBadge');badge.classList.add('show');
     setTimeout(()=>badge.classList.remove('show'),3500);
     toast('تم تحميل شخصية VRM ✨');};
-  localMgr.startUpgrade();
+  if(S.pf.charId==='custom')localMgr.startUpgrade();
   if(randomSpawn)player.pos.set(rand(2,4),0,rand(2,4));else player.pos.set(0,0,0);
   player.vy=0;player.yaw=Math.PI;camYaw=0;camPitch=.3;
   const off=new THREE.Vector3(Math.sin(camYaw)*Math.cos(camPitch),Math.sin(camPitch),Math.cos(camYaw)*Math.cos(camPitch)).multiplyScalar(camDist);
@@ -2961,12 +2680,7 @@ function showLoading(title='جاري التحميل',subtitle='لحظات ونك
 function hideOverlay(force=false){const o=$('#overlay');if(!force&&Date.now()<loadingMinUntil){if(loadingHideTimer)clearTimeout(loadingHideTimer);loadingHideTimer=setTimeout(()=>{loadingHideTimer=null;hideOverlay(true);},loadingMinUntil-Date.now());return;}if(loadingHideTimer){clearTimeout(loadingHideTimer);loadingHideTimer=null;}o.classList.add('hidden');o.innerHTML='';}
 function updateProfChips(){
   const nm=S.pf?S.pf.name:'أنشئ ملفك';
-  let av='★';
-  if(S.pf){
-    if(S.pf.charId==='custom') av='🎭';
-    else if(S.pf.charId==='girl'||S.pf.gender==='girl') av='♀';
-    else av='♂';
-  }
+  const av=S.pf?(S.pf.charId==='custom'?'VRM':'👻'):'★';
   $('#chipName').textContent=nm;$('#chipAva').textContent=av;}
 function roomModerationKey(kind,code=Net.code){return `cg_room_${kind}_${String(code||'').replace(/[^A-Z0-9]/gi,'')}`;}
 function loadRoomSet(kind,code){
@@ -3032,21 +2746,24 @@ function renderPlayersList(){
     const row=document.createElement('div');row.className='playerRow';
     const meta=document.createElement('div');meta.className='playerMeta';
     const name=document.createElement('b');name.textContent=r.name+(r.local?' (أنت)':'');
-    const sub=document.createElement('small');sub.textContent=r.local?'شخصيتك على جهازك':(r.pf?.charId==='custom'?'شخصية VRM مخصصة':'شخصية افتراضية');
+    const sub=document.createElement('small');sub.textContent=r.local?'شخصيتك على جهازك':(r.entry?.mgr?.vrm?'شخصية VRM محمّلة':(r.pf?.charId==='custom'?'شبح مؤقت — VRM مخصص':'شخصية Ghost'));
     meta.append(name,sub);row.append(meta);
-    if(!r.local&&['boy','girl','custom'].includes(r.pf?.charId)){
-      const loaded=!!r.entry?.mgr?.vrm;
-      const btn=document.createElement('button');btn.dataset.playerId=r.id;btn.textContent=loaded?'تم التحميل ✓':(r.pf.charId==='custom'?'تحميل شخصية VRM':'تحميل VRM');btn.disabled=loaded;
-      btn.onclick=()=>requestAvatarVRM(r.id);row.append(btn);
-    }else if(!r.local){const status=document.createElement('small');status.textContent='جاهزة';status.style.cssText='color:#27845a;font-weight:900';row.append(status);}
+    if(!r.local){
+      const actions=document.createElement('div');actions.className='playerActions';
+      if(r.pf?.charId==='custom'){
+        const loaded=!!r.entry?.mgr?.vrm;const btn=document.createElement('button');btn.dataset.playerId=r.id;btn.textContent=loaded?'تم التحميل ✓':'تحميل VRM';btn.disabled=loaded;btn.onclick=()=>requestAvatarVRM(r.id);actions.append(btn);
+      }
+      const voiceBtn=document.createElement('button');voiceBtn.classList.toggle('active',localMutedVoice.has(r.id));voiceBtn.textContent=localMutedVoice.has(r.id)?'إلغاء كتم الصوت':'كتم الصوت';voiceBtn.onclick=()=>{if(localMutedVoice.has(r.id))localMutedVoice.delete(r.id);else localMutedVoice.add(r.id);const a=remoteAudios.get(r.id);if(a&&localMutedVoice.has(r.id))a.volume=0;else updateSpatialVoice();renderPlayersList();};actions.append(voiceBtn);
+      const chatBtn=document.createElement('button');chatBtn.classList.toggle('active',localMutedChat.has(r.id));chatBtn.textContent=localMutedChat.has(r.id)?'إظهار الدردشة':'كتم الدردشة';chatBtn.onclick=()=>{if(localMutedChat.has(r.id))localMutedChat.delete(r.id);else localMutedChat.add(r.id);renderPlayersList();};actions.append(chatBtn);
+      row.append(actions);
+    }
     list.append(row);
   }
   if(!rows.length)list.innerHTML='<p style="text-align:center;color:#59699d">لا يوجد لاعبون.</p>';
 }
 async function requestAvatarVRM(id){
-  const entry=Avatars.get(id);if(!entry||!['boy','girl','custom'].includes(entry.pf?.charId))return;
+  const entry=Avatars.get(id);if(!entry||entry.pf?.charId!=='custom')return;
   if(entry.mgr.vrm){toast('الشخصية محمّلة بالفعل');return;}
-  if(entry.pf.charId!=='custom'){entry.mgr.startUpgrade();toast('جاري تحميل VRM');const btn=[...document.querySelectorAll('#playersList button')].find(b=>b.dataset.playerId===id);if(btn){btn.disabled=true;btn.textContent='جارٍ التحميل...';setTimeout(()=>{if(!Avatars.get(id)?.mgr.vrm&&btn.isConnected){btn.disabled=false;btn.textContent='إعادة المحاولة';}},15000);}return;}
   const cached=remoteVrmBuffers.get(id)||await getCachedVRM(remoteVrmKey(id));
   if(cached){remoteVrmBuffers.set(id,cached);entry.mgr.startUpgrade(cached);toast('جاري تجهيز الشخصية');renderPlayersList();return;}
   if(Net.mode==='host'){
@@ -3216,19 +2933,16 @@ let draft=null;
 let pendingCustomBuffer=null;
 
 function openProfile(){
-  draft=Object.assign({name:'',charId:'boy',gender:'boy'},S.pf||{});
+  draft=Object.assign({name:'',charId:'ghost',gender:'ghost'},S.pf||{});
   pendingCustomBuffer=null;
   showScreen('scr-profile');
   renderProfileUI();
 }
 function renderProfileUI(){
   $('#nameInput').value=draft.name||'';
-  const isBoy = draft.charId === 'boy';
-  const isGirl = draft.charId === 'girl';
   const isCustom = draft.charId === 'custom';
 
-  $('#segBoy').classList.toggle('sel', isBoy);
-  $('#segGirl').classList.toggle('sel', isGirl);
+  $('#segGhost').classList.toggle('sel', !isCustom);
   $('#segCustom').classList.toggle('sel', isCustom);
   $('#customVrmBox').classList.toggle('hidden', !isCustom);
   
@@ -3243,9 +2957,8 @@ function renderProfileUI(){
 }
 
 $('#btnBackPf').onclick=()=>{showScreen('scr-title');pendingCb=null;};
-$('#segBoy').onclick=()=>{draft.charId='boy';draft.gender='boy';AudioSys.click();renderProfileUI();};
-$('#segGirl').onclick=()=>{draft.charId='girl';draft.gender='girl';AudioSys.click();renderProfileUI();};
-$('#segCustom').onclick=()=>{draft.charId='custom';draft.gender='girl';AudioSys.click();renderProfileUI();};
+$('#segGhost').onclick=()=>{draft.charId='ghost';draft.gender='ghost';AudioSys.click();renderProfileUI();};
+$('#segCustom').onclick=()=>{draft.charId='custom';draft.gender='ghost';AudioSys.click();renderProfileUI();};
 
 function isFullscreen(){
   return !!(document.fullscreenElement || document.webkitFullscreenElement);
@@ -3292,8 +3005,8 @@ $('#vrmFileInput').onchange=async (e)=>{
 $('#btnSavePf').onclick=async ()=>{
   const nm=$('#nameInput').value.trim()||('زائر'+Math.floor(rand(10,99)));
   draft.name=nm;
-  draft.charId=draft.charId||'boy';
-  draft.gender = (draft.charId==='girl' || draft.charId==='custom') ? 'girl' : 'boy';
+  draft.charId=draft.charId==='custom'?'custom':'ghost';
+  draft.gender='ghost';
   
   if(draft.charId==='custom'){
     if(pendingCustomBuffer){
@@ -3338,12 +3051,12 @@ $('#btnExit').onclick=()=>{$('#modalPause').classList.add('hidden');leaveWorld()
 function openSettings(){
   document.querySelectorAll('#modalSettings [data-q]').forEach(b=>b.classList.toggle('sel',b.dataset.q===S.st.q));
   updateTimeUI();
-  $('#bloomToggle').checked=bloomEnabled;$('#cinemaToneToggle').checked=cinemaToneEnabled;$('#vignetteToggle').checked=vignetteEnabled;$('#bloomStrengthRange').value=bloomStrengthUser;$('#bloomValue').textContent=bloomStrengthUser.toFixed(2);
+  $('#bloomToggle').checked=bloomEnabled;$('#cinemaToneToggle').checked=cinemaToneEnabled;$('#vignetteToggle').checked=vignetteEnabled;$('#bloomStrengthRange').value=bloomStrengthUser;$('#bloomValue').textContent=bloomStrengthUser.toFixed(2);$('#bloomStrengthRange').disabled=!bloomEnabled;
   $('#sndBtn').textContent=S.st.snd?'تشغيل ✓':'إيقاف';
   $('#modalSettings').classList.remove('hidden');}
 document.querySelectorAll('#modalSettings [data-q]').forEach(b=>{
   b.onclick=()=>{S.st.q=b.dataset.q;S.saveSt();AudioSys.click();applyQuality();openSettings();toast('تم تغيير الجودة');};});
-$('#bloomToggle').onchange=e=>{bloomEnabled=e.target.checked;if(bloomPass)bloomPass.enabled=bloomEnabled;};
+$('#bloomToggle').onchange=e=>{bloomEnabled=e.target.checked;if(bloomPass)bloomPass.enabled=bloomEnabled;$('#bloomStrengthRange').disabled=!bloomEnabled;};
 $('#cinemaToneToggle').onchange=e=>{cinemaToneEnabled=e.target.checked;if(curPal)applyPal();};
 $('#vignetteToggle').onchange=e=>{vignetteEnabled=e.target.checked;if(vignettePass)vignettePass.enabled=vignetteEnabled;};
 $('#bloomStrengthRange').oninput=e=>{bloomStrengthUser=Number(e.target.value);$('#bloomValue').textContent=bloomStrengthUser.toFixed(2);if(bloomPass) bloomPass.strength=bloomStrengthUser;};
@@ -3367,6 +3080,8 @@ let localVideoStream=null;
 let micOn=false;
 let camOn=false;
 const remoteAudios=new Map();
+const localMutedVoice=new Set();
+const localMutedChat=new Set();
 const mediaCalls=new Map();
 const guestVoicePeerIds=new Map();
 function registerGuestVoiceRoster(roster){
@@ -3428,7 +3143,7 @@ function getAvatarPosition(id){
 function updateSpatialVoice(){
   remoteAudios.forEach((audio,id)=>{
     const deviceId=Avatars.get(id)?.deviceId||'';
-    if(deviceId&&adminMutedDevices.has(deviceId)){audio.volume=0;return;}
+    if(localMutedVoice.has(id)||(deviceId&&adminMutedDevices.has(deviceId))){audio.volume=0;return;}
     const pos=getAvatarPosition(id);
     if(!pos){audio.volume=0;return;}
     const d=player.pos.distanceTo(pos);
@@ -3446,6 +3161,7 @@ function playRemoteAudio(id,stream){
       document.body.appendChild(audio);remoteAudios.set(id,audio);
     }
     if(audio.srcObject!==stream){audio.srcObject=stream;}
+    if(localMutedVoice.has(id))audio.volume=0;
     const p=audio.play();if(p&&typeof p.catch==='function')p.catch(()=>{});
   }catch(e){console.warn('audio play',e);}
 }
