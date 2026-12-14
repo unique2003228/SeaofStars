@@ -235,6 +235,20 @@ svg.icon{width:18px;height:18px;fill:currentColor;display:block}
 #adminBtn{height:40px;min-width:62px;padding:0 11px;border-radius:13px;border:1px solid rgba(255,220,140,.65);background:linear-gradient(135deg,rgba(155,115,35,.94),rgba(115,75,20,.94));color:#fff0c7;font-family:'Lalezar';font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer;white-space:nowrap}
 #adminBtn:active{transform:scale(.94)}
 #modalAdmin .card{display:block;max-width:520px;max-height:88dvh;overflow-y:auto}
+#modalPlayers .card{display:block;max-width:480px;max-height:88dvh;overflow-y:auto}
+#modalSettings .qRow{flex-wrap:wrap}
+#modalSettings .qRow button{font-size:14px;padding:8px 4px;min-width:0}
+.playersList{display:flex;flex-direction:column;gap:9px;margin:14px 0}
+.playerRow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;border-radius:14px;background:rgba(245,248,255,.9);border:1px solid rgba(90,122,255,.28);color:#1a2050}
+.playerRow .playerMeta{min-width:0;display:flex;flex-direction:column;gap:3px}
+.playerRow .playerMeta b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.playerRow .playerMeta small{font-size:10px;color:#6473a4;font-weight:700}
+.playerRow button{flex-shrink:0;border:1px solid #7188dc;border-radius:10px;padding:8px 12px;background:linear-gradient(135deg,#6e8cff,#455bc4);color:white;font-family:'Tajawal';font-weight:800;font-size:12px}
+.playerRow button:disabled{opacity:.55}
+.graphicsExtra{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0;padding:10px 12px;border-radius:12px;background:rgba(100,120,200,.1);color:#33407a;font-weight:800;font-size:13px}
+.graphicsExtra input{accent-color:#526fe0;width:20px;height:20px}
+#btnPlayers{position:relative;top:auto;left:auto;right:auto;width:40px;height:40px;min-width:40px;padding:0;z-index:32}
+
 #adminPlayers{display:flex;flex-direction:column;gap:10px;margin:12px 0}
 .adminPlayer{padding:12px;border-radius:15px;background:rgba(245,248,255,.88);border:1px solid rgba(90,122,255,.28);color:#1a2050}
 .adminPlayerHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px;font-weight:800}
@@ -328,6 +342,7 @@ svg.icon{width:18px;height:18px;fill:currentColor;display:block}
   <div id="hudTop">
     <div class="chip"><span id="hudName">..</span></div>
     <div class="chip hidden" id="roomChip"></div>
+    <button id="btnPlayers" class="hudIconBtn" title="اللاعبون" aria-label="قائمة اللاعبين"><svg class="icon" viewBox="0 0 24 24" style="width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.4-3.2 2.3-5 5.5-5s5.1 1.8 5.5 5M16 5.5a3 3 0 0 1 0 5.8M17 14c2.2.4 3.4 2 3.7 4.2"/></svg></button>
     <button id="adminBtn" class="hidden" title="لوحة إدارة الخادم">إدارة</button>
     <button id="btnPause">
       <svg class="icon" viewBox="0 0 24 24"><path d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z"/></svg>
@@ -422,7 +437,14 @@ svg.icon{width:18px;height:18px;fill:currentColor;display:block}
       <button data-q="low">منخفض</button>
       <button data-q="med">متوسط</button>
       <button data-q="high">عالي</button>
+      <button data-q="ultra">فائق</button>
+      <button data-q="cinema">سينمائي</button>
     </div>
+    <div class="fLabel">معالجة الصورة (Post Processing)</div>
+    <label class="graphicsExtra"><span>توهج سينمائي Bloom</span><input type="checkbox" id="bloomToggle" checked></label>
+    <label class="graphicsExtra"><span>تباين سينمائي محسّن</span><input type="checkbox" id="cinemaToneToggle" checked></label>
+    <label class="graphicsExtra"><span>تظليل أطراف الصورة Vignette</span><input type="checkbox" id="vignetteToggle" checked></label>
+    <div class="graphicsExtra" style="display:block"><div style="display:flex;justify-content:space-between"><span>قوة التوهج</span><b id="bloomValue">0.8</b></div><input type="range" id="bloomStrengthRange" min="0" max="1.8" step="0.05" value="0.8" style="width:100%;margin-top:8px;accent-color:#526fe0"></div>
     <div class="fLabel">مزاج الكون</div>
     <div class="qRow" id="timeRow">
       <button data-t="day">نهار</button>
@@ -455,6 +477,16 @@ svg.icon{width:18px;height:18px;fill:currentColor;display:block}
     <div class="fLabel">اللاعبون والإدارة</div>
     <div id="adminPlayers"><p style="text-align:center;color:#59699d">لا يوجد لاعبون آخرون حالياً.</p></div>
     <button class="btn ghost small" id="closeAdmin" style="width:100%">إغلاق</button>
+  </div>
+</div>
+
+
+<div class="modal hidden" id="modalPlayers">
+  <div class="card">
+    <h2>اللاعبون الموجودون</h2>
+    <p style="text-align:center;color:#59699d;font-size:12px;font-weight:700">شخصيات VRM المخصصة لا تُحمّل تلقائياً. اضغط تحميل بجانب اللاعب لعرضها.</p>
+    <div id="playersList" class="playersList"></div>
+    <button class="btn ghost small" id="closePlayers" style="width:100%">إغلاق</button>
   </div>
 </div>
 
@@ -491,6 +523,7 @@ import {VRMLoaderPlugin, VRMUtils} from '@pixiv/three-vrm';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 
 window.__cgBoot=true;
 
@@ -1165,7 +1198,7 @@ class VRMRig{
         else if(M==='sad')setE('sad',1);
         else setE('happy',base);
         setE('blink',blink);}}catch(e){}
-    this._vrmAccum+=dt;if(this._vrmAccum>=1/30){const vdt=Math.min(this._vrmAccum,.1);this._vrmAccum=0;this.vrm.update(vdt);}}
+    this.vrm.update(dt);}
   dispose(){try{this.root.parent&&this.root.parent.remove(this.root);VRMUtils.deepDispose(this.vrm.scene);}catch(e){}}
 }
 
@@ -1208,9 +1241,8 @@ class RigManager{
       if(this.onUpgrade)this.onUpgrade();
       }).catch(e=>console.warn('VRM upgrade failed',e));
     };
-    if(this.isLocal)setTimeout(run,80);
-    else if('requestIdleCallback' in window)requestIdleCallback(run,{timeout:1400});
-    else setTimeout(run,180);
+    if(this.isLocal)setTimeout(run,0);
+    else setTimeout(run,0);
   }
   setMode(m,spd=1){this.mode=m;this.spd=spd||1;this.current.setMode(m,spd);}
   setOnGround(v){if(this.current.setOnGround)this.current.setOnGround(v);}
@@ -1490,13 +1522,15 @@ function applyPal(){
   if(rimLight){rimLight.color.copy(curPal.rimColor);rimLight.intensity=curPal.rimInt;}
   if(scene.fog)scene.fog.color.copy(curPal.fog);
   if(scene.background && scene.background.isColor)scene.background.copy(curPal.fog);
-  renderer.toneMappingExposure=curPal.exposure;
+  renderer.toneMappingExposure=curPal.exposure*(cinemaToneEnabled?1.04:1.0);
   
   if(sparkPts){sparkPts.material.color.copy(curPal.spark);sparkPts.material.opacity=curPal.sparkOp;}
   
   if (charLight) charLight.intensity = curPal.charLightInt;
   if (bloomPass) {
-    bloomPass.strength = curPal.bloomStrength;
+    bloomPass.enabled=bloomEnabled;
+    bloomPass.strength = bloomStrengthUser;
+    if(vignettePass){vignettePass.enabled=vignetteEnabled;vignettePass.uniforms.darkness.value=cinemaToneEnabled?.34:.18;}
     bloomPass.threshold = curPal.bloomThreshold;
   }
   
@@ -1552,10 +1586,13 @@ function lerpTime(dt){
 const QUAL={
   low:{dpr:1.0,spark:200,sh:1024,fog:240},
   med:{dpr:1.5,spark:400,sh:2048,fog:290},
-  high:{dpr:2.0,spark:600,sh:4096,fog:340}};
+  high:{dpr:2.0,spark:600,sh:4096,fog:340},
+  ultra:{dpr:2.4,spark:1000,sh:4096,fog:420},
+  cinema:{dpr:2.7,spark:1400,sh:4096,fog:480}};
 const Q=()=>QUAL[S.st.q]||QUAL.high;
 
 let renderer,scene,camera,sun,sunTarget,sparkPts,gameActive=false;
+let bloomEnabled=true,cinemaToneEnabled=true,vignetteEnabled=true,bloomStrengthUser=.8,vignettePass=null;
 let hemiLight,ambientLight,rimLight,charLight;
 let worldGroup=null,platforms=[],decorList=[];
 let localMgr=null;
@@ -1927,6 +1964,7 @@ function buildWorld(){
 
 function applyQuality(){if(!renderer)return;const q=Q();
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,q.dpr));
+  if(renderer){renderer.shadowMap.enabled=S.st.q!=='low';}
   if(sun.shadow.mapSize.x!==q.sh){sun.shadow.mapSize.set(q.sh,q.sh);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}
   buildWorld();}
 
@@ -1967,7 +2005,8 @@ function initGame(){
   composer.addPass(new RenderPass(scene, camera));
   bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.8, 0.4, 0.85);
   composer.addPass(bloomPass);
-  
+  const VignetteShader={uniforms:{tDiffuse:{value:null},offset:{value:1.0},darkness:{value:.32}},vertexShader:'varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'uniform sampler2D tDiffuse;uniform float offset;uniform float darkness;varying vec2 vUv;void main(){vec4 color=texture2D(tDiffuse,vUv);vec2 uv=(vUv-vec2(.5))*vec2(offset);float vig=1.0-smoothstep(.18,.82,dot(uv,uv));color.rgb*=mix(1.0,vig,clamp(darkness,0.0,1.0));gl_FragColor=color;}'};
+  vignettePass=new ShaderPass(VignetteShader);composer.addPass(vignettePass);
   buildWorld();
 }
 
@@ -2024,6 +2063,8 @@ function closeGuestMeshConnections(){
 }
 function handlePeerMeshPacket(conn,d){
   if(!d||typeof d!=='object')return;
+  if(handleVrmPacket(conn,d,false))return;
+  if(d.t==='vrm_request'&&d.id===Net.myId){sendMyCustomVrmToConn(conn,Net.myId);return;}
   if(d.t==='mesh_hello'){
     const id=String(d.id||'');if(!id||id===Net.myId||id==='host')return;
     const old=meshConns.get(id);
@@ -2102,6 +2143,7 @@ const genCode=()=>{const ch='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let s='';for(let i
 const remoteVrmKey=id=>'remote_vrm_'+String(id).replace(/[^a-zA-Z0-9_-]/g,'_');
 const remoteVrmBuffers=new Map();
 const incomingVrmTransfers=new Map();
+const pendingVrmRequests=new Map();
 const VRM_CHUNK_SIZE=48*1024;
 const vrmSendQueues=new WeakMap();
 const localState=()=>({
@@ -2113,20 +2155,28 @@ const localState=()=>({
     blinkLeft:+faceTarget.blinkLeft.toFixed(2),blinkRight:+faceTarget.blinkRight.toFixed(2)
   }:null
 });
+function makeGhostAvatar(mgr){
+  // مظهر شبح خفيف للشخصيات المخصصة قبل أن يطلب اللاعب تحميل ملف VRM.
+  mgr.root.traverse(o=>{if(!o.isMesh)return;const mats=Array.isArray(o.material)?o.material:[o.material];
+    for(let i=0;i<mats.length;i++){const m=mats[i];if(!m)continue;const c=m.clone();c.transparent=true;c.opacity=.34;c.depthWrite=false;c.color?.set(0x8deaff);if(c.emissive)c.emissive.set(0x1b9bc9);if('emissiveIntensity' in c)c.emissiveIntensity=.75;mats[i]=c;}
+    o.material=Array.isArray(o.material)?mats:mats[0];o.renderOrder=2;
+  });
+}
 function addAvatar(id,pf,deviceId=''){
   if(Avatars.has(id)||!pf)return;
   const mgr=new RigManager(pf,false);scene.add(mgr.root);
-  // موضع مؤقت قريب من اللاعب المحلي حتى يظهر الـFallback فوراً، ثم يستقر عند أول تحديث شبكي.
+  const isCustom=pf.charId==='custom';
+  if(isCustom)makeGhostAvatar(mgr);
   const spawn=(typeof player!=='undefined'&&player?.pos?player.pos.clone():new THREE.Vector3()).add(new THREE.Vector3(rand(-1.8,1.8),0,rand(-1.8,1.8)));
   mgr.root.position.copy(spawn);addTag(mgr,pf.name);
-  const entry={mgr,pf,deviceId:deviceId||'',target:spawn.clone(),prev:spawn.clone(),tYaw:0,mode:'idle',first:true};
-  mgr.onUpgrade=()=>{addTag(mgr,pf.name);};
-  Avatars.set(id,entry);updateRoomChip();
-  mgr.startUpgrade();
-  if(pf.charId==='custom')hydrateRemoteVRM(id,entry);
+  const entry={mgr,pf,deviceId:deviceId||'',target:spawn.clone(),prev:spawn.clone(),tYaw:0,mode:'idle',first:true,ghost:isCustom};
+  mgr.onUpgrade=()=>{entry.ghost=false;addTag(mgr,pf.name);if(!$('#modalPlayers').classList.contains('hidden'))renderPlayersList();};
+  Avatars.set(id,entry);updateRoomChip();if(!$('#modalPlayers').classList.contains('hidden'))renderPlayersList();
+  // لا نحمّل أي VRM للاعبين الآخرين تلقائياً؛ تظهر الشخصية الافتراضية فوراً.
+  // صاحب VRM المخصص يظهر كشبح حتى يختار المستخدم تحميله من قائمة اللاعبين.
 }
 function removeAvatar(id){const a=Avatars.get(id);if(!a)return;
-  a.mgr.dispose();Avatars.delete(id);bubbles.delete(id);updateRoomChip();}
+  a.mgr.dispose();Avatars.delete(id);bubbles.delete(id);updateRoomChip();if(!$('#modalPlayers').classList.contains('hidden'))renderPlayersList();}
 function applyState(id,x,y,z,ry,m,h=null){
   const a=Avatars.get(id);if(!a)return;
   a.target.set(x,y,z);a.tYaw=ry;a.mode=m;
@@ -2216,9 +2266,12 @@ async function finishIncomingVrm(ownerId,buffer,conn,isHost){
   remoteVrmBuffers.set(targetId,buffer);
   await cacheVRM(remoteVrmKey(targetId),buffer);
   const avatar=Avatars.get(targetId);
-  if(avatar&&avatar.pf?.charId==='custom')avatar.mgr.startUpgrade(buffer);
+  if(!isHost&&avatar&&avatar.pf?.charId==='custom')avatar.mgr.startUpgrade(buffer);
   if(isHost){
-    for(const c of Net.conns){if(c!==conn&&c.open)sendVrmBuffer(c,targetId,buffer);}
+    const requester=pendingVrmRequests.get(targetId);pendingVrmRequests.delete(targetId);
+    if(requester==='local'){
+      // startUpgrade تم بالفعل أعلاه بعد أن طلب المالك هذه الشخصية.
+    }else if(requester?.open)sendVrmBuffer(requester,targetId,buffer);
   }
 }
 function handleVrmPacket(conn,d,isHost){
@@ -2249,10 +2302,14 @@ function handleVrmPacket(conn,d,isHost){
   }
   return true;
 }
+async function sendMyCustomVrmToConn(conn,ownerId=Net.myId){
+  if(S.pf?.charId!=='custom'||!conn?.open)return;
+  try{const buffer=await getCachedVRM(CUSTOM_VRM_KEY);if(buffer&&conn.open)await sendVrmBuffer(conn,ownerId,buffer);}
+  catch(e){console.warn('send own VRM',e);}
+}
 async function sendMyCustomVrmToHost(){
   if(Net.mode!=='guest'||!Net.hostConn?.open||S.pf?.charId!=='custom')return;
-  try{const buffer=await getCachedVRM(CUSTOM_VRM_KEY);if(buffer&&Net.hostConn?.open)await sendVrmBuffer(Net.hostConn,Net.myId,buffer);}
-  catch(e){console.warn('send own VRM',e);}
+  return sendMyCustomVrmToConn(Net.hostConn,Net.myId);
 }
 function createRoom(cap){
   if(!window.Peer){toast('خدمة الاتصال غير متوفرة');return;}
@@ -2320,6 +2377,12 @@ function startPeer(){
 }
 function hostData(conn,d){
   if(handleVrmPacket(conn,d,true))return;
+  if(d.t==='vrm_request'){
+    const targetId=String(d.id||'');
+    if(targetId==='host'&&S.pf?.charId==='custom'){getCachedVRM(CUSTOM_VRM_KEY).then(buf=>{if(buf&&conn.open)sendVrmBuffer(conn,'host',buf);});return;}
+    const owner=Net.conns.find(c=>c&&c.open&&c.pid===targetId&&c.pf?.charId==='custom');
+    if(owner){pendingVrmRequests.set(targetId,conn);safeSend(owner,{t:'vrm_request',id:targetId});}return;
+  }
   if(d.t==='hello'){
     if(conn.pid)return;
     const incomingPf=d.pf||{name:'لاعب',charId:'boy',gender:'boy'};
@@ -2338,14 +2401,13 @@ function hostData(conn,d){
     if(reuseId)Net._transferRoster.delete(previousId);
     conn.pid=id;conn.pf=incomingPf;conn.deviceId=deviceId;
     Net.conns.push(conn);if(!Avatars.has(id))addAvatar(id,conn.pf,deviceId);AudioSys.pop();toast('انضم '+(conn.pf.name||'لاعب'));
-    if(Avatars.has(id)){Avatars.get(id).deviceId=deviceId;if(Avatars.get(id).pf?.charId==='custom')hydrateRemoteVRM(id,Avatars.get(id));}
+    if(Avatars.has(id))Avatars.get(id).deviceId=deviceId;
     const roster=[{id:'host',pf:S.pf,deviceId:DEVICE_ID,peerId:Net.peer?.id||null},...Net.conns.map(c=>({id:c.pid,pf:c.pf,deviceId:c.deviceId||'',peerId:c.peer||null}))];
     safeSend(conn,{t:'welcome',id,roster,roomType:Net.roomType,cap:Net.cap,code:Net.code,
       moderation:{mutedVoice:[...Net.mutedVoice],mutedChat:[...Net.mutedChat]},bans:[...Net.bans],admins:[...Net.admins],roomName:Net.roomName});
     broadcast({t:'join',id,pf:conn.pf,deviceId:conn.deviceId||'',peerId:conn.peer||null},conn);updateRoomChip();
     const lc=$('#lobbyCount');if(lc)lc.textContent=`اللاعبون: ${Net.conns.length+1} / ${Net.cap}`;
-    sendAvailableVrmAssets(conn);
-    if(conn.pf?.charId==='custom')safeSend(conn,{t:'vrm_request',id});
+    // لا يتم إرسال أو تحميل أي VRM مخصص تلقائياً عند انضمام لاعب.
     if(conn.peer){setTimeout(()=>callPeerSafe(conn.peer,id,true),650);setTimeout(()=>callPeerSafe(conn.peer,id,true),1900);}
   }else if(d.t==='s'){
     applyState(conn.pid,d.x,d.y,d.z,d.ry,d.m,d.h||null);
@@ -2703,7 +2765,7 @@ function leaveWorld(){
 }
 function _finishLeave(){
   gameActive=false;stopServerCountdown();disposeNet();AudioSys.setAmbient(0);
-  $('#modalAdmin')?.classList.add('hidden');
+  $('#modalAdmin')?.classList.add('hidden');$('#modalPlayers')?.classList.add('hidden');
   Avatars.forEach(a=>a.mgr.dispose());Avatars.clear();bubbles.clear();
   if(localMgr){localMgr.dispose();localMgr=null;}
   $('#hud').classList.add('hidden');$('#emoteBar').classList.add('hidden');
@@ -2961,6 +3023,47 @@ function forceShutdownRoom(){
     setTimeout(()=>_finishLeave(),500);
   }else _finishLeave();
 }
+function renderPlayersList(){
+  const list=$('#playersList');if(!list)return;list.innerHTML='';
+  const rows=[];
+  rows.push({id:Net.mode==='host'?'host':Net.myId,name:S.pf?.name||'أنت',pf:S.pf,local:true});
+  for(const [id,a] of Avatars)rows.push({id,name:a.pf?.name||'لاعب',pf:a.pf,entry:a});
+  for(const r of rows){
+    const row=document.createElement('div');row.className='playerRow';
+    const meta=document.createElement('div');meta.className='playerMeta';
+    const name=document.createElement('b');name.textContent=r.name+(r.local?' (أنت)':'');
+    const sub=document.createElement('small');sub.textContent=r.local?'شخصيتك على جهازك':(r.pf?.charId==='custom'?'شخصية VRM مخصصة':'شخصية افتراضية');
+    meta.append(name,sub);row.append(meta);
+    if(!r.local&&['boy','girl','custom'].includes(r.pf?.charId)){
+      const loaded=!!r.entry?.mgr?.vrm;
+      const btn=document.createElement('button');btn.dataset.playerId=r.id;btn.textContent=loaded?'تم التحميل ✓':(r.pf.charId==='custom'?'تحميل شخصية VRM':'تحميل VRM');btn.disabled=loaded;
+      btn.onclick=()=>requestAvatarVRM(r.id);row.append(btn);
+    }else if(!r.local){const status=document.createElement('small');status.textContent='جاهزة';status.style.cssText='color:#27845a;font-weight:900';row.append(status);}
+    list.append(row);
+  }
+  if(!rows.length)list.innerHTML='<p style="text-align:center;color:#59699d">لا يوجد لاعبون.</p>';
+}
+async function requestAvatarVRM(id){
+  const entry=Avatars.get(id);if(!entry||!['boy','girl','custom'].includes(entry.pf?.charId))return;
+  if(entry.mgr.vrm){toast('الشخصية محمّلة بالفعل');return;}
+  if(entry.pf.charId!=='custom'){entry.mgr.startUpgrade();toast('جاري تحميل VRM');const btn=[...document.querySelectorAll('#playersList button')].find(b=>b.dataset.playerId===id);if(btn){btn.disabled=true;btn.textContent='جارٍ التحميل...';setTimeout(()=>{if(!Avatars.get(id)?.mgr.vrm&&btn.isConnected){btn.disabled=false;btn.textContent='إعادة المحاولة';}},15000);}return;}
+  const cached=remoteVrmBuffers.get(id)||await getCachedVRM(remoteVrmKey(id));
+  if(cached){remoteVrmBuffers.set(id,cached);entry.mgr.startUpgrade(cached);toast('جاري تجهيز الشخصية');renderPlayersList();return;}
+  if(Net.mode==='host'){
+    const owner=Net.conns.find(c=>c&&c.open&&c.pid===id);
+    if(!owner){toast('تعذر الوصول للاعب');return;}
+    pendingVrmRequests.set(id,'local');safeSend(owner,{t:'vrm_request',id});toast('طلبنا ملف الشخصية من اللاعب');
+  }else if(id==='host'){
+    safeSend(Net.hostConn,{t:'vrm_request',id:'host'});toast('جاري طلب شخصية المضيف');
+  }else{
+    const conn=meshConns.get(id);
+    if(conn?.open){safeSend(conn,{t:'vrm_request',id});toast('جاري طلب الشخصية من اللاعب');}
+    else{toast('اتصال اللاعب غير جاهز؛ حاول بعد لحظات');return;}
+  }
+  const btn=[...document.querySelectorAll('#playersList button')].find(b=>b.dataset.playerId===id);
+  if(btn){btn.disabled=true;btn.textContent='جارٍ الطلب...';setTimeout(()=>{if(Avatars.get(id)&&!Avatars.get(id).mgr.vrm&&btn.isConnected){btn.disabled=false;btn.textContent='إعادة المحاولة';}},12000);}
+}
+
 function adminButton(label,handler,danger=false){
   const b=document.createElement('button');b.textContent=label;if(danger)b.classList.add('danger');b.onclick=handler;return b;
 }
@@ -3224,6 +3327,8 @@ document.querySelectorAll('#emoteBar [data-m]').forEach(b=>{
   b.onclick=()=>{sendEmote(b.dataset.m);$('#emoteBar').classList.add('hidden');};});
 $('#btnPause').onclick=()=>{AudioSys.click();$('#modalPause').classList.remove('hidden');};
 $('#adminBtn').onclick=()=>{AudioSys.click();openAdminPanel();};
+$('#btnPlayers').onclick=()=>{AudioSys.click();renderPlayersList();$('#modalPlayers').classList.remove('hidden');};
+$('#closePlayers').onclick=()=>$('#modalPlayers').classList.add('hidden');
 $('#closeAdmin').onclick=()=>$('#modalAdmin').classList.add('hidden');
 $('#saveAdminRoomName')?.addEventListener('click',saveAdminRoomName);
 $('#btnResume').onclick=()=>$('#modalPause').classList.add('hidden');
@@ -3233,10 +3338,15 @@ $('#btnExit').onclick=()=>{$('#modalPause').classList.add('hidden');leaveWorld()
 function openSettings(){
   document.querySelectorAll('#modalSettings [data-q]').forEach(b=>b.classList.toggle('sel',b.dataset.q===S.st.q));
   updateTimeUI();
+  $('#bloomToggle').checked=bloomEnabled;$('#cinemaToneToggle').checked=cinemaToneEnabled;$('#vignetteToggle').checked=vignetteEnabled;$('#bloomStrengthRange').value=bloomStrengthUser;$('#bloomValue').textContent=bloomStrengthUser.toFixed(2);
   $('#sndBtn').textContent=S.st.snd?'تشغيل ✓':'إيقاف';
   $('#modalSettings').classList.remove('hidden');}
 document.querySelectorAll('#modalSettings [data-q]').forEach(b=>{
   b.onclick=()=>{S.st.q=b.dataset.q;S.saveSt();AudioSys.click();applyQuality();openSettings();toast('تم تغيير الجودة');};});
+$('#bloomToggle').onchange=e=>{bloomEnabled=e.target.checked;if(bloomPass)bloomPass.enabled=bloomEnabled;};
+$('#cinemaToneToggle').onchange=e=>{cinemaToneEnabled=e.target.checked;if(curPal)applyPal();};
+$('#vignetteToggle').onchange=e=>{vignetteEnabled=e.target.checked;if(vignettePass)vignettePass.enabled=vignetteEnabled;};
+$('#bloomStrengthRange').oninput=e=>{bloomStrengthUser=Number(e.target.value);$('#bloomValue').textContent=bloomStrengthUser.toFixed(2);if(bloomPass) bloomPass.strength=bloomStrengthUser;};
 document.querySelectorAll('#timeRow [data-t]').forEach(b=>{
   b.onclick=()=>{AudioSys.click();setTimeMode(b.dataset.t);openSettings();};});
 $('#sndBtn').onclick=()=>{S.st.snd=!S.st.snd;S.saveSt();AudioSys.setAmbient(gameActive&&S.st.snd?1:0);AudioSys.click();openSettings();};
