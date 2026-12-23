@@ -357,6 +357,7 @@ body:has(#chatBar:not(.hidden)) :is(#chatLog,#chatVisibilityBtn){top:calc(var(--
 #hudTop{flex-direction:row;justify-content:space-between;align-items:center}
 #serverCountdown{top:calc(56px + var(--sat))!important}}
 </style>
+<link rel="manifest" href="./manifest.webmanifest">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -3748,6 +3749,16 @@ updateGame=function(dt){
 
 initMQTT();
 updateProfChips();
+</script>
+
+<script>
+// Register the Sea of Stars service worker for Android PWA installation.
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js', { scope: './' })
+      .catch(error => console.error('Service Worker registration failed:', error));
+  });
+}
 </script>
 </body>
 </html>
