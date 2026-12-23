@@ -1,0 +1,10 @@
+{
+  "name": "بحر النجوم",
+  "short_name": "بحر النجوم",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#080817",
+  "theme_color": "#080817"
+}
