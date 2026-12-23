@@ -1964,7 +1964,8 @@ function handlePeerMeshPacket(conn,d){
     updateRoomChip();
     return;
   }
-  if(d.t==='s')applyState(d.id,d.x,d.y,d.z,d.ry,d.m,d.h||null,d.q);
+  if(d.t==='mic'){const pid=conn.__remotePlayerId;if(d.on)micOff.delete(pid);else micOff.add(pid);}
+  else if(d.t==='s')applyState(d.id,d.x,d.y,d.z,d.ry,d.m,d.h||null,d.q);
   else if(d.t==='c')onChat(d.id,d.msg);
   else if(d.t==='e')onEmote(d.id,d.m);
   else if(d.t==='admin_voice')applyVoiceRestriction(d.deviceId,!!d.allowed);
@@ -2060,6 +2061,7 @@ function addAvatar(id,pf,deviceId=''){
   // صاحب VRM المخصص يظهر كشبح حتى يختار المستخدم تحميله من قائمة اللاعبين.
 }
 function removeAvatar(id){const a=Avatars.get(id);if(!a)return;
+  micOff.delete(id);const au=remoteAudios.get(id);if(au){au.srcObject=null;au.remove();remoteAudios.delete(id);}
   a.mgr.dispose();Avatars.delete(id);bubbles.delete(id);updateRoomChip();if(!$('#modalPlayers').classList.contains('hidden'))renderPlayersList();}
 function applyState(id,x,y,z,ry,m,h=null,q=0){
   const a=Avatars.get(id);if(!a)return;
@@ -2379,6 +2381,8 @@ function hostData(conn,d){
   }else if(d.t==='e'){
     onEmote(conn.pid,d.m);
   }else if(d.t==='mic'){
+    if(d.on)micOff.delete(conn.pid);else micOff.add(conn.pid);
+    broadcast({t:'mic',id:conn.pid,on:!!d.on},conn);
     if(Net.mutedVoice.has(conn.deviceId))return;
     if(conn.peer)setTimeout(()=>callPeerSafe(conn.peer,conn.pid,true),150);
   }else if(d.t==='voice_refresh'){
@@ -2581,6 +2585,7 @@ function guestData(d){
   }else if(d.t==='vrm_request'){
     if(d.id===Net.myId)sendMyCustomVrmToHost();
   }else if(d.t==='mic'){
+    if(d.on)micOff.delete(d.id);else micOff.add(d.id);
     // تُدار إعادة التفاوض الصوتي من الطرفين عند تبديل المايك.
   }else if(d.t==='voice_refresh'){
     restartGuestMeshVoice(false);
@@ -3052,7 +3057,7 @@ function renderPlayersList(){
       if(isVrmCharacter(r.pf?.charId)){
         const loaded=!!r.entry?.mgr?.vrm;const btn=document.createElement('button');btn.dataset.playerId=r.id;btn.textContent=loaded?'إلغاء التحميل (يرجع شبح)':'تحميل '+(r.pf?.gender==='female'||r.pf?.charId==='girl'?'VRM أنثى':'VRM ذكر');btn.onclick=()=>loaded?unloadAvatarVRM(r.id):requestAvatarVRM(r.id);const st=vrmStatus.get(r.id);if(st&&!loaded){btn.textContent=st.text;btn.disabled=true;}actions.append(btn);
       }
-      const voiceBtn=document.createElement('button');voiceBtn.classList.toggle('active',localMutedVoice.has(r.id));voiceBtn.textContent=localMutedVoice.has(r.id)?'إلغاء كتم الصوت':'كتم الصوت';voiceBtn.onclick=()=>{if(localMutedVoice.has(r.id))localMutedVoice.delete(r.id);else localMutedVoice.add(r.id);const a=remoteAudios.get(r.id);if(a&&localMutedVoice.has(r.id))a.volume=0;else updateSpatialVoice();renderPlayersList();};actions.append(voiceBtn);
+      const voiceBtn=document.createElement('button');voiceBtn.classList.toggle('active',localMutedVoice.has(r.id));voiceBtn.textContent=localMutedVoice.has(r.id)?'إلغاء كتم الصوت':'كتم الصوت';voiceBtn.onclick=()=>{if(localMutedVoice.has(r.id))localMutedVoice.delete(r.id);else localMutedVoice.add(r.id);updateSpatialVoice();renderPlayersList();};actions.append(voiceBtn);
       const chatBtn=document.createElement('button');chatBtn.classList.toggle('active',localMutedChat.has(r.id));chatBtn.textContent=localMutedChat.has(r.id)?'إظهار الدردشة':'كتم الدردشة';chatBtn.onclick=()=>{if(localMutedChat.has(r.id))localMutedChat.delete(r.id);else localMutedChat.add(r.id);renderPlayersList();};actions.append(chatBtn);
       row.append(actions);
     }
@@ -3420,6 +3425,8 @@ let micOn=false;
 let camOn=false;
 const remoteAudios=new Map();
 const localMutedVoice=new Set();
+const micOff=new Set();
+let micBusy=false;
 const localMutedChat=new Set();
 const mediaCalls=new Map();
 const guestVoicePeerIds=new Map();
@@ -3482,12 +3489,13 @@ function getAvatarPosition(id){
 function updateSpatialVoice(){
   remoteAudios.forEach((audio,id)=>{
     const deviceId=Avatars.get(id)?.deviceId||'';
-    if(localMutedVoice.has(id)||(deviceId&&adminMutedDevices.has(deviceId))){audio.volume=0;return;}
-    const pos=getAvatarPosition(id);
-    if(!pos){audio.volume=0;return;}
-    const d=player.pos.distanceTo(pos);
-    const t=clamp(1-d/VOICE_RADIUS,0,1);
-    audio.volume=d>=VOICE_RADIUS?0:Math.pow(t,.85);
+    const blocked=localMutedVoice.has(id)||micOff.has(id)||(!!deviceId&&adminMutedDevices.has(deviceId));
+    const pos=getAvatarPosition(id),d=pos?player.pos.distanceTo(pos):Infinity;
+    const silent=blocked||d>=VOICE_RADIUS;
+    audio.srcObject?.getAudioTracks().forEach(t=>{t.enabled=!silent;});
+    audio.muted=blocked;
+    audio.volume=silent?0:Math.pow(clamp(1-d/VOICE_RADIUS,0,1),.85);
+    if(!silent&&audio.paused&&audio.srcObject)audio.play().catch(()=>{});
   });
 }
 function playRemoteAudio(id,stream){
@@ -3500,7 +3508,7 @@ function playRemoteAudio(id,stream){
       document.body.appendChild(audio);remoteAudios.set(id,audio);
     }
     if(audio.srcObject!==stream){audio.srcObject=stream;}
-    if(localMutedVoice.has(id))audio.volume=0;
+    updateSpatialVoice();
     const p=audio.play();if(p&&typeof p.catch==='function')p.catch(()=>{});
   }catch(e){console.warn('audio play',e);}
 }
@@ -3570,6 +3578,10 @@ function stopAllVoice(){
   stopLocalMic();disposeSilentVoiceStream();
 }
 async function toggleMic(){
+  if(micBusy)return;micBusy=true;
+  try{await toggleMicNow();}finally{micBusy=false;}
+}
+async function toggleMicNow(){
   AudioSys.click();
   if(voiceBlocked){toast('تم منعك من استخدام المايك في هذا الخادم');return;}
   if(micOn){
@@ -3584,6 +3596,7 @@ async function toggleMic(){
       audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1},video:false
     });
     if(!localStream.getAudioTracks().some(t=>t.readyState==='live'))throw new Error('No live microphone track');
+    if(!gameActive){stopLocalMic();return;}
     micOn=true;for(const track of localStream.getAudioTracks())track.enabled=true;
     $('#micBtn').classList.add('on');$('#micBtn').classList.remove('muted');
     toast('المايك مفتوح');
