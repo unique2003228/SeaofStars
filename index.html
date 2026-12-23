@@ -715,6 +715,7 @@ setInterval(() => {
   if (changed) updateRoomsUI();
 }, 15000);
 
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 function updateRoomsUI() {
   const list = document.getElementById('roomsList');
   if (!list) return;
@@ -742,10 +743,10 @@ function updateRoomsUI() {
     item.className = 'roomItem';
     item.innerHTML = `
         <div class="info">
-            <span class="code">${room.name || code}</span>
-            <span style="font-size:12px; color:#4a5a9a;">المضيف: ${room.host} 🌐</span>
-            <span style="font-size:10px;color:#7785b4;direction:ltr">${code}</span>
-            <span style="font-size:12px; color:#4a5a9a;">اللاعبون: ${room.players} / ${room.cap}</span>
+            <span class="code">${esc(room.name || code)}</span>
+            <span style="font-size:12px; color:#4a5a9a;">المضيف: ${esc(room.host)} 🌐</span>
+            <span style="font-size:10px;color:#7785b4;direction:ltr">${esc(code)}</span>
+            <span style="font-size:12px; color:#4a5a9a;">اللاعبون: ${esc(room.players)} / ${esc(room.cap)}</span>
         </div>
         <button class="btnJoinRoom" ${isFull || isMyRoom ? 'disabled' : ''}>
             ${isMyRoom ? 'أنت هنا' : (isFull ? 'ممتلئة' : 'انضمام')}
@@ -1085,7 +1086,7 @@ class RigManager{
       if(!vrm){if(this.isLocal&&isVrmCharacter(id))toast('تعذر تحميل ملف VRM المحفوظ لهذا الاختيار');return;}
       const old=this.current;
       const newRig=new VRMRig(vrm);
-      newRig.root.position.copy(old.root.position);
+      newRig.root.position.copy(old.root.position);newRig.root.visible=old.root.visible;
       newRig.root.rotation.copy(old.root.rotation);
       newRig.setMode(this.mode,this.spd);
       if(newRig.calibrate)newRig.calibrate();
@@ -1447,7 +1448,7 @@ const QUAL={
 const Q=()=>QUAL[S.st.q]||QUAL.high;
 
 let renderer,scene,camera,sun,sunTarget,sparkPts,gameActive=false;
-let bloomEnabled=true,cinemaToneEnabled=false,vignetteEnabled=false,bloomStrengthUser=0,vignetteStrengthUser=0.35,vignettePass=null;
+let bloomEnabled=S.st.bloom??true,cinemaToneEnabled=S.st.tone??false,vignetteEnabled=S.st.vig??true,bloomStrengthUser=S.st.bloomS??0.22,vignetteStrengthUser=S.st.vigS??0.28,vignettePass=null;
 let hemiLight,ambientLight,rimLight,charLight;
 let worldGroup=null,platforms=[],decorList=[];
 let localMgr=null;
@@ -1821,7 +1822,11 @@ function applyQuality(){if(!renderer)return;const q=Q();
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,q.dpr));
   if(renderer){renderer.shadowMap.enabled=S.st.q!=='low';}
   if(sun.shadow.mapSize.x!==q.sh){sun.shadow.mapSize.set(q.sh,q.sh);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}
-  buildWorld();}
+  buildWorld();
+  const pr=renderer.getPixelRatio(),n=S.st.q==='low'?0:(pr>=2?2:4);
+  composer.setPixelRatio(pr);composer.setSize(innerWidth,innerHeight);
+  for(const t of [composer.renderTarget1,composer.renderTarget2])if(t.samples!==n){t.samples=n;t.dispose();}
+  scene.traverse(o=>{for(const m of [].concat(o.material||[]))m.needsUpdate=true;});}
 
 function initGame(){
   renderer=new THREE.WebGLRenderer({canvas:$('#game'),antialias:true,powerPreference:'high-performance',alpha:false});
@@ -1859,9 +1864,9 @@ function initGame(){
   composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
   bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0, 0.4, 0.85);
-  bloomPass.enabled=true;bloomPass.strength=0;composer.addPass(bloomPass);
+  bloomPass.enabled=bloomEnabled;bloomPass.strength=bloomStrengthUser;composer.addPass(bloomPass);
   const VignetteShader={uniforms:{tDiffuse:{value:null},offset:{value:1.0},darkness:{value:.32}},vertexShader:'varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'uniform sampler2D tDiffuse;uniform float offset;uniform float darkness;varying vec2 vUv;void main(){vec4 color=texture2D(tDiffuse,vUv);vec2 uv=(vUv-vec2(.5))*vec2(offset);float vig=1.0-smoothstep(.18,.82,dot(uv,uv));color.rgb*=mix(1.0,vig,clamp(darkness,0.0,1.0));gl_FragColor=color;}'};
-  vignettePass=new ShaderPass(VignetteShader);vignettePass.enabled=false;composer.addPass(vignettePass);
+  vignettePass=new ShaderPass(VignetteShader);vignettePass.enabled=vignetteEnabled;vignettePass.uniforms.darkness.value=vignetteStrengthUser;composer.addPass(vignettePass);
   buildWorld();
 }
 
@@ -1940,7 +1945,7 @@ function handlePeerMeshPacket(conn,d){
     updateRoomChip();
     return;
   }
-  if(d.t==='s')applyState(d.id,d.x,d.y,d.z,d.ry,d.m,d.h||null);
+  if(d.t==='s')applyState(d.id,d.x,d.y,d.z,d.ry,d.m,d.h||null,d.q);
   else if(d.t==='c')onChat(d.id,d.msg);
   else if(d.t==='e')onEmote(d.id,d.m);
   else if(d.t==='admin_voice')applyVoiceRestriction(d.deviceId,!!d.allowed);
@@ -2011,8 +2016,9 @@ const pendingVrmRequests=new Map();
 // Smaller packets and paced sending avoid saturating PeerJS/WebRTC data channels.
 const VRM_CHUNK_SIZE=64*1024;
 const vrmSendQueues=new WeakMap();
+let stateSeq=0;
 const localState=()=>({
-  t:'s',id:Net.myId,x:+player.pos.x.toFixed(2),y:+player.pos.y.toFixed(2),z:+player.pos.z.toFixed(2),
+  t:'s',q:++stateSeq,id:Net.myId,x:+player.pos.x.toFixed(2),y:+player.pos.y.toFixed(2),z:+player.pos.z.toFixed(2),
   ry:+player.yaw.toFixed(2),m:player.mode,
   h:(typeof faceTarget!=='undefined'&&camOn&&faceTarget.active)?{
     active:true,yaw:+faceTarget.yaw.toFixed(3),pitch:+faceTarget.pitch.toFixed(3),roll:+faceTarget.roll.toFixed(3),
@@ -2036,8 +2042,9 @@ function addAvatar(id,pf,deviceId=''){
 }
 function removeAvatar(id){const a=Avatars.get(id);if(!a)return;
   a.mgr.dispose();Avatars.delete(id);bubbles.delete(id);updateRoomChip();if(!$('#modalPlayers').classList.contains('hidden'))renderPlayersList();}
-function applyState(id,x,y,z,ry,m,h=null){
+function applyState(id,x,y,z,ry,m,h=null,q=0){
   const a=Avatars.get(id);if(!a)return;
+  if(q){if(a.q&&q<=a.q&&a.q-q<200)return;a.q=q;}
   a.target.set(x,y,z);a.tYaw=ry;a.mode=m;
   if(a.first){
     a.mgr.root.position.copy(a.target);
@@ -2046,6 +2053,7 @@ function applyState(id,x,y,z,ry,m,h=null){
     a.first=false;
     a.mgr.root.visible=true;
   }
+  a.mgr.root.visible=true;
   a.mgr.setFaceTracking(h);
 }
 function applyRoster(list){const ids=new Set();
@@ -2244,6 +2252,7 @@ function startPeer(){
     // A promoted guest is already inside the world; its old loop was stopped
     // during migration. Restart authoritative host state broadcasting here.
     if(gameActive)startNetLoop();
+    if(Net._transferRoster)setTimeout(()=>{if(Net.peer===peer)Net._transferRoster=null;},30000);
     console.log('Room host ready',id);
   });
   peer.on('disconnected',()=>{
@@ -2323,6 +2332,8 @@ function hostData(conn,d){
     const safeDevice=deviceId.replace(/[^a-zA-Z0-9_-]/g,'').slice(0,80);
     const id=reuseId?previousId:(safeDevice?('u_'+safeDevice):('p_'+Date.now().toString(36)+Math.random().toString(36).substring(2,6)));
     if(reuseId)Net._transferRoster.delete(previousId);
+    if(deviceId)for(const [aid,av] of [...Avatars])if(aid!==id&&av.deviceId===deviceId){removeAvatar(aid);broadcast({t:'leave',id:aid});}
+    removeAvatar(id);
     conn.pid=id;conn.pf=incomingPf;conn.deviceId=deviceId;
     Net.conns.push(conn);if(!Avatars.has(id))addAvatar(id,conn.pf,deviceId);AudioSys.pop();toast('انضم '+(conn.pf.name||'لاعب'));
     if(Avatars.has(id))Avatars.get(id).deviceId=deviceId;
@@ -2334,7 +2345,10 @@ function hostData(conn,d){
     // لا يتم إرسال أو تحميل أي VRM مخصص تلقائياً عند انضمام لاعب.
     if(conn.peer){setTimeout(()=>callPeerSafe(conn.peer,id,true),650);setTimeout(()=>callPeerSafe(conn.peer,id,true),1900);}
   }else if(d.t==='s'){
-    applyState(conn.pid,d.x,d.y,d.z,d.ry,d.m,d.h||null);
+    if(!conn.pid||!Net.conns.includes(conn))return;
+    if(!Avatars.has(conn.pid))addAvatar(conn.pid,conn.pf,conn.deviceId);
+    applyState(conn.pid,d.x,d.y,d.z,d.ry,d.m,d.h||null,d.q);
+    broadcast({...d,id:conn.pid},conn);
   }else if(d.t==='c'){
     if(Net.mutedChat.has(conn.deviceId))return;
     onChat(conn.pid,d.msg);
@@ -2480,8 +2494,7 @@ function handleUnexpectedHostLoss(){
     Net.conns=[];Net.deviceId=DEVICE_ID;Net._isLeaving=false;Net._peerRetryCount=0;Net.admins.clear();
     Net._transferRoster=new Map(peers.map(e=>[e.id,{pf:e.pf,deviceId:e.deviceId||''}]));
     saveRoomModeration();
-    removeAvatar('host');
-    peers.forEach(e=>{if(!Avatars.has(e.id))addAvatar(e.id,e.pf,e.deviceId);else Avatars.get(e.id).deviceId=e.deviceId;});
+    [...Avatars.keys()].forEach(removeAvatar);
     toast('أصبحت مالك الخادم الجديد');
     setTimeout(()=>{if(Net.mode==='host'&&Net.code===code)startPeer();},900);
   },2300);
@@ -2509,9 +2522,6 @@ function guestData(d){
       applyRoster(d.roster||[]);
       connectGuestMeshRoster(d.roster||[]);
       updateRoomChip();
-      // Host migration stops the old guest network loop. Restart it after the
-      // new host welcomes this client, otherwise this player stays frozen remotely.
-      startNetLoop();
     };
     if(gameActive)afterEnter();
     else enterWorld(true).then(ok=>{if(ok)afterEnter();});
@@ -2539,7 +2549,7 @@ function guestData(d){
   }else if(d.t==='admin_chat'){
     if(d.deviceId===DEVICE_ID){chatBlocked=!d.allowed;if(chatBlocked)Net.mutedChat.add(DEVICE_ID);else Net.mutedChat.delete(DEVICE_ID);toast(chatBlocked?'تم منعك من الكتابة':'تم السماح لك بالكتابة');}
   }else if(d.t==='s'){
-    applyState(d.id,d.x,d.y,d.z,d.ry,d.m,d.h||null);
+    applyState(d.id,d.x,d.y,d.z,d.ry,d.m,d.h||null,d.q);
   }else if(d.t==='c'){
     onChat(d.id,d.msg);
   }else if(d.t==='e'){
@@ -2566,11 +2576,7 @@ function guestData(d){
     Net.mode='host';Net.myId='host';Net.code=code;Net.cap=cap;Net.roomType='public';Net.isPublic=true;
     Net.conns=[];Net._isLeaving=false;
     Net._transferRoster=new Map(oldRoster.map(e=>[e.id,{pf:e.pf,deviceId:e.deviceId||''}]));
-    for(const id of [...Avatars.keys()])if(id==='host')removeAvatar(id);
-    oldRoster.forEach(e=>{
-      if(!Avatars.has(e.id))addAvatar(e.id,e.pf,e.deviceId);
-      else if(e.deviceId)Avatars.get(e.id).deviceId=e.deviceId;
-    });
+    [...Avatars.keys()].forEach(removeAvatar);
     setTimeout(()=>{if(Net.mode==='host'&&Net.code===code){startPeer();updateRoomChip();}},2300);
   }else if(d.t==='host_changed'){
     Net._hostTransferring=true;Net._reconnecting=true;Net.admins.clear();updateRoomChip();
@@ -2616,6 +2622,7 @@ function checkNetworkHealth(){
     }
   }
 }
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;for(const c of [Net.hostConn,...meshConns.values()])if(c)c.__lastDataAt=Date.now();});
 function startNetLoop(){stopNetLoop();
   netTimer=setInterval(()=>{if(!gameActive)return;const st=localState();
     if(Net.mode==='host')Net.conns.forEach(c=>safeSend(c,st));
@@ -2629,7 +2636,7 @@ function disposeNet(){
   const oldHostConn=Net.hostConn;Net.hostConn=null;try{oldHostConn&&oldHostConn.close();}catch{}
   Net.conns.forEach(c=>{try{c.close();}catch{}});Net.conns=[];
   const oldPeer=Net.peer;Net.peer=null;try{oldPeer&&oldPeer.destroy();}catch{}
-  Net.mode=null;Net.code='';Net.roomType='private';Net.isPublic=false;Net.shutdownAt=0;
+  Net.mode=null;Net.code='';Net.myId='';Net.lastHostRoster=[];Net.admins=new Set();guestVoicePeerIds.clear();pendingVrmRequests.clear();Net.roomType='private';Net.isPublic=false;Net.shutdownAt=0;
   Net.bans=new Set();Net.mutedVoice=new Set();Net.mutedChat=new Set();adminMutedDevices.clear();voiceBlocked=false;chatBlocked=false;
   incomingVrmTransfers.clear();remoteVrmBuffers.clear();Net._transferRoster=null;clearJoinTimeout();if(transferReconnectTimer){clearTimeout(transferReconnectTimer);transferReconnectTimer=null;}Net._reconnecting=false;Net._hostTransferring=false;Net._isLeaving=false;Net._electionStarted=false;transferReconnectAttempts=0;if(transferReconnectTimer){clearTimeout(transferReconnectTimer);transferReconnectTimer=null;}
 }
@@ -2716,6 +2723,7 @@ async function enterWorld(randomSpawn){
   const h=$('#hintSwipe');h.classList.remove('hidden');setTimeout(()=>h.classList.add('hidden'),3800);
   return true;}
 function leaveWorld(){
+  if(Net._isLeaving)return;
   // عند خروج مالك الغرفة العامة، يختار لاعباً عشوائياً ويبدأ مؤقت الإغلاق بعد انتقال الملكية.
   if(Net.mode==='host'&&(Net.roomType==='public'||Net.isPublic)&&Net.conns.some(c=>c&&c.open)){
     const candidates=Net.conns.filter(c=>c&&c.open);
@@ -2830,9 +2838,9 @@ function updateGame(dt){
   const k=1-Math.exp(-dt*10);
   Avatars.forEach(a=>{
     const o=a.mgr.root;
-    if(a.first&&a.target.y>-5){o.position.copy(a.target);o.rotation.y=a.tYaw;a.prev.copy(a.target);a.first=false;}
-    else o.position.lerp(a.target,k);
-    if(!a.first)o.rotation.y=aLerp(o.rotation.y,a.tYaw,k);
+    if(a.first)return;
+    o.position.lerp(a.target,k);
+    o.rotation.y=aLerp(o.rotation.y,a.tYaw,k);
     const spd2=o.position.distanceTo(a.prev)/Math.max(dt,.001);a.prev.copy(o.position);
     a.mgr.setMode(a.mode,clamp(spd2/4.2,.3,1.4));
     a.mgr.update(dt);});
@@ -3337,6 +3345,8 @@ document.querySelectorAll('#timeRow [data-t]').forEach(b=>{
   b.onclick=()=>{AudioSys.click();setTimeMode(b.dataset.t);openSettings();};});
 $('#sndBtn').onclick=()=>{S.st.snd=!S.st.snd;S.saveSt();AudioSys.setAmbient(gameActive&&S.st.snd?1:0);AudioSys.click();openSettings();};
 $('#fsBtn').onclick=()=>{AudioSys.click();toggleFS();};
+const saveFx=()=>{Object.assign(S.st,{bloom:bloomEnabled,tone:cinemaToneEnabled,vig:vignetteEnabled,bloomS:bloomStrengthUser,vigS:vignetteStrengthUser});S.saveSt();};
+$('#modalSettings').addEventListener('input',saveFx);$('#modalSettings').addEventListener('change',saveFx);
 $('#closeSettings').onclick=()=>$('#modalSettings').classList.add('hidden');
 $('#clearCacheBtn').onclick=async()=>{
   const btn=$('#clearCacheBtn');btn.disabled=true;btn.textContent='جارٍ مسح ذاكرة الشخصيات...';
