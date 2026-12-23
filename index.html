@@ -859,6 +859,10 @@ class VRMRig{
     const h0=Math.max(box.getSize(new THREE.Vector3()).y,0.001);
     sc.scale.multiplyScalar(CHAR_H/h0);
     const b2=new THREE.Box3().setFromObject(sc);sc.position.y-=b2.min.y;
+    try{const sm=vrm.springBoneManager,k=CHAR_H/h0;if(sm){this.root.updateMatrixWorld(true);
+      for(const j of sm.joints){j.settings.stiffness*=k;j.settings.gravityPower*=k;j.settings.hitRadius*=k;j.settings.dragForce=Math.max(j.settings.dragForce,.4);j.center=this.root;}
+      for(const c of sm.colliders)if(c.shape.radius)c.shape.radius*=k;
+      sm.setInitState();}}catch(e){console.warn('spring bones',e);}
     this.height=CHAR_H;
     sc.traverse(o=>{if(o.isMesh){o.castShadow=false;o.frustumCulled=true;}});
     const H=n=>vrm.humanoid?.getNormalizedBoneNode(n)||null;
@@ -984,7 +988,7 @@ class VRMRig{
         else if(M==='sad')setE('sad',1);
         else setE('happy',base);
         setE('blink',blink);setE('blinkLeft',blink);setE('blinkRight',blink);}}catch(e){}
-    this.vrm.update(dt);}
+    this.vrm.update(Math.min(dt,1/30));}
   dispose(){try{this.root.parent&&this.root.parent.remove(this.root);VRMUtils.deepDispose(this.vrm.scene);}catch(e){}}
 }
 
@@ -1442,13 +1446,13 @@ function lerpTime(dt){
 const QUAL={
   low:{dpr:1.0,spark:200,sh:1024,fog:240},
   med:{dpr:1.5,spark:400,sh:2048,fog:290},
-  high:{dpr:2.0,spark:600,sh:4096,fog:340},
+  high:{dpr:1.75,spark:600,sh:2048,fog:340},
   ultra:{dpr:2.4,spark:1000,sh:4096,fog:420},
   cinema:{dpr:2.7,spark:1400,sh:4096,fog:480}};
 const Q=()=>QUAL[S.st.q]||QUAL.high;
 
 let renderer,scene,camera,sun,sunTarget,sparkPts,gameActive=false;
-let bloomEnabled=S.st.bloom??true,cinemaToneEnabled=S.st.tone??false,vignetteEnabled=S.st.vig??true,bloomStrengthUser=S.st.bloomS??0.22,vignetteStrengthUser=S.st.vigS??0.28,vignettePass=null;
+let bloomEnabled=S.st.bloom??true,cinemaToneEnabled=S.st.tone??false,vignetteEnabled=S.st.vig2??false,bloomStrengthUser=S.st.bloomS2??0,vignetteStrengthUser=S.st.vigS??0.28,vignettePass=null;
 let hemiLight,ambientLight,rimLight,charLight;
 let worldGroup=null,platforms=[],decorList=[];
 let localMgr=null;
@@ -1823,10 +1827,7 @@ function applyQuality(){if(!renderer)return;const q=Q();
   if(renderer){renderer.shadowMap.enabled=S.st.q!=='low';}
   if(sun.shadow.mapSize.x!==q.sh){sun.shadow.mapSize.set(q.sh,q.sh);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}
   buildWorld();
-  const pr=renderer.getPixelRatio(),n=S.st.q==='low'?0:(pr>=2?2:4);
-  composer.setPixelRatio(pr);composer.setSize(innerWidth,innerHeight);
-  for(const t of [composer.renderTarget1,composer.renderTarget2])if(t.samples!==n){t.samples=n;t.dispose();}
-  scene.traverse(o=>{for(const m of [].concat(o.material||[]))m.needsUpdate=true;});}
+  composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(innerWidth,innerHeight);}
 
 function initGame(){
   renderer=new THREE.WebGLRenderer({canvas:$('#game'),antialias:true,powerPreference:'high-performance',alpha:false});
@@ -1864,7 +1865,7 @@ function initGame(){
   composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
   bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0, 0.4, 0.85);
-  bloomPass.enabled=bloomEnabled;bloomPass.strength=bloomStrengthUser;composer.addPass(bloomPass);
+  bloomPass.enabled=bloomEnabled&&bloomStrengthUser>0;bloomPass.strength=bloomStrengthUser;composer.addPass(bloomPass);
   const VignetteShader={uniforms:{tDiffuse:{value:null},offset:{value:1.0},darkness:{value:.32}},vertexShader:'varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'uniform sampler2D tDiffuse;uniform float offset;uniform float darkness;varying vec2 vUv;void main(){vec4 color=texture2D(tDiffuse,vUv);vec2 uv=(vUv-vec2(.5))*vec2(offset);float vig=1.0-smoothstep(.18,.82,dot(uv,uv));color.rgb*=mix(1.0,vig,clamp(darkness,0.0,1.0));gl_FragColor=color;}'};
   vignettePass=new ShaderPass(VignetteShader);vignettePass.enabled=vignetteEnabled;vignettePass.uniforms.darkness.value=vignetteStrengthUser;composer.addPass(vignettePass);
   buildWorld();
@@ -3336,16 +3337,16 @@ function openSettings(){
   $('#modalSettings').classList.remove('hidden');}
 document.querySelectorAll('#modalSettings [data-q]').forEach(b=>{
   b.onclick=()=>{S.st.q=b.dataset.q;S.saveSt();AudioSys.click();applyQuality();openSettings();toast('تم تغيير الجودة');};});
-$('#bloomToggle').onchange=e=>{bloomEnabled=e.target.checked;if(bloomPass){bloomPass.enabled=bloomEnabled;bloomPass.strength=bloomStrengthUser;}$('#bloomStrengthRange').disabled=!bloomEnabled;};
+$('#bloomToggle').onchange=e=>{bloomEnabled=e.target.checked;if(bloomPass){bloomPass.enabled=bloomEnabled&&bloomStrengthUser>0;bloomPass.strength=bloomStrengthUser;}$('#bloomStrengthRange').disabled=!bloomEnabled;};
 $('#cinemaToneToggle').onchange=e=>{cinemaToneEnabled=e.target.checked;if(curPal)applyPal();};
 $('#vignetteToggle').onchange=e=>{vignetteEnabled=e.target.checked;if(vignettePass){vignettePass.enabled=vignetteEnabled;vignettePass.uniforms.darkness.value=vignetteStrengthUser;}$('#vignetteStrengthRange').disabled=!vignetteEnabled;};
 $('#vignetteStrengthRange').oninput=e=>{vignetteStrengthUser=Number(e.target.value);$('#vignetteValue').textContent=vignetteStrengthUser.toFixed(2);if(vignettePass)vignettePass.uniforms.darkness.value=vignetteStrengthUser;};
-$('#bloomStrengthRange').oninput=e=>{bloomStrengthUser=Number(e.target.value);$('#bloomValue').textContent=bloomStrengthUser.toFixed(2);if(bloomPass) bloomPass.strength=bloomStrengthUser;};
+$('#bloomStrengthRange').oninput=e=>{bloomStrengthUser=Number(e.target.value);$('#bloomValue').textContent=bloomStrengthUser.toFixed(2);if(bloomPass){bloomPass.strength=bloomStrengthUser;bloomPass.enabled=bloomEnabled&&bloomStrengthUser>0;}};
 document.querySelectorAll('#timeRow [data-t]').forEach(b=>{
   b.onclick=()=>{AudioSys.click();setTimeMode(b.dataset.t);openSettings();};});
 $('#sndBtn').onclick=()=>{S.st.snd=!S.st.snd;S.saveSt();AudioSys.setAmbient(gameActive&&S.st.snd?1:0);AudioSys.click();openSettings();};
 $('#fsBtn').onclick=()=>{AudioSys.click();toggleFS();};
-const saveFx=()=>{Object.assign(S.st,{bloom:bloomEnabled,tone:cinemaToneEnabled,vig:vignetteEnabled,bloomS:bloomStrengthUser,vigS:vignetteStrengthUser});S.saveSt();};
+const saveFx=()=>{Object.assign(S.st,{bloom:bloomEnabled,tone:cinemaToneEnabled,vig2:vignetteEnabled,bloomS2:bloomStrengthUser,vigS:vignetteStrengthUser});S.saveSt();};
 $('#modalSettings').addEventListener('input',saveFx);$('#modalSettings').addEventListener('change',saveFx);
 $('#closeSettings').onclick=()=>$('#modalSettings').classList.add('hidden');
 $('#clearCacheBtn').onclick=async()=>{
