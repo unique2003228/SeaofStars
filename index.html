@@ -412,6 +412,16 @@ button{transition:scale .15s,filter .15s}button:active{scale:.9;filter:brightnes
 .loadingTitle{font-size:40px!important;text-shadow:0 0 24px #3b82ff}.loadingTrack{height:2px!important}
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
+<style>
+#emoteBtn{flex-direction:column;gap:1px}#emoteBtn small{font:700 10px sans-serif}
+#emoteBar{width:min(300px,84vw)!important;max-height:52vh;overflow-y:auto;gap:7px;touch-action:pan-y;direction:rtl}
+#emoteBar:not(.hidden){display:grid;grid-template-columns:repeat(4,1fr)}
+#emoteBar b{grid-column:1/-1;color:#cfe0ff;font-size:13px}
+#emoteBar button{width:auto;height:60px;flex-direction:column;gap:3px}#emoteBar small{font:700 11px Tajawal,sans-serif}
+#emoteBar nav{grid-column:1/-1;display:flex;gap:6px}
+#emoteBar nav button{flex:1;height:36px;font:800 13px Tajawal,sans-serif}
+#emoteBar nav button.sel{background:#2f5bd0;border-color:#cfe8ff}
+</style>
 </head>
 <body>
 <div id="boot"><div class="orb"><i></i><i></i><i></i><b></b></div><h2>بحر النجوم</h2><u></u></div>
@@ -502,17 +512,8 @@ button{transition:scale .15s,filter .15s}button:active{scale:.9;filter:brightnes
       <path d="M12 20V6M5 11l7-7 7 7"/>
     </svg>
   </button>
-  <button id="emoteBtn">😊</button>
-  <div id="emoteBar" class="hidden">
-    <button data-m="laugh" title="ضحك">😂</button>
-    <button data-m="happy" title="سعيد">😊</button>
-    <button data-m="surprised" title="مندهش">😲</button>
-    <button data-m="angry" title="غاضب">😡</button>
-    <button data-m="sad" title="حزين">😢</button>
-    <button data-m="wave" title="تلويح">👋</button>
-    <button data-m="love" title="حب">😍</button>
-    <button data-m="think" title="تفكير">🤔</button>
-  </div>
+  <button id="emoteBtn" title="Emotes"></button>
+  <div id="emoteBar" class="hidden"></div>
   
   
   <button id="chatVisibilityBtn" title="إخفاء سجل الدردشة" class="hudIconBtn" aria-label="إخفاء سجل الدردشة">
@@ -924,12 +925,133 @@ class FallbackRig{
     this.root.traverse(o=>{if(o.isMesh)o.castShadow=true;});
     this.mood=null;this.moodUntil=0;
   }
+  setGesture(m,d=3){this.g=m;this.gEnd=performance.now()+d*1000;}
   setMode(m,spd=1){this.st.mode=m;this.st.spd=spd||1;}
   setOnGround(v){this.st.onGround=v;}
   setExpression(m,d=2.5){this.mood=m;this.moodUntil=performance.now()/1000+d;}
-  update(dt){this.st.bt+=dt;const t=this.st.bt;const moving=this.st.mode==='walk';const jumping=this.st.mode==='jump';const bob=jumping?.12:Math.sin(t*(moving?7:1.8))*(moving?.055:.035);this.body.position.y=bob;this.body.rotation.z=Math.sin(t*(moving?5:.8))*(moving?.07:.025);this.body.rotation.y=Math.sin(t*.65)*.08;if(this.shadow)this.shadow.material.opacity=jumping?.09:.16;}
+  update(dt){this.st.bt+=dt;const t=this.st.bt;const moving=this.st.mode==='walk';const jumping=this.st.mode==='jump';const bob=jumping?.12:Math.sin(t*(moving?7:1.8))*(moving?.055:.035);this.body.position.y=bob;this.body.rotation.z=Math.sin(t*(moving?5:.8))*(moving?.07:.025);this.body.rotation.y=Math.sin(t*.65)*.08;if(this.shadow)this.shadow.material.opacity=jumping?.09:.16;
+    if(moving||jumping)this.g=null;
+    if(/^[dr]_/.test(this.g||'')&&performance.now()<this.gEnd){this.body.position.y=Math.abs(Math.sin(t*6))*.18;this.body.rotation.z=Math.sin(t*3)*.3;this.body.rotation.y=Math.floor(t/2)%3===2?t*Math.PI:Math.sin(t*3)*.6;}}
   dispose(){try{this.root.parent&&this.root.parent.remove(this.root);this.root.traverse(o=>{if(o.isMesh){o.geometry?.dispose();const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>m?.dispose());}});}catch(e){}}
 }
+
+// ===== Emotes =====
+const C='M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0',H='M12 3a2 2 0 1 0 .1 0';
+// id:[الاسم, المدة, أيقونة, تعابير الوجه]
+const EM={
+laugh:['ضحك',3.5,C+'M7 9l3 1M17 9l-3 1M7.5 13.5h9a4.5 4 0 0 1-9 0',{happy:1,aa:.45}],
+happy:['سعيد',3.2,C+'M9 9v1M15 9v1M8 14q4 4 8 0',{happy:1}],
+surprised:['مندهش',3,C+'M9 9v1M15 9v1M12 14a2 2 0 1 0 .1 0',{surprised:1,oh:.45}],
+angry:['غاضب',3.2,C+'M7 8l4 2M17 8l-4 2M8 17q4-4 8 0',{angry:1,ee:.2}],
+sad:['حزين',3.5,C+'M9 9v1M15 9v1M8 17q4-4 8 0M7 12v3',{sad:1}],
+love:['حب',3.5,'M12 20C-4 10 6-1 12 7C18-1 28 10 12 20Z',{happy:.75,relaxed:.6}],
+think:['تفكير',4,C+'M8 9h2M14 8h2M9 16l6-1',{relaxed:.4,ou:.3}],
+wave:['سلام',3.2,'M7 13V6a1.5 1.5 0 0 1 3 0v5V4a1.5 1.5 0 0 1 3 0v7V5a1.5 1.5 0 0 1 3 0v8l1-2a1.5 1.5 0 0 1 2.6 1.5L17 19q-2 3-5 3c-3 0-5-2-7-6l-1-3a1.5 1.5 0 0 1 3 0',{happy:.6,aa:.15}],
+salute:['تحية',3,H+'M12 8v9M9 22l3-5 3 5M12 11l7-1-5-5M12 11l-4 5',{relaxed:.3}],
+clap:['تصفيق',3.5,'M8 21l-3-6 4-9 3 1-1 6M16 21l3-6-4-9-3 1 1 6M12 2v2M5 3l2 2M19 3l-2 2',{happy:.85,aa:.2}],
+bow:['انحناء',3,'M17 6a2 2 0 1 0 .1 0M15 11l-7 2v9M8 13l4 1v5M3 22h18',{relaxed:1}],
+d_pump:['حماس',8,H+'M12 8v7M5 4l3 6h8l3-6M8 22l4-7 4 7',{happy:.8,aa:.25}],
+d_disco:['إشارة ديسكو',8,H+'M12 8v7M12 10l7-7M12 10l-5 3 4 2M8 22l4-7 4 7',{happy:.7,aa:.2}],
+d_wave:['موجة',8,H+'M12 8v7M2 11q3-5 6 0h8q3 5 6 0M9 22l3-7 3 7',{relaxed:.8}],
+d_robot:['روبوت',8,H+'M12 8v7M5 5v5h14v5M9 22v-7h6v7',{surprised:.25}],
+d_spin:['دوران',8,H+'M12 8v7M7 11h10M12 15v7M4 17c2 5 14 5 16 0l-3 1',{happy:.9,aa:.2}],
+d_cheer:['تشجيع',8,H+'M12 8v7M12 10L6 3M12 10l6-7M8 22l4-7 4 7',{happy:1,aa:.35}],
+d_clapside:['تصفيقة',8,H+'M12 8v7M12 10l7-4M12 11l7-5M8 22l4-7 4 7',{happy:.9}],
+d_roll:['لفّة يدين',8,H+'M12 8v7M12 11a3 3 0 1 0 .1 0M9 22l3-7 3 7',{happy:.7}],
+d_swim:['سباحة',8,H+'M12 8v7M12 10l8-3M12 11l-8 4M9 22l3-7 3 7',{relaxed:.6,ou:.3}],
+d_egypt:['فرعوني',8,H+'M12 8v7M12 10h6V4M12 10H6v6M9 22l3-7 5 7',{relaxed:.4}],
+d_twist:['تويست',8,H+'M12 8v7M12 10l-5 3M12 10l5-2M7 22l8-4-3-3',{happy:.8,ee:.2}],
+d_kick:['ركلات',8,H+'M12 8v7M6 10h12M12 15l8 3M12 15l-3 7',{happy:.8,aa:.2}],
+d_ardah:['هزّة سيف',8,H+'M12 8v7M12 10l6-3V2M12 10l-4 5M9 22l3-7 3 7',{happy:.5}]};
+// رقصات حقيقية: [الاسم, المدة = ٣٢ عدّة, الأيقونة, الوجه, السرعة BPM]
+for(const [id,name,bpm,ic,face] of [
+['r_hiphop','هيب هوب',112,'M12 8v7M12 10L5 6M12 10l4 3 4-3M12 15l-5 3 1 4M12 15l5 7',{happy:.8}],
+['r_floss','فلوس',130,'M12 8v7M12 10l7 5M12 11l5 7M12 15l-6 7M12 15l1 7',{happy:1}],
+['r_dabke','دبكة',120,'M12 8v7M3 11h9l5-8M12 15l-3 7M12 15l8 3',{happy:.9}],
+['r_ardah','عرضة',96,'M12 8v7M12 10l6-2V2M12 10l-5 3 4 2M9 22l3-7 3 7',{happy:.6}],
+['r_khaleeji','خليجي',100,'M12 8v7M12 10l7-3 2-4M12 10l-5 1 3 3M8 22h8l-4-7z',{happy:.8,relaxed:.4}],
+['r_disco','ديسكو',116,'M12 8v7M12 10l7-8M12 10l-6 2 4 3M8 22l4-7 4 7',{happy:.9}]])
+  EM[id]=[name,1920/bpm,H+ic,face,bpm];
+const A_UP=[[.4,.9,.1],[.15,1,.1],[0,0,1]],A_OUT=[[1,0,.1],[1,.1,.2],[0,-1,0]],A_WAIST=[[.8,-.7,-.15],[-.6,-.7,.1],[-1,0,0]],
+both=a=>({L:a,R:a}),up=v=>Math.max(0,v),TAU=Math.PI*2;
+// b = العدّة، وكل رقصة أربع فقرات كل وحدة ٨ عدّات
+const DANCE={
+r_hiphop(b){const S=Math.sin,s=S(b*Math.PI),h=Math.abs(s),q=S(b*Math.PI/2),i=Math.floor(b/8)%4;
+  const pump=v=>[[.3,-.9,v*.5],[-.1,.2+v*.6,1],[-1,0,0]];
+  if(i===0)return{L:pump(s),R:pump(-s),lf:up(s),lk:up(s)*1.6,rf:up(-s),rk:up(-s)*1.6,y:h*.05,sp:[.14,0,0],z:q*.07};
+  if(i===1){const a=v=>[[.5+v*.4,-.3,.6],[-.5+v*.7,.3,.8],[0,0,-1]];return{L:a(q),R:a(-q),x:q*.16,kn:.15+h*.2,ls:up(q)*.3,rs:up(-q)*.3,sp:[.1,q*.3,q*.12],hd:[h*.18,0,0]};}
+  if(i===2){const d=Math.floor(b/2)%2,dab=[[1,.55,0],[1,.55,0],[0,-1,0]],bent=[[-.2,.25,1],[-1,.55,.2],[0,0,-1]];return{L:d?dab:bent,R:d?bent:dab,kn:.2+h*.15,ls:.2,rs:.2,hd:[.35,0,d?-.25:.25]};}
+  return b%8<4?{...both(A_OUT),spin:(b%4)/4*TAU,kn:.2}:{...both(A_UP),y:h*.16,kn:(1-h)*.35,ls:h*.35,rs:h*.35};},
+r_floss(b){const h=Math.floor(b)%4,d=h%2?-1:1,z=h<2?.55:-.55,i=Math.floor(b/8)%4;
+  const a=side=>{const v=[side*d*.65,-.75,z];return[v,v,[-1,0,0]];};
+  return{L:a(1),R:a(-1),x:-d*.12,sp:[0,0,d*.1],hd:[0,0,-d*.1],kn:.18,
+    ls:i===1&&d<0?.35:0,rs:i===1&&d>0?.35:0,y:i===2?Math.abs(Math.sin(b*Math.PI))*.07:0,spin:i===3?(b%8)/8*TAU:0};},
+r_dabke(b){const S=Math.sin,s=S(b*Math.PI),h=Math.abs(s),i=Math.floor(b/8)%4,hold=[[.9,-.6,-.1],[.7,-.7,0],[0,-1,0]];
+  const p={L:hold,R:[[.5,.85,.1],[S(b*TAU)*.4,1,.1],[0,0,1]],kn:.08+h*.12,sp:[.05,0,0]};
+  if(i===0){const kick=b%4>=3;return{...p,x:S(b*Math.PI/2)*.15,lf:kick?h:up(s)*.35,lk:kick?0:up(s)*.7,rf:kick?0:up(-s)*.35,rk:kick?0:up(-s)*.7};}
+  if(i===1){const v=Math.floor(b)%2?0:h;return{...p,rf:v*1.1,rk:v*1.7,sp:[v*.2,0,0],hd:[v*.15,0,0]};}
+  if(i===2)return{...p,R:hold,lf:up(s),rf:up(-s),y:h*.11};
+  return{...p,spin:(b%8)/8*TAU,y:h*.06,lk:up(s),rk:up(-s)};},
+r_ardah(b){const S=Math.sin,q=S(b*Math.PI/2),s=S(b*Math.PI),i=Math.floor(b/8)%4;
+  const p={R:[[.6,.3,.55],[q*.45,1,.2],[-1,0,0]],L:A_WAIST,kn:(1-Math.cos(b*Math.PI))*.15,x:q*.1,sp:[0,q*.14,q*.07],hd:[-.08,0,q*.14]};
+  if(i===1)return{...p,z:S(b*Math.PI/4)*.22,lf:up(s)*.4,lk:up(s)*.6,rf:up(-s)*.4,rk:up(-s)*.6};
+  if(i===2)return{...p,R:[[.45,.9,.2],[q*.6,1,.1],[-1,0,0]],L:[[.6,-.5,.5],[-.9,.2,.4],[0,0,-1]],y:up(s)*.04};
+  if(i===3)return{...p,spin:(b%8)/8*TAU};
+  return p;},
+r_khaleeji(b){const S=Math.sin,C=Math.cos,s=S(b*Math.PI),q=S(b*Math.PI/4),i=Math.floor(b/8)%4,open=[[1,-.2,.3],[.7,.35,.6],[0,-1,0]];
+  const p={L:A_WAIST,R:[[.9,-.1,.35],[.25+s*.2,.85,.4],[0,0,1]],lk:up(s)*.45,rk:up(-s)*.45,kn:.1,x:q*.14,hd:[0,0,S(b*Math.PI/2)*.22]};
+  if(i===1)return{...p,...both(open),sp:[-.1,S(b*Math.PI*3)*.14,0]};
+  if(i===2)return{...p,hd:[s*.28,0,C(b*Math.PI)*.4],sp:[.14,0,C(b*Math.PI)*.18],kn:.2};
+  if(i===3)return{...p,...both(open),spin:(b%8)/8*TAU};
+  return p;},
+r_disco(b){const S=Math.sin,q=S(b*Math.PI/2),h=Math.abs(S(b*Math.PI)),i=Math.floor(b/8)%4;
+  const point=[[.7,.75,.2],[.6,.8,.2],[0,0,1]],low=[[-.35,-.7,.6],[-.6,-.6,.5],[0,-1,0]];
+  if(i===0){const d=Math.floor(b)%2;return{R:d?low:point,L:A_WAIST,x:d?-.11:.11,sp:[0,d?.3:-.2,d?.1:-.1],hd:[d?.2:-.25,0,0],kn:h*.2};}
+  if(i===1){const a=ph=>[[.4,-.7,.55],[-.85,S(b*TAU+ph)*.5,.5+Math.cos(b*TAU+ph)*.25],[0,-1,0]];return{L:a(0),R:a(Math.PI),x:q*.13,sp:[0,q*.25,0],kn:.1+h*.15};}
+  if(i===2){const c=.15+h*.45,a=o=>[[.45+o,.1,.55],[-c+o,.8,.55],[-1,0,0]];return{L:a(q*.3),R:a(-q*.3),x:q*.12,ls:up(q)*.45,rs:up(-q)*.45,kn:.08};}
+  return b%8<4?{...both(A_OUT),spin:(b%4)/4*TAU,kn:.15}:{R:point,L:A_WAIST,x:.1,ls:.3,sp:[-.1,-.2,-.1],hd:[-.2,0,0]};}};
+const icon=m=>`<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${EM[m][2]}"/></svg>`;
+function emoteSprite(m){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
+x.fillStyle='rgba(20,30,70,.95)';x.strokeStyle='#5a93ff';x.lineWidth=5;x.beginPath();x.arc(64,64,58,0,7);x.fill();x.stroke();
+x.translate(28,28);x.scale(3,3);x.lineWidth=1.8;x.lineCap=x.lineJoin='round';x.strokeStyle='#fff';x.stroke(new Path2D(EM[m][2]));
+const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;const sp=new THREE.Sprite(new THREE.SpriteMaterial({map,transparent:true,depthWrite:false}));sp.scale.set(.42,.42,1);return sp;}
+// وضعيات الذراع: [اتجاه العضد، اتجاه الساعد، اتجاه الكف] و x الموجب = للخارج
+function basisQ(d,n){const x=d.clone().normalize(),y=n.clone().addScaledVector(x,-n.dot(x));if(y.lengthSq()<1e-4)y.set(0,0,1).addScaledVector(x,-x.z);y.normalize();
+return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,new THREE.Vector3().crossVectors(x,y)));}
+function armQ(side,a,flip){const [U,F,P]=a.map(v=>new THREE.Vector3(side*v[0],v[1],v[2]).normalize());
+const d=new THREE.Vector3(side,0,0),front=new THREE.Vector3(0,0,1),bend=F.clone().addScaledVector(U,-F.dot(U));
+const qu=basisQ(U,bend.lengthSq()<.02?front:bend).multiply(basisQ(d,front).invert());
+const ql=basisQ(F,P).multiply(basisQ(d,new THREE.Vector3(0,-1,0)).invert());
+const r=[qu,qu.clone().invert().multiply(ql)];if(flip<0)for(const q of r){q.x*=-1;q.z*=-1;}return r;}
+// L/R ذراع، sp/hd جذع ورأس، kn ثني الركب، x تمايل، y قفز
+function emotePose(m,t){const S=Math.sin,A=Math.abs,s=S(t*6.28),both=a=>({L:a,R:a});
+if(DANCE[m])return DANCE[m](t*EM[m][4]/60);
+switch(m){
+case'wave':return{R:[[.9,-.25,.3],[.15+S(t*9)*.38,1,.2],[0,0,1]],hd:[0,0,.08]};
+case'salute':return{R:[[1,0,.2],[-.75,.65,.15],[0,-.7,.7]],sp:[-.04,0,0]};
+case'laugh':return{...both([[.35,-1,.1],[-.8,-.1,.6],[0,0,-1]]),sp:[S(t*15)*.03-.05,0,0],hd:[S(t*15)*.04-.22,0,S(t*3)*.08]};
+case'happy':return{...both([[.4,-1,.15],[.1,.7,.7],[-1,0,0]]),y:A(S(t*7))*.06,hd:[-.08,0,S(t*5)*.1]};
+case'surprised':return{...both([[.55,-.8,.3],[-.15,.8,.55],[0,0,1]]),sp:[-.1,0,0],hd:[-.12,0,0]};
+case'angry':return{...both([[.8,-.7,-.2],[-.5,-.85,0],[-1,0,0]]),sp:[.08,0,0],hd:[.12,S(t*11)*.12,0]};
+case'sad':return{...both([[.14,-1,.15],[.06,-1,.25],[-1,0,0]]),sp:[.16,0,0],hd:[.3,S(t*2)*.06,0]};
+case'love':return{...both([[.3,-1,.25],[-.8,.45,.5],[0,0,-1]]),x:S(t*3)*.025,hd:[0,0,S(t*3)*.15]};
+case'think':return{R:[[.1,-.9,.45],[-.5,.85,.1],[0,0,-1]],L:[[.2,-1,.2],[-.9,0,.45],[0,1,0]],hd:[-.08,.12,.14]};
+case'clap':{const c=.2+A(S(t*9))*.4;return{...both([[.3,-.9,.4],[-c,.3,.9],[-1,0,0]]),y:A(S(t*9))*.015,hd:[.04,0,0]};}
+case'bow':{const b=S(Math.min(1,t/2.6)*Math.PI);return{R:[[.3,-1,.35],[-.85,.35,.6],[0,0,-1]],sp:[.65*b,0,0],hd:[.2*b,0,0]};}
+case'd_pump':{const arm=w=>[[.45,.15+.6*Math.max(0,w),.3],[-.1,1,.15],[0,0,1]];return{L:arm(s),R:arm(-s),kn:A(s)*.25,x:S(t*3.14)*.05,sp:[0,S(t*3.14)*.2,0],hd:[A(s)*.1,0,0]};}
+case'd_disco':{const up=S(t*5.5)>0,pt=up?[[.7,.7,.2],[.6,.8,.2],[0,0,1]]:[[.25,-.7,.65],[-.8,-.3,.55],[0,-1,0]];return{R:pt,L:[[.8,-.7,-.2],[-.5,-.85,0],[-1,0,0]],kn:A(S(t*5.5))*.2,x:S(t*5.5)*.07,sp:[0,up?-.2:.25,S(t*5.5)*.08],hd:[0,up?-.25:.2,0]};}
+case'd_wave':{const arm=p=>[[1,S(t*5+p)*.35,.1],[1,S(t*5+p-1.2)*.7,.15],[0,-1,0]];return{L:arm(0),R:arm(2.4),kn:.12+S(t*5)*.1,x:S(t*2.5)*.06,sp:[0,0,S(t*2.5)*.14],hd:[0,0,-S(t*2.5)*.18]};}
+case'd_robot':{const k=Math.floor(t*2)%4,up=[[1,0,.15],[0,1,.1],[0,0,1]],dn=[[1,0,.15],[0,-1,.1],[0,0,-1]],fw=[[.15,-1,0],[0,0,1],[-1,0,0]];return{L:[up,dn,fw,up][k],R:[dn,up,up,fw][k],kn:k%2*.18,sp:[0,[.3,0,-.3,0][k],0],hd:[0,[-.4,0,.4,0][k],0]};}
+case'd_spin':return{...both([[1,.25+S(t*4)*.2,0],[.8,.7,.1],[0,0,1]]),y:A(S(t*4.7))*.07,spin:t*Math.PI*1.5,hd:[-.1,0,.1]};
+case'd_cheer':{const w=S(t*5)*.3,a=o=>[[.55+o,.8,.2],[.1+o,1,.15],[0,0,1]];return{L:a(w),R:a(-w),y:A(S(t*5))*.05,sp:[0,0,-w*.3],hd:[-.1,0,-w*.4]};}
+case'd_clapside':{const q=S(t*3.14),c=.15+A(S(t*9.42))*.4,a=o=>[[.45+o,.1,.55],[-c+o*.8,.8,.55],[-1,0,0]];return{L:a(q*.35),R:a(-q*.35),x:q*.07,kn:A(S(t*9.42))*.12,hd:[0,0,-q*.18]};}
+case'd_roll':{const a=ph=>[[.45,-.85,.35],[-.8,S(t*9+ph)*.45,.6+Math.cos(t*9+ph)*.2],[0,-1,0]];return{L:a(0),R:a(Math.PI),kn:.1+A(S(t*4.5))*.12,x:S(t*2.25)*.06,sp:[.06,S(t*2.25)*.25,0]};}
+case'd_swim':{const a=ph=>{const c=S(t*5+ph);return[[.6,.05+c*.3,.45+Math.cos(t*5+ph)*.25],[.2,.1+c*.45,1],[0,-1,0]];};return{L:a(0),R:a(Math.PI),kn:.12,sp:[.14,S(t*5)*.2,0],hd:[-.1,-S(t*5)*.15,0]};}
+case'd_egypt':{const sw=S(t*4)>0,up=[[1,-.1,.1],[0,1,.1],[0,0,1]],dn=[[1,-.1,.1],[.05,-1,.2],[-1,0,0]];return{L:sw?up:dn,R:sw?dn:up,x:S(t*4)*.05,kn:.14,hd:[0,sw?.35:-.35,0]};}
+case'd_twist':{const q=S(t*7),a=[[.65,-.75,.1],[.15,-.1,1],[-1,0,0]];return{...both(a),kn:.25+A(q)*.1,sp:[.08,q*.4,0],hd:[0,-q*.3,0]};}
+case'd_kick':{const q=S(t*4.5),a=[[.95,-.35,.1],[.8,.1,.5],[0,-1,0]];return{...both(a),legL:Math.max(0,q),legR:Math.max(0,-q),y:A(q)*.03,sp:[-.08,0,0]};}
+case'd_ardah':{const q=S(t*3.14);return{R:[[.65,.15,.6],[.05,1,.25+q*.25],[-1,0,0]],L:[[.6,-.8,-.1],[-.5,-.85,.1],[-1,0,0]],kn:A(q)*.2,x:S(t*1.57)*.06,sp:[0,S(t*1.57)*.15,0],hd:[-.08,0,S(t*1.57)*.12]};}
+}return{};}
 
 class VRMRig{
   constructor(vrm){this.vrm=vrm;this.root=new THREE.Group();
@@ -937,7 +1059,7 @@ class VRMRig{
     // Forward-axis normalization for VRM 0.0 is performed exactly once
     // in loadVRMFromBuffer via VRMUtils.rotateVRM0(). Keep this scene rotation
     // intact; the root yaw is reserved for the player's actual movement.
-    this.root.add(sc);
+    this.pivot=new THREE.Group();this.pivot.add(sc);this.root.add(this.pivot);
     const box=new THREE.Box3().setFromObject(sc);
     const h0=Math.max(box.getSize(new THREE.Vector3()).y,0.001);
     sc.scale.multiplyScalar(CHAR_H/h0);
@@ -960,6 +1082,9 @@ class VRMRig{
     this.lookTarget=new THREE.Object3D();this.lookTarget.position.set(0,2,5);this.root.add(this.lookTarget);
     try{vrm.lookAt.target=this.lookTarget;}catch(e){}
     this._onGround=true;this.jumpTime=0;this.pose={};
+    this.flip=new THREE.Vector3(0,0,1).applyQuaternion(sc.quaternion).z<0?-1:1;this.saved=[];this.smooth={};
+    this.root.updateMatrixWorld(true);const hp=this.bones.leftUpperLeg,ft=this.bones.leftFoot;
+    this.legLen=hp&&ft?hp.getWorldPosition(new THREE.Vector3()).distanceTo(ft.getWorldPosition(new THREE.Vector3())):.8;
     this.bT=rand(1,3);this.bPh=undefined;this.exprMood=null;this.exprUntil=0;this._ex={};this._vrmAccum=0;}
   calibrate(){const B=this.bones,Sg=this.signs,root=this.root;
     root.updateWorldMatrix(true,true);
@@ -999,6 +1124,7 @@ class VRMRig{
   setExpression(m,d=2.5){this.exprMood=m;this.exprUntil=performance.now()/1000+d;}
   setGesture(m,d=3.2){this.gesture=m;this.gStart=performance.now()/1000;this.gEnd=this.gStart+d;}
   update(dt){this.bt+=dt;const B=this.bones,Sg=this.signs,k=1-Math.exp(-dt*14);
+    for(const [b,r] of this.saved)b.rotation.copy(r);this.saved.length=0;
     const A=(b,axis,v)=>{if(b)b.rotation[axis]+=(v-b.rotation[axis])*k;};
     const pose=this.pose;
     const now=performance.now()/1000;
@@ -1047,19 +1173,6 @@ class VRMRig{
         pose.spineX=0.1*p;pose.hipsY=this.hipsBaseY-0.05*p;}
       else{pose.hipLX=Sg.hipL*0.15;pose.hipRX=Sg.hipR*0.15;pose.spineX=0;pose.headX=0;pose.hipsY=this.hipsBaseY;}}
     pose.lowerRZ=0;
-    if(this.gesture&&now<this.gEnd&&this.mode!=='jump'){
-      const g=clamp(Math.min((now-this.gStart)/.25,(this.gEnd-now)/.35),0,1),t=now-this.gStart,idle=this.mode==='idle';
-      if(this.gesture==='laugh'){const sh=Math.sin(t*15);
-        pose.headX+=(-.2+sh*.035)*g;pose.headZ+=Math.sin(t*3)*.07*g;
-        pose.chestX+=(-.08+sh*.045)*g;pose.spineX+=(-.04+sh*.02)*g;
-        pose.hipsY+=Math.abs(Math.sin(t*7.5))*.012*g;
-        if(idle){pose.elbowLX+=Sg.fwdL*(.55+sh*.05)*g;pose.elbowRX+=Sg.fwdR*(.55+sh*.05)*g;}}
-      else if(this.gesture==='wave'){
-        pose.armRZ+=(-Sg.hangR*.9-pose.armRZ)*g;pose.armRX*=1-g;pose.elbowRX*=1-g;
-        pose.lowerRZ=-Sg.hangR*(.9+Math.sin(t*10)*.4)*g;pose.headZ+=.08*g;}
-      else if(this.gesture==='sad'){pose.headX+=.3*g;pose.headY*=1-g;pose.spineX+=.08*g;}
-      else if(this.gesture==='angry'){pose.headX+=.1*g;pose.headY+=Math.sin(t*11)*.07*g;pose.chestX+=.05*g;}
-    }
     pose.headX*=Sg.pitch;pose.chestX*=Sg.pitch;pose.spineX*=Sg.pitch;
     A(B.rightLowerArm,'z',pose.lowerRZ);
     A(B.chest,'x',pose.chestX||0);
@@ -1072,6 +1185,7 @@ class VRMRig{
     A(B.leftLowerLeg,'x',pose.kneeLX||0);A(B.rightLowerLeg,'x',pose.kneeRX||0);
     A(B.leftFoot,'x',pose.footLX||0);A(B.rightFoot,'x',pose.footRX||0);
     if(B.hips&&pose.hipsY!==undefined)B.hips.position.y+=(pose.hipsY-B.hips.position.y)*k;
+    this.applyEmote(dt,now);
     try{const em=this.vrm.expressionManager;
       if(em){
         const setE=(n,v)=>{try{
@@ -1082,8 +1196,8 @@ class VRMRig{
           if(this.bPh>0.16){this.bPh=undefined;this.bT=rand(1.6,4.4);}}
         else{this.bT-=dt;if(this.bT<=0)this.bPh=0;}
         const base=this.mode==='jump'?0.85:(this.mode==='walk'?0.3:0.22);
-        const T={happy:0,angry:0,sad:0,surprised:0,relaxed:0,aa:0},F=this.face;
-        if(M==='laugh'){T.happy=1;T.aa=.3+.25*Math.abs(Math.sin(now*7.5));}
+        const T={happy:0,angry:0,sad:0,surprised:0,relaxed:0,aa:0,oh:0,ou:0,ee:0},F=this.face,X=M&&EM[M]?.[3];
+        if(X){Object.assign(T,X);if(T.aa)T.aa*=.65+.35*Math.abs(Math.sin(now*7.5));}
         else if(M&&T[M]!==undefined)T[M]=1;
         else if(F){T.happy=clamp(F.smile,0,1);T.surprised=F.mouth>.62?Math.min(.75,F.mouth):0;}
         else T.happy=base;
@@ -1099,6 +1213,26 @@ class VRMRig{
         if(this._ex.blink&&!(F&&!M)){setE('blink',both*open);setE('blinkLeft',0);setE('blinkRight',0);}
         else{setE('blink',0);setE('blinkLeft',clamp(both+L,0,1)*open);setE('blinkRight',clamp(both+R,0,1)*open);}}}catch(e){}
     this.vrm.update(Math.min(dt,1/30));}
+  applyEmote(dt,now){const B=this.bones,f=this.flip,pv=this.pivot,idle=this.mode==='idle';
+    let m=this.gesture;
+    if(m&&/^[dr]_/.test(m)&&!idle){this.gesture=this.exprMood=m=null;}
+    const on=m&&now<this.gEnd&&this.mode!=='jump',t=on?now-this.gStart:0;
+    let g=on?clamp(Math.min(t/.35,(this.gEnd-now)/.4),0,1):0;g=g*g*(3-2*g);
+    const p=on?emotePose(m,t):{},k=1-Math.exp(-dt*18);
+    const sm=(key,v=0)=>this.smooth[key]=(this.smooth[key]||0)+(v*g-(this.smooth[key]||0))*k;
+    const keep=b=>this.saved.push([b,b.rotation.clone()]);
+    for(const [side,n] of [[1,'left'],[-1,'right']]){const a=p[side>0?'L':'R'],q=a&&armQ(side,a,f);
+      [B[n+'UpperArm'],B[n+'LowerArm'],B[n+'Hand']].forEach((b,i)=>{if(!b)return;keep(b);
+        const want=b.quaternion.clone();if(q)want.slerp(q[i]||new THREE.Quaternion(),g);
+        const prev=this.smooth[n+i]||=b.quaternion.clone();b.quaternion.copy(prev.slerp(want,k));});}
+    const add=(b,x=0,y=0,z=0)=>{if(!b)return;keep(b);b.rotation.x+=x*f;b.rotation.y+=y;b.rotation.z+=z*f;};
+    for(const [key,b] of [['sp',B.spine],['hd',B.head]])add(b,...[0,1,2].map(n=>sm(key+n,p[key]?.[n])));
+    const kn=sm('kn',idle?p.kn:0),sway=sm('x',idle?p.x:0),hop=sm('y',idle?p.y:0),lean=-sway/this.legLen;
+    for(const [n,key,l,side] of [['left','legL','l',1],['right','legR','r',-1]]){const kick=sm(key,idle?p[key]:0),fw=sm(l+'f',idle?p[l+'f']:0),sd=sm(l+'s',idle?p[l+'s']:0)*side,kb=sm(l+'k',idle?p[l+'k']:0);
+      add(B[n+'UpperLeg'],-kn-kick*.7-fw,0,lean+sd);add(B[n+'LowerLeg'],2*kn+kick*.2+kb);add(B[n+'Foot'],-kn+fw-kb,0,-lean-sd);}
+    pv.position.z=sm('z',idle?p.z:0);
+    pv.position.x=sway;pv.position.y=hop-this.legLen*(1-Math.cos(kn));
+    if(p.spin!==undefined)pv.rotation.y=aLerp(pv.rotation.y,p.spin,k);else{const r=pv.rotation.y;pv.rotation.y=Math.atan2(Math.sin(r),Math.cos(r))*(1-k*.5);}}
   dispose(){try{this.root.parent&&this.root.parent.remove(this.root);VRMUtils.deepDispose(this.vrm.scene);}catch(e){}}
 }
 
@@ -2841,7 +2975,7 @@ function spawnBubble(id,msg){
   const mgr=id==='me'?localMgr:Avatars.get(id)?.mgr;if(!mgr)return;
   const old=bubbles.get(id);
   if(old){mgr.root.remove(old.sp);old.sp.material.map.dispose();old.sp.material.dispose();}
-  const sp=bubbleSprite(msg);sp.position.set(0,mgr.height+0.55,0);mgr.root.add(sp);
+  const sp=msg.em?emoteSprite(msg.em):bubbleSprite(msg);sp.position.set(0,mgr.height+0.55,0);mgr.root.add(sp);
   bubbles.set(id,{sp,age:0,mgr});}
 function updateBubbles(dt){
   bubbles.forEach((b,id)=>{b.age+=dt;
@@ -2875,11 +3009,9 @@ function onChat(id,msg){
   pushChatLog(resolveChatName(id), msg);
   const mgr=id==='me'?localMgr:Avatars.get(id)?.mgr;if(mgr&&!(mgr.emoteUntil>performance.now()))mgr.setExpression('happy',2.2);
 }
-const EMOTES={laugh:'😂',happy:'😊',angry:'😡',surprised:'😲',sad:'😢',wave:'👋',love:'😍',think:'🤔'};
-const EMOTE_EXPR={laugh:'laugh',happy:'happy',angry:'angry',surprised:'surprised',sad:'sad',wave:'happy',love:'happy',think:'surprised'};
-function onEmote(id,m){if(!EMOTES[m])return;if(id!=='me'&&id!==Net.myId&&localMutedChat.has(id))return;
+function onEmote(id,m){if(!Object.hasOwn(EM,m))return;if(id!=='me'&&id!==Net.myId&&localMutedChat.has(id))return;
   const mgr=id==='me'?localMgr:Avatars.get(id)?.mgr;if(!mgr)return;
-  mgr.emoteUntil=performance.now()+3200;mgr.setExpression(EMOTE_EXPR[m]||'happy',3.2);mgr.setGesture(m,3.2);spawnBubble(id,EMOTES[m]);}
+  const d=EM[m][1];mgr.emoteUntil=performance.now()+d*1000;mgr.setExpression(m,d);mgr.setGesture(m,d);spawnBubble(id,{em:m});}
 function sendEmote(m){
   onEmote('me',m);AudioSys.click();
   if(Net.mode==='host')broadcast({t:'e',id:'host',m});
@@ -3544,8 +3676,14 @@ $('#chatVisibilityBtn').onclick=()=>{AudioSys.click();const log=$('#chatLog');lo
 $('#chatSend').onclick=sendChat;
 $('#chatInput').addEventListener('keydown',e=>{if(e.key==='Enter')sendChat();e.stopPropagation();});
 $('#emoteBtn').onclick=()=>{AudioSys.click();$('#emoteBar').classList.toggle('hidden');};
-document.querySelectorAll('#emoteBar [data-m]').forEach(b=>{
-  b.onclick=()=>{sendEmote(b.dataset.m);$('#emoteBar').classList.add('hidden');};});
+$('#emoteBtn').innerHTML=icon('happy')+'<small>Emotes</small>';
+{const bar=$('#emoteBar'),nav=document.createElement('nav'),faces=['laugh','happy','surprised','angry','sad','love','think'];
+const secs=[['تعابير',m=>faces.includes(m)],['رقصات',m=>m.startsWith('r_')],['حركات',m=>!faces.includes(m)&&!m.startsWith('r_')]];
+bar.append(nav);const items=[];
+for(const m in EM){const b=document.createElement('button');b.innerHTML=icon(m)+'<small>'+EM[m][0]+'</small>';b.onclick=()=>{sendEmote(m);bar.classList.add('hidden');};bar.append(b);items.push([m,b]);}
+const tabs=secs.map(([title,has])=>{const t=document.createElement('button');t.textContent=title;nav.append(t);
+  t.onclick=()=>{tabs.forEach(x=>x.classList.toggle('sel',x===t));items.forEach(([m,b])=>b.classList.toggle('hidden',!has(m)));bar.scrollTop=0;};return t;});
+tabs[1].onclick();}
 $('#btnPause').onclick=()=>{AudioSys.click();$('#modalPause').classList.remove('hidden');};
 $('#adminBtn').onclick=()=>{AudioSys.click();openAdminPanel();};
 $('#btnPlayers').onclick=()=>{AudioSys.click();renderPlayersList();$('#modalPlayers').classList.remove('hidden');};
