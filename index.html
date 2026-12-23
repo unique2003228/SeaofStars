@@ -7,8 +7,13 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="بحر النجوم">
+<meta name="application-name" content="بحر النجوم">
 <meta name="theme-color" content="#05061a">
 <title>بحر النجوم</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon/icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icon/icon-512.png">
+<link rel="apple-touch-icon" sizes="192x192" href="icon/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -3752,11 +3757,10 @@ updateProfChips();
 </script>
 
 <script>
-// Register the Sea of Stars service worker for Android PWA installation.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js', { scope: './' })
-      .catch(error => console.error('Service Worker registration failed:', error));
+    navigator.serviceWorker.register('./sw.js')
+      .catch(err => console.warn('SW registration failed', err));
   });
 }
 </script>
