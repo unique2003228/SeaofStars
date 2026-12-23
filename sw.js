@@ -5,3 +5,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(self.clients.claim());
 });
+
+self.addEventListener('fetch', e => {
+  // يسمح للمتصفح باعتبار الموقع قابلاً للتثبيت
+});
