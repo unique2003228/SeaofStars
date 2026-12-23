@@ -2098,7 +2098,7 @@ let selectedRoomType='private';
 async function hydrateRemoteVRM(id,entry=Avatars.get(id)){
   try{
     const buffer=remoteVrmBuffers.get(id)||await getCachedVRM(remoteVrmKey(id));
-    if(buffer&&entry&&Avatars.get(id)===entry&&isVrmCharacter(entry.pf?.charId)){
+    if(buffer&&!blockedVrm.has(id)&&entry&&Avatars.get(id)===entry&&isVrmCharacter(entry.pf?.charId)){
       remoteVrmBuffers.set(id,buffer);entry.mgr.startUpgrade(buffer);
     }
   }catch(e){console.warn('remote VRM cache read',e);}
@@ -2158,6 +2158,7 @@ async function finishIncomingVrm(ownerId,buffer,conn,isHost){
     targetId=conn?.pid;
     if(!targetId||!isVrmCharacter(conn?.pf?.charId))return;
   }else{
+    if(blockedVrm.has(targetId))return;
     const entry=targetId==='host'?null:Avatars.get(targetId);
     if(targetId!=='host'&&(!entry||!isVrmCharacter(entry.pf?.charId)))return;
     if(targetId==='host'&&!isVrmCharacter(Avatars.get('host')?.pf?.charId))return;
@@ -2173,7 +2174,7 @@ async function finishIncomingVrm(ownerId,buffer,conn,isHost){
   if(isHost){
     const requester=pendingVrmRequests.get(targetId);pendingVrmRequests.delete(targetId);
     if(requester==='local'){
-      const localAvatar=Avatars.get(targetId);if(localAvatar&&isVrmCharacter(localAvatar.pf?.charId))localAvatar.mgr.startUpgrade(buffer);
+      const localAvatar=Avatars.get(targetId);if(localAvatar&&!blockedVrm.has(targetId)&&isVrmCharacter(localAvatar.pf?.charId))localAvatar.mgr.startUpgrade(buffer);
     }else if(requester?.open)sendVrmBuffer(requester,targetId,buffer);
   }
 }
@@ -3036,7 +3037,7 @@ function renderPlayersList(){
     if(!r.local){
       const actions=document.createElement('div');actions.className='playerActions';
       if(isVrmCharacter(r.pf?.charId)){
-        const loaded=!!r.entry?.mgr?.vrm;const btn=document.createElement('button');btn.dataset.playerId=r.id;btn.textContent=loaded?'تم التحميل ✓':'تحميل '+(r.pf?.gender==='female'||r.pf?.charId==='girl'?'VRM أنثى':'VRM ذكر');btn.disabled=loaded;btn.onclick=()=>requestAvatarVRM(r.id);actions.append(btn);
+        const loaded=!!r.entry?.mgr?.vrm;const btn=document.createElement('button');btn.dataset.playerId=r.id;btn.textContent=loaded?'إلغاء التحميل (يرجع شبح)':'تحميل '+(r.pf?.gender==='female'||r.pf?.charId==='girl'?'VRM أنثى':'VRM ذكر');btn.onclick=()=>loaded?unloadAvatarVRM(r.id):requestAvatarVRM(r.id);actions.append(btn);
       }
       const voiceBtn=document.createElement('button');voiceBtn.classList.toggle('active',localMutedVoice.has(r.id));voiceBtn.textContent=localMutedVoice.has(r.id)?'إلغاء كتم الصوت':'كتم الصوت';voiceBtn.onclick=()=>{if(localMutedVoice.has(r.id))localMutedVoice.delete(r.id);else localMutedVoice.add(r.id);const a=remoteAudios.get(r.id);if(a&&localMutedVoice.has(r.id))a.volume=0;else updateSpatialVoice();renderPlayersList();};actions.append(voiceBtn);
       const chatBtn=document.createElement('button');chatBtn.classList.toggle('active',localMutedChat.has(r.id));chatBtn.textContent=localMutedChat.has(r.id)?'إظهار الدردشة':'كتم الدردشة';chatBtn.onclick=()=>{if(localMutedChat.has(r.id))localMutedChat.delete(r.id);else localMutedChat.add(r.id);renderPlayersList();};actions.append(chatBtn);
@@ -3046,7 +3047,19 @@ function renderPlayersList(){
   }
   if(!rows.length)list.innerHTML='<p style="text-align:center;color:#59699d">لا يوجد لاعبون.</p>';
 }
+const blockedVrm=new Set();
+function unloadAvatarVRM(id){
+  const e=Avatars.get(id);if(!e)return;
+  blockedVrm.add(id);remoteVrmBuffers.delete(id);incomingVrmTransfers.delete(id);
+  if(pendingVrmRequests.get(id)==='local')pendingVrmRequests.delete(id);
+  deleteCachedVRM(remoteVrmKey(id)).catch(err=>console.warn('VRM delete',err));
+  const old=e.mgr,fresh=new RigManager(e.pf,false);
+  fresh.root.position.copy(old.root.position);fresh.root.rotation.copy(old.root.rotation);fresh.root.visible=old.root.visible;
+  old.dispose();bubbles.delete(id);scene.add(fresh.root);addTag(fresh,e.pf.name);
+  fresh.onUpgrade=()=>{e.ghost=false;addTag(fresh,e.pf.name);if(!$('#modalPlayers').classList.contains('hidden'))renderPlayersList();};
+  e.mgr=fresh;e.ghost=true;renderPlayersList();toast('تم إلغاء تحميل الشخصية');}
 async function requestAvatarVRM(id){
+  blockedVrm.delete(id);
   const entry=Avatars.get(id);if(!entry||!isVrmCharacter(entry.pf?.charId))return;
   if(entry.mgr.vrm){toast('الشخصية محمّلة بالفعل');return;}
   // لا نستخدم نسخة مخزنة للاعب آخر أو من جلسة سابقة؛ نطلب الملف الحالي من صاحبه دائماً.
