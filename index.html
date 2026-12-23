@@ -335,6 +335,10 @@ body.pc-mode #pcControlsInfo{display:block}
 #emoteBar{left:max(14px,env(safe-area-inset-left))}
 #iosFs{position:fixed;inset:0;z-index:99999;display:flex;overflow:auto;padding:16px;background:rgba(3,4,16,.92);color:#fff}
 #iosFs>div{margin:auto;max-width:360px;line-height:1.9;text-align:right}
+#btnPause{padding:0;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+#btnPause svg{width:22px;height:22px;flex:none;fill:currentColor}
+#hudTop>*{flex-shrink:0}
+#hudTop>.chip{flex-shrink:1;min-width:0;overflow:hidden;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -1012,9 +1016,9 @@ function openVrmDb(){
   if(vrmDbPromise)return vrmDbPromise;
   vrmDbPromise=new Promise((resolve,reject)=>{
     if(!('indexedDB' in window)){reject(new Error('IndexedDB غير مدعوم في هذا المتصفح'));return;}
-    const req=indexedDB.open(VRM_DB_NAME,1);
+    const req=indexedDB.open(VRM_DB_NAME,1),timer=setTimeout(()=>{vrmDbPromise=null;reject(new Error('IndexedDB timeout'));},4000);
     req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains(VRM_STORE))db.createObjectStore(VRM_STORE);};
-    req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error('تعذر فتح قاعدة ملفات VRM'));
+    req.onsuccess=()=>{clearTimeout(timer);resolve(req.result);};req.onerror=()=>reject(req.error||new Error('تعذر فتح قاعدة ملفات VRM'));
   });
   return vrmDbPromise;
 }
@@ -1066,6 +1070,10 @@ async function loadVRMFromBuffer(raw){
     vrm.scene.updateMatrixWorld(true);
   }
   try{VRMUtils.removeUnnecessaryVertices(vrm.scene);VRMUtils.removeUnnecessaryJoints(vrm.scene);}catch(e){}
+  if(matchMedia('(pointer: coarse)').matches)vrm.scene.traverse(o=>{for(const m of [].concat(o.material||[]))
+    for(const t of [...Object.values(m),...Object.values(m.uniforms||{}).map(u=>u?.value)]){
+      const i=t?.isTexture&&!t.isDataTexture&&t.image,max=i?Math.max(i.width,i.height):0;
+      if(max>1024)try{const c=document.createElement('canvas');c.width=Math.round(i.width*1024/max);c.height=Math.round(i.height*1024/max);c.getContext('2d').drawImage(i,0,0,c.width,c.height);t.image=c;t.needsUpdate=true;}catch(e){}}});
   return vrm;
 }
 async function loadCustomVRM(charId='custom'){
@@ -1095,6 +1103,7 @@ class RigManager{
     const run=()=>{
       if(this._disposed||token!==this._upgradeToken)return;
       tryLoadVRM(id,customBuffer,this.isLocal).then(vrm=>{
+      if(this.onDone)setTimeout(this.onDone,0,!!vrm);
       if(this._disposed || token!==this._upgradeToken){if(vrm)try{VRMUtils.deepDispose(vrm.scene);}catch(e){};return;}
       if(!vrm){if(this.isLocal&&isVrmCharacter(id))toast('تعذر تحميل ملف VRM المحفوظ لهذا الاختيار');return;}
       const old=this.current;
@@ -2110,10 +2119,11 @@ function asArrayBuffer(data){
   return null;
 }
 async function sendVrmBufferNow(conn,ownerId,rawBuffer){
-  const buffer=asArrayBuffer(rawBuffer);
+  let buffer=asArrayBuffer(rawBuffer),z=false;
   if(!buffer||!conn?.open||buffer.byteLength<1||buffer.byteLength>30*1024*1024)return false;
+  if(typeof CompressionStream!=='undefined')try{const c=await gz(buffer,new CompressionStream('gzip'));if(c.byteLength<buffer.byteLength*.92){buffer=c;z=true;}}catch(e){}
   const total=Math.ceil(buffer.byteLength/VRM_CHUNK_SIZE);
-  if(!safeSend(conn,{t:'vrm_start',id:ownerId,size:buffer.byteLength,total}))return false;
+  if(!safeSend(conn,{t:'vrm_start',id:ownerId,size:buffer.byteLength,total,z}))return false;
   for(let i=0;i<total;i++){
     if(!conn.open)return false;
     // Apply back-pressure where the browser exposes the underlying data channel.
@@ -2164,24 +2174,24 @@ async function finishIncomingVrm(ownerId,buffer,conn,isHost){
     if(targetId==='host'&&!isVrmCharacter(Avatars.get('host')?.pf?.charId))return;
   }
   remoteVrmBuffers.set(targetId,buffer);
-  await cacheVRM(remoteVrmKey(targetId),buffer);
+  cacheVRM(remoteVrmKey(targetId),buffer).catch(e=>console.warn('VRM cache',e));
   const avatar=Avatars.get(targetId);
   if(!isHost&&avatar&&isVrmCharacter(avatar.pf?.charId)){
-    avatar.mgr.startUpgrade(buffer);
+    upgradeAvatar(targetId,avatar,buffer);
     const btn=[...document.querySelectorAll('#playersList button')].find(b=>b.dataset.playerId===targetId);
-    if(btn){btn.disabled=false;btn.textContent='جارٍ تجهيز الشخصية...';}
+    
   }
   if(isHost){
     const requester=pendingVrmRequests.get(targetId);pendingVrmRequests.delete(targetId);
     if(requester==='local'){
-      const localAvatar=Avatars.get(targetId);if(localAvatar&&!blockedVrm.has(targetId)&&isVrmCharacter(localAvatar.pf?.charId))localAvatar.mgr.startUpgrade(buffer);
+      const localAvatar=Avatars.get(targetId);if(localAvatar&&!blockedVrm.has(targetId)&&isVrmCharacter(localAvatar.pf?.charId))upgradeAvatar(targetId,localAvatar,buffer);
     }else if(requester?.open)sendVrmBuffer(requester,targetId,buffer);
   }
 }
 function handleVrmPacket(conn,d,isHost){
   if(!d||typeof d!=='object')return false;
   if(d.t==='vrm_unavailable'){
-    const id=String(d.id||'');
+    const id=String(d.id||'');setVrmStatus(id,null);
     if(isHost){
       const targetId=String(conn?.pid||id);
       const requester=pendingVrmRequests.get(targetId);pendingVrmRequests.delete(targetId);
@@ -2203,7 +2213,7 @@ function handleVrmPacket(conn,d,isHost){
     const size=Number(d.size),total=Number(d.total);
     if(!Number.isFinite(size)||size<1||size>30*1024*1024||!Number.isInteger(total)||total<1||total>3000){incomingVrmTransfers.delete(ownerId);return true;}
     if(isHost&&!isVrmCharacter(conn?.pf?.charId))return true;
-    incomingVrmTransfers.set(ownerId,{size,total,chunks:[],received:0,conn,isHost,next:0});
+    incomingVrmTransfers.set(ownerId,{z:!!d.z,size,total,chunks:[],received:0,conn,isHost,next:0});
     return true;
   }
   const transfer=incomingVrmTransfers.get(ownerId);if(!transfer||transfer.conn!==conn)return true;
@@ -2211,6 +2221,7 @@ function handleVrmPacket(conn,d,isHost){
     const chunk=asArrayBuffer(d.data);if(!chunk||Number(d.n)!==transfer.next){incomingVrmTransfers.delete(ownerId);return true;}
     if(transfer.received+chunk.byteLength>transfer.size){incomingVrmTransfers.delete(ownerId);return true;}
     transfer.chunks.push(new Uint8Array(chunk));transfer.received+=chunk.byteLength;transfer.next++;
+    if(vrmStatus.has(ownerId))setVrmStatus(ownerId,'جارٍ التحميل '+Math.floor(transfer.received/transfer.size*100)+'%');
     return true;
   }
   if(d.t==='vrm_end'){
@@ -2218,7 +2229,9 @@ function handleVrmPacket(conn,d,isHost){
     if(transfer.received!==transfer.size||transfer.next!==transfer.total){console.warn('Incomplete VRM transfer',ownerId);return true;}
     const joined=new Uint8Array(transfer.size);let offset=0;
     for(const chunk of transfer.chunks){joined.set(chunk,offset);offset+=chunk.byteLength;}
-    finishIncomingVrm(ownerId,joined.buffer,conn,isHost).catch(e=>console.warn('VRM install failed',e));
+    if(vrmStatus.has(ownerId))setVrmStatus(ownerId,'جارٍ تجهيز الشخصية…');
+    (transfer.z?gz(joined,new DecompressionStream('gzip')):Promise.resolve(joined.buffer))
+      .then(b=>finishIncomingVrm(ownerId,b,conn,isHost)).catch(e=>{console.warn('VRM install failed',e);setVrmStatus(ownerId,null);toast('تعذر تحميل الشخصية');});
     return true;
   }
   return true;
@@ -3037,7 +3050,7 @@ function renderPlayersList(){
     if(!r.local){
       const actions=document.createElement('div');actions.className='playerActions';
       if(isVrmCharacter(r.pf?.charId)){
-        const loaded=!!r.entry?.mgr?.vrm;const btn=document.createElement('button');btn.dataset.playerId=r.id;btn.textContent=loaded?'إلغاء التحميل (يرجع شبح)':'تحميل '+(r.pf?.gender==='female'||r.pf?.charId==='girl'?'VRM أنثى':'VRM ذكر');btn.onclick=()=>loaded?unloadAvatarVRM(r.id):requestAvatarVRM(r.id);actions.append(btn);
+        const loaded=!!r.entry?.mgr?.vrm;const btn=document.createElement('button');btn.dataset.playerId=r.id;btn.textContent=loaded?'إلغاء التحميل (يرجع شبح)':'تحميل '+(r.pf?.gender==='female'||r.pf?.charId==='girl'?'VRM أنثى':'VRM ذكر');btn.onclick=()=>loaded?unloadAvatarVRM(r.id):requestAvatarVRM(r.id);const st=vrmStatus.get(r.id);if(st&&!loaded){btn.textContent=st.text;btn.disabled=true;}actions.append(btn);
       }
       const voiceBtn=document.createElement('button');voiceBtn.classList.toggle('active',localMutedVoice.has(r.id));voiceBtn.textContent=localMutedVoice.has(r.id)?'إلغاء كتم الصوت':'كتم الصوت';voiceBtn.onclick=()=>{if(localMutedVoice.has(r.id))localMutedVoice.delete(r.id);else localMutedVoice.add(r.id);const a=remoteAudios.get(r.id);if(a&&localMutedVoice.has(r.id))a.volume=0;else updateSpatialVoice();renderPlayersList();};actions.append(voiceBtn);
       const chatBtn=document.createElement('button');chatBtn.classList.toggle('active',localMutedChat.has(r.id));chatBtn.textContent=localMutedChat.has(r.id)?'إظهار الدردشة':'كتم الدردشة';chatBtn.onclick=()=>{if(localMutedChat.has(r.id))localMutedChat.delete(r.id);else localMutedChat.add(r.id);renderPlayersList();};actions.append(chatBtn);
@@ -3047,10 +3060,19 @@ function renderPlayersList(){
   }
   if(!rows.length)list.innerHTML='<p style="text-align:center;color:#59699d">لا يوجد لاعبون.</p>';
 }
-const blockedVrm=new Set();
+const blockedVrm=new Set(),vrmStatus=new Map();
+const gz=(data,stream)=>new Response(new Blob([data]).stream().pipeThrough(stream)).arrayBuffer();
+function setVrmStatus(id,text){
+  if(text)vrmStatus.set(id,{text,at:Date.now()});else vrmStatus.delete(id);
+  const b=[...document.querySelectorAll('#playersList button')].find(x=>x.dataset.playerId===id);
+  if(b&&text){b.textContent=text;b.disabled=true;}}
+setInterval(()=>{for(const [id,v] of vrmStatus)if(Date.now()-v.at>(v.text.includes('طلب')?150000:45000)){vrmStatus.delete(id);incomingVrmTransfers.delete(id);toast('توقف نقل الشخصية، أعد الطلب');renderPlayersList();}},3000);
+function upgradeAvatar(id,a,buffer){
+  a.mgr.onDone=ok=>{setVrmStatus(id,null);if(!ok)toast('جهازك ما قدر يفتح هذا الملف (قد يكون كبير)');renderPlayersList();};
+  a.mgr.startUpgrade(buffer);}
 function unloadAvatarVRM(id){
   const e=Avatars.get(id);if(!e)return;
-  blockedVrm.add(id);remoteVrmBuffers.delete(id);incomingVrmTransfers.delete(id);
+  blockedVrm.add(id);setVrmStatus(id,null);remoteVrmBuffers.delete(id);incomingVrmTransfers.delete(id);
   if(pendingVrmRequests.get(id)==='local')pendingVrmRequests.delete(id);
   deleteCachedVRM(remoteVrmKey(id)).catch(err=>console.warn('VRM delete',err));
   const old=e.mgr,fresh=new RigManager(e.pf,false);
@@ -3064,7 +3086,7 @@ async function requestAvatarVRM(id){
   if(entry.mgr.vrm){toast('الشخصية محمّلة بالفعل');return;}
   // لا نستخدم نسخة مخزنة للاعب آخر أو من جلسة سابقة؛ نطلب الملف الحالي من صاحبه دائماً.
   remoteVrmBuffers.delete(id);
-  try{await deleteCachedVRM(remoteVrmKey(id));}catch(e){console.warn('stale remote VRM cleanup',e);}
+  deleteCachedVRM(remoteVrmKey(id)).catch(()=>{});
   incomingVrmTransfers.delete(id);
   if(Net.mode==='host'){
     const owner=Net.conns.find(c=>c&&c.open&&c.pid===id);
@@ -3072,11 +3094,10 @@ async function requestAvatarVRM(id){
     pendingVrmRequests.set(id,'local');safeSend(owner,{t:'vrm_request',id});toast('طلبنا ملف الشخصية الحالي من اللاعب');
   }else{
     if(!Net.hostConn?.open){toast('اتصالك بالمضيف غير جاهز؛ حاول بعد لحظات');return;}
-    safeSend(Net.hostConn,{t:'vrm_request',id});
+    const direct=meshConns.get(id);safeSend(direct?.open?direct:Net.hostConn,{t:'vrm_request',id});
     toast(id==='host'?'جاري طلب شخصية المضيف الحالية':'جاري طلب الشخصية الحالية من اللاعب');
   }
-  const btn=[...document.querySelectorAll('#playersList button')].find(b=>b.dataset.playerId===id);
-  if(btn){btn.disabled=true;btn.textContent='جارٍ استلام الشخصية...';setTimeout(()=>{if(Avatars.get(id)&&!Avatars.get(id).mgr.vrm&&btn.isConnected){btn.disabled=false;btn.textContent='إعادة طلب الشخصية';incomingVrmTransfers.delete(id);toast('انتهت مهلة نقل الشخصية؛ تأكد أن صاحبها متصل وأن ملف VRM محفوظ لديه ثم أعد الطلب');}},90000);}
+  setVrmStatus(id,'جارٍ طلب الشخصية…');
 }
 
 function adminButton(label,handler,danger=false){
