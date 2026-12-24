@@ -809,14 +809,17 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 function updateRoomsUI() {
   const list = document.getElementById('roomsList');
   if (!list) return;
-  list.innerHTML = '';
+  
   
   const now = Date.now();
   for (const [code, room] of activeRooms.entries()) {
       if (now - room.lastSeen > 35000) activeRooms.delete(code);
   }
 
-  if (activeRooms.size === 0) {
+  const sig=JSON.stringify([Net.mode,Net.code,[...activeRooms].map(([c,r])=>[c,r.name,r.host,r.map,r.players,r.cap,r.type])]);
+if(list.dataset.sig===sig&&list.childElementCount)return;
+list.dataset.sig=sig;list.innerHTML='';
+if (activeRooms.size === 0) {
     list.innerHTML = '<p style="color:#4a5a9a; text-align:center;">لا توجد غرف مفتوحة حالياً</p>';
     return;
   }
@@ -2979,8 +2982,11 @@ function joinRoom(code){
     let peer;
     try{peer=new Peer({debug:1});}catch(e){toast('تعذر إنشاء اتصال');return;}
     Net.peer=peer;setupPeerMedia(peer);setupGuestMesh(peer);
+    clearJoinTimeout();
+    if(!continuingTransfer)Net._joinTimeout=setTimeout(()=>{if(Net.peer!==peer)return;toast('تعذر الوصول لخادم الاتصال، تأكد من الإنترنت');disposeNet();hideOverlay(true);},20000);
     peer.on('open',()=>{
       if(Net.peer!==peer)return;
+      clearJoinTimeout();
       const conn=peer.connect(IDP+code,{reliable:true,serialization:'binary'});Net.hostConn=conn;
       let welcomed=false;
       const tmo=setTimeout(()=>{
@@ -3023,6 +3029,8 @@ function joinRoom(code){
       if(e.type==='peer-unavailable'){
         if(Net._hostTransferring||Net._reconnecting)scheduleTransferredReconnect(code,1800);
         else{toast('الغرفة غير موجودة — تأكد من الكود');hideOverlay();disposeNet();}
+      }else if(!gameActive&&!continuingTransfer&&e.type!=='disconnected'){
+        clearJoinTimeout();toast('فشل الاتصال: '+(e.type||'خطأ'));hideOverlay(true);disposeNet();
       }
     });
   });
