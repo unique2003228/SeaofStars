@@ -1114,15 +1114,17 @@ function idlePose(rig,dt,t){const set=IDLES[rig.female?'female':'male'];let a=ri
   return{...p,L:br(p.L),R:br(p.R),ls:st,rs:st,x:(p.x||0)+Math.sin(t*.5)*.01};}
 function walkPose(wt,fem,r=0){const s=Math.sin(wt),c=Math.cos(wt),mix=(a,b)=>a.map((v,i)=>v+(b[i]-v)*r),P=[-1,0,0];
   const arm=q=>{const f=Math.max(0,q);
-    const walk=fem?[[.16,-1,q*.28],[.18,-.95,q*.28+.18+f*.18]]:[[.2,-1,q*.38],[.11,-.95,q*.38+.18+f*.22]];
-    const run=fem?[[.2,-1,q*.55-.08],[.02,q*.45-.05,.8]]:[[.19,-.9,q*.75-.1],[-.07-.08*q,q*.6,.8]];
+    const walk=fem?[[.15,-1,q*.3-.03],[.46,-.88,q*.26+.2+f*.2]]:[[.25,-1,q*.4],[.14,-.96,q*.4+.14+f*.25]];
+    const run=fem?[[.24,-1,q*.5-.1],[.2,q*.35-.15,.8]]:[[.2,-.9,q*.75-.1],[-.07-.08*q,q*.6,.8]];
     return[mix(walk[0],run[0]),mix(walk[1],run[1]),P];};
   const h=r>.5?(fem?'soft':'fist'):(fem?'soft':'relax');
-  return{L:arm(-s),R:arm(s),h:[h,h],sp:[0,s*(fem?.06:.05+.07*r),c*(fem?.025:.01)*(1-r)],x:-c*(fem?.016:.009)*(1-r)};}
+  return{L:arm(-s),R:arm(s),h:[h,h],sp:[0,s*(fem?.17:.12),c*(fem?.1:.02)*(1-.6*r)],hd:[0,-s*.03,0],x:-c*(fem?.028:.012)*(1-r)};}
 function jumpPose(t,fem){const a=Math.pow(Math.max(0,Math.sin(Math.PI*clamp(t/.76,0,1))),.7),mix=(x,y)=>x.map((v,i)=>v+(y[i]-v)*a),P=[-1,0,0];
-  const rest=[[.2,-1,0],[.12,-.95,.18]],top=fem?[[.6,-.72,.15],[.55,-.5,.55]]:[[.3,-.55,.7],[.08,.3,.9]];
-  const arm=[mix(rest[0],top[0]),mix(rest[1],top[1]),P],h=fem?'soft':'relax';
-  return{L:arm,R:arm,h:[h,h]};}
+  const rest=[[.2,-1,0],[.14,-.95,.18]],h=fem?'soft':'relax';
+  const L=fem?[[.75,-.65,-.12],[.85,-.45,.25]]:[[.35,-.75,-.55],[.2,-.75,.25]];
+  const R=fem?L:[[.25,-.15,.95],[-.05,.75,.65]];
+  const arm=q=>[mix(rest[0],q[0]),mix(rest[1],q[1]),P];
+  return{L:arm(L),R:arm(R),h:[h,h]};}
 function limitArm(a,d){if(!d)return a;const n=v=>{const l=Math.hypot(...v)||1;return v.map(c=>c/l);},U=n(a[0]),F=n(a[1]),m=-(.85*d.sw+d.u*U[0])/(1.5*d.f);
   if(F[0]<m){const k=Math.sqrt(Math.max(0,1-m*m)/(F[1]**2+F[2]**2||1));F[0]=m;F[1]*=k;F[2]*=k;}return[U,F,...a.slice(2)];}
 
@@ -1212,6 +1214,7 @@ class VRMRig{
     pose.elbowLX=0;pose.elbowRX=0;
     pose.hipLX=0;pose.hipRX=0;pose.kneeLX=0;pose.kneeRX=0;
     pose.footLX=0;pose.footRX=0;
+    pose.hipsRY=pose.hipsRZ=pose.legLY=pose.legRY=pose.legLZ=pose.legRZ=pose.footLZ=pose.footRZ=0;
     pose.hipsY=this.hipsBaseY;
     if(this.mode==='idle'){const breath=Math.sin(this.bt*1.8);
       pose.chestX=breath*.03;pose.headX=Math.sin(this.bt*.45)*.08;
@@ -1222,7 +1225,7 @@ class VRMRig{
       pose.footLX=Sg.footL*.02;pose.footRX=Sg.footR*.02;
       pose.hipsY=this.hipsBaseY+breath*.01;}
     else if(this.mode==='walk'){const fem=this.female;this.v=lerp(this.v||1.35,clamp(this.spd,.4,3.6),1-Math.exp(-dt*8));
-      const r=this.run=clamp((this.v-1.8)/.8,0,1),amp=lerp(fem?.37:.42,fem?.68:.75,r)*clamp(this.v/1.35,.6,1),stride=4*this.legLen*Math.sin(amp)*(1+.15*r);
+      const r=this.run=clamp((this.v-1.8)/.8,0,1),amp=lerp(fem?.31:.44,fem?.64:.78,r)*clamp(this.v/1.35,.6,1),stride=4*this.legLen*Math.sin(amp)*(1+.15*r);
       this.wt+=dt*Math.PI*2*this.v/Math.max(stride,.3);
       const s=Math.sin(this.wt),c=Math.cos(this.wt);
       const leg=(ph)=>{const si=Math.sin(ph),sw=Math.max(0,Math.cos(ph+.4)),load=Math.cos(ph)<0?Math.max(0,-Math.sin(2*ph)):0;
@@ -1231,19 +1234,35 @@ class VRMRig{
       pose.hipLX=Sg.hipL*L.hip;pose.hipRX=Sg.hipR*R.hip;
       pose.kneeLX=Sg.kneeL*L.knee;pose.kneeRX=Sg.kneeR*R.knee;
       pose.footLX=Sg.footL*L.foot;pose.footRX=Sg.footR*R.foot;
-      pose.spineX=lean;pose.headX=-lean*.6;pose.headY=-s*.04;
+      const walkK=1-.6*r,roll=-c*(fem?.11:.025)*walkK,yaw=-s*(fem?.14:.06)*walkK,f=this.flip,close=fem?.065:-.02;
+      pose.hipsRY=yaw;pose.hipsRZ=roll*f;
+      pose.legLY=pose.legRY=-yaw;
+      pose.legLZ=(-close-roll)*f;pose.legRZ=(close-roll)*f;
+      pose.footLZ=close*f;pose.footRZ=-close*f;
+      pose.spineX=lean;pose.headX=-lean*.6;pose.headY=0;
       pose.hipsY=this.hipsBaseY+this.legLen*lerp((Math.abs(c)-.8)*.035,(Math.abs(s)-.7)*.08,r);}
     else if(this.mode==='jump'){this.jumpTime+=dt;this.land=.26;
       const u=clamp(this.jumpTime/.76,0,1),a=Math.sin(Math.PI*u),fem=this.female;
-      pose.hipLX=Sg.hipL*a*(fem?.35:.7);pose.kneeLX=Sg.kneeL*a*(fem?.75:1.15);
-      pose.hipRX=Sg.hipR*a*(fem?.1:.15);pose.kneeRX=Sg.kneeR*a*(fem?1:.75);
-      pose.footLX=Sg.footL*.35*(1-u);pose.footRX=Sg.footR*.35*(1-u);
-      pose.spineX=a*(fem?.02:.08);pose.headX=-a*.05;}
+      if(fem){ // ركب متقاربة والساقين للخلف
+        pose.hipLX=Sg.hipL*a*.12;pose.hipRX=-Sg.hipR*a*.08;
+        pose.kneeLX=Sg.kneeL*a*1.35;pose.kneeRX=Sg.kneeR*a*1.6;
+        pose.legLZ=-this.flip*a*.07;pose.legRZ=this.flip*a*.07;
+        pose.footLX=Sg.footL*.45*a;pose.footRX=Sg.footR*.45*a;
+        pose.spineX=-a*.06;pose.headX=-a*.06;pose.headZ=a*.08;}
+      else{ // وثبة رياضية: رجل قدام ورجل خلف
+        pose.hipLX=Sg.hipL*a;pose.kneeLX=Sg.kneeL*a*1.35;
+        pose.hipRX=-Sg.hipR*a*.3;pose.kneeRX=Sg.kneeR*a*.7;
+        pose.footLX=Sg.footL*.1*a;pose.footRX=Sg.footR*.45*a;
+        pose.spineX=a*.14;pose.headX=-a*.1;}}
     if(this.mode!=='jump'&&this.land>0){this.land-=dt;
       if(this.mode==='idle'){const d=Math.sin(Math.PI*clamp(this.land/.26,0,1))*.35;
         pose.hipLX+=Sg.hipL*d;pose.hipRX+=Sg.hipR*d;pose.kneeLX+=Sg.kneeL*d*2;pose.kneeRX+=Sg.kneeR*d*2;
         pose.footLX-=Sg.footL*d;pose.footRX-=Sg.footR*d;pose.hipsY-=this.legLen*(1-Math.cos(d));}}
     pose.lowerRZ=0;
+    A(B.hips,'y',pose.hipsRY);A(B.hips,'z',pose.hipsRZ);
+    A(B.leftUpperLeg,'y',pose.legLY);A(B.rightUpperLeg,'y',pose.legRY);
+    A(B.leftUpperLeg,'z',pose.legLZ);A(B.rightUpperLeg,'z',pose.legRZ);
+    A(B.leftFoot,'z',pose.footLZ);A(B.rightFoot,'z',pose.footRZ);
     pose.headX*=Sg.pitch;pose.chestX*=Sg.pitch;pose.spineX*=Sg.pitch;
     A(B.rightLowerArm,'z',pose.lowerRZ);
     A(B.chest,'x',pose.chestX||0);
@@ -3226,13 +3245,13 @@ function layoutHeads(){
     if(Net.mode==='host')broadcast(pkt);else if(Net.mode==='guest')sendGuestPacket(pkt);}
   dotTex||=[0,1,2].map(f=>pillSprite(x=>{for(let i=0;i<3;i++){x.beginPath();x.arc(56+i*40,i===f?40:52,11,0,7);x.fillStyle=i===f?'#fff':'#7f9be0';x.fill();}}));
   barTex||=[[20,48,30,40],[46,24,52,22],[30,40,22,52]].map(hs=>pillSprite(x=>{x.strokeStyle='#3dff8f';rr(x,4,4,184,88,44);x.stroke();x.fillStyle='#3dff8f';hs.forEach((h,i)=>x.fillRect(52+i*26,48-h/2,12,h));}));
-  const frame=Math.floor(now/180)%3,names=[];
+  const frame=Math.floor(now/180)%3;
   [['me',localMgr],...[...Avatars].map(([id,a])=>[id,a.mgr])].forEach(([id,mgr])=>{
     if(!mgr)return;
     let h=heads.get(id);if(!h){h={dots:headSprite(dotTex[0],.36,.18),talk:headSprite(barTex[0],.38,.19)};heads.set(id,h);}
     const au=remoteAudios.get(id);
     const talk=id==='me'?micOn&&isTalking(id,localStream,now):!!au&&!au.muted&&au.volume>0&&!micOff.has(id)&&isTalking(id,au.srcObject,now);
-    if(talk)names.push(resolveChatName(id));
+    
     const dots=id==='me'?mine:(typing.get(id)||0)>now;
     // ترتيب العناصر فوق الاسم بدون تداخل: الصوت ثم الرسالة ثم النقاط
     let off=.14;const y=mgr.height+0.28;
@@ -3243,10 +3262,6 @@ function layoutHeads(){
     h.dots.material.map=dotTex[frame];put(h.dots,dots,.18);
   });
   heads.forEach((h,id)=>{if(id!=='me'&&!Avatars.has(id)){h.dots.removeFromParent();h.talk.removeFromParent();heads.delete(id);typing.delete(id);voiceMeters.get(id)?.src.disconnect();voiceMeters.delete(id);}});
-  let el=$('#talkList');
-  if(!el){el=document.createElement('div');el.id='talkList';el.style.cssText='position:fixed;top:calc(100px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:30;pointer-events:none;max-width:80vw;padding:5px 12px;border-radius:99px;background:rgba(10,20,50,.85);border:1.5px solid #3dff8f;color:#fff;font:700 13px Tajawal,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';document.body.appendChild(el);}
-  el.style.display=names.length?'block':'none';
-  const label=names.length?'🔊 يتحدث: '+names.join('، '):'';if(el.textContent!==label)el.textContent=label;
 }
 function pushChatLog(name, msg){
   const log = document.getElementById('chatLog');
