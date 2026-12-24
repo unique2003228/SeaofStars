@@ -942,7 +942,7 @@ class FallbackRig{
   setMode(m,spd=1){this.st.mode=m;this.st.spd=spd||1;}
   setOnGround(v){this.st.onGround=v;}
   setExpression(m,d=2.5){this.mood=m;this.moodUntil=performance.now()/1000+d;}
-  update(dt){this.st.bt+=dt;const t=this.st.bt;const moving=this.st.mode==='walk';const jumping=this.st.mode==='jump';const bob=jumping?.12:Math.sin(t*(moving?7:1.8))*(moving?.055:.035);this.body.position.y=bob;this.jt=jumping?(this.jt||0)+dt:0;const jp=clamp(this.jt/.72,0,1),je=jp*jp*(3-2*jp);this.body.rotation.x=jumping?Math.sin(jp*Math.PI)*.1:0;this.body.rotation.z=Math.sin(t*(moving?5:.8))*(moving?.07:.025);this.body.rotation.y=Math.sin(t*.65)*.08;if(this.shadow)this.shadow.material.opacity=jumping?.09:.16;
+  update(dt){this.st.bt+=dt;const t=this.st.bt;const moving=this.st.mode==='walk';const jumping=this.st.mode==='jump';const bob=jumping?.12:Math.sin(t*(moving?7:1.8))*(moving?.055:.035);this.body.position.y=bob;this.jt=jumping&&!newTakeoff(this)?(this.jt||0)+dt:0;const jp=clamp(this.jt/.72,0,1),je=jp*jp*(3-2*jp);this.body.rotation.x=jumping?Math.sin(jp*Math.PI)*.1:0;this.body.rotation.z=Math.sin(t*(moving?5:.8))*(moving?.07:.025);this.body.rotation.y=Math.sin(t*.65)*.08;if(this.shadow)this.shadow.material.opacity=jumping?.09:.16;
     if(moving||jumping)this.g=null;
     this.animArms(dt);this.lateProp();
     if(/^[dr]_/.test(this.g||'')&&performance.now()<this.gEnd){this.body.position.y=Math.abs(Math.sin(t*6))*.18;this.body.rotation.z=Math.sin(t*3)*.3;this.body.rotation.y=Math.floor(t/2)%3===2?t*Math.PI:Math.sin(t*3)*.6;}}
@@ -1124,6 +1124,8 @@ function jumpPose(t,fem){const a=Math.pow(Math.max(0,Math.sin(Math.PI*clamp(t/.7
   const top=fem?[[.55,-.82,.08],[.68,-.62,.4]]:[[.62,-.78,-.08],[.55,-.77,.32]];
   const arm=q=>[mix(rest[0],q[0]),mix(rest[1],q[1]),P];
   return{L:arm(top),R:arm(top),h:[h,h]};}
+function newTakeoff(r){const y=r.root.position.y,d=y-(r.lastY??y);r.lastY=y;
+  if(d<-.004)r.falling=true;else if(d>.004){const again=r.falling;r.falling=false;return !!again;}return false;}
 function limitArm(a,d){if(!d)return a;const n=v=>{const l=Math.hypot(...v)||1;return v.map(c=>c/l);},U=n(a[0]),F=n(a[1]),m=-(.85*d.sw+d.u*U[0])/(1.5*d.f);
   if(F[0]<m){const k=Math.sqrt(Math.max(0,1-m*m)/(F[1]**2+F[2]**2||1));F[0]=m;F[1]*=k;F[2]*=k;}return[U,F,...a.slice(2)];}
 
@@ -1201,7 +1203,7 @@ class VRMRig{
   setOnGround(v){this._onGround=v;}
   setExpression(m,d=2.5){this.exprMood=m;this.exprUntil=performance.now()/1000+d;}
   setGesture(m,d=3.2){this.gesture=m;this.gStart=performance.now()/1000;this.gEnd=this.gStart+d;}
-  update(dt){this.bt+=dt;const B=this.bones,Sg=this.signs,k=1-Math.exp(-dt*(this.mode==='walk'?30:14));
+  update(dt){if(newTakeoff(this))this.jumpTime=0;this.bt+=dt;const B=this.bones,Sg=this.signs,k=1-Math.exp(-dt*(this.mode==='walk'?30:14));
     for(const [b,r] of this.saved)b.rotation.copy(r);this.saved.length=0;
     const A=(b,axis,v)=>{if(b)b.rotation[axis]+=(v-b.rotation[axis])*k;};
     const pose=this.pose;
@@ -3434,7 +3436,7 @@ for(const o of obstacles){const dx=player.pos.x-o.x,dz=player.pos.z-o.z,d=Math.h
   Avatars.forEach(a=>{if(a.mgr.setOnGround)a.mgr.setOnGround(a.mode!=='jump');});
   const nowT=performance.now()/1000;
   if(jumpQueued&&(player.onGround||nowT-player.lastGround<.12)&&nowT-jumpQAt<.2){
-    player.vy=7.6;player.onGround=false;jumpQueued=false;AudioSys.jump();
+    player.vy=7.6;player.onGround=false;player.lastGround=-9;jumpQueued=false;AudioSys.jump();
     if(localMgr)localMgr.setExpression('happy',1.2);}
   player.bt+=dt;
   if(!player.onGround)player.mode='jump';
