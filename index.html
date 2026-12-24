@@ -681,6 +681,7 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {VRMLoaderPlugin, VRMUtils} from '@pixiv/three-vrm';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -943,18 +944,19 @@ class FallbackRig{
   setExpression(m,d=2.5){this.mood=m;this.moodUntil=performance.now()/1000+d;}
   update(dt){this.st.bt+=dt;const t=this.st.bt;const moving=this.st.mode==='walk';const jumping=this.st.mode==='jump';const bob=jumping?.12:Math.sin(t*(moving?7:1.8))*(moving?.055:.035);this.body.position.y=bob;this.body.rotation.z=Math.sin(t*(moving?5:.8))*(moving?.07:.025);this.body.rotation.y=Math.sin(t*.65)*.08;if(this.shadow)this.shadow.material.opacity=jumping?.09:.16;
     if(moving||jumping)this.g=null;
-    this.animArms(dt);
+    this.animArms(dt);this.lateProp();
     if(/^[dr]_/.test(this.g||'')&&performance.now()<this.gEnd){this.body.position.y=Math.abs(Math.sin(t*6))*.18;this.body.rotation.z=Math.sin(t*3)*.3;this.body.rotation.y=Math.floor(t/2)%3===2?t*Math.PI:Math.sin(t*3)*.6;}}
   animArms(dt){const t=this.st.bt,on=this.g&&performance.now()<this.gEnd,mode=this.st.mode;
     const p=on?emotePose(this.g,t):mode==='idle'?idlePose(this,dt,t):walkPose(mode==='walk'?t*(this.st.spd>2.2?10:6.5):0,this.female,mode==='walk'&&this.st.spd>2.2?1:0);
     const k=1-Math.exp(-dt*(on?16:mode==='idle'?3:10)),h=on?handPose(this.g,t):(p.h||['open','open']),amp=on?(EMH[this.g]?.[2]||0):0,down=new THREE.Vector3(0,-1,0);
-    this.arms.forEach((a,n)=>{const side=n?-1:1,arm=p[n?'R':'L']||REST;
+    this.arms.forEach((a,n)=>{const side=n?-1:1,arm=((n||ITEMS[this.prop]?.two)&&!on&&ITEMS[this.prop]?.arm)||p[n?'R':'L']||REST;
       const [U,F]=[arm[0],arm[1]].map(v=>new THREE.Vector3(side*Math.max(v[0],v===arm[0]?.45:.12),v[1],v[2]).normalize());
       const q=new THREE.Quaternion().setFromUnitVectors(down,U);a.sh.quaternion.slerp(q,k);
       a.el.quaternion.slerp(q.clone().invert().multiply(new THREE.Quaternion().setFromUnitVectors(down,F)),k);
-      const want=handValues(h[n],amp,t,n),v=this.hv[n];for(let i=0;i<7;i++)v[i]=(v[i]||0)+((want[i]||0)-(v[i]||0))*k;
+      const want=handValues(n&&this.prop?'grip':h[n],amp,t,n),v=this.hv[n];for(let i=0;i<7;i++)v[i]=(v[i]||0)+((want[i]||0)-(v[i]||0))*k;
       this.fingers[n].forEach((joints,i)=>joints.forEach((g,j)=>{const c=clamp(v[i],-.2,1);g.rotation.z=-side*c*(i?[1.3,1.5,1][j]:.6);
         if(i&&!j)g.rotation.x=-v[5]*[0,.2,.04,-.14,-.28][i];}));});}
+  lateProp(){placeProp(this);}
   dispose(){try{this.root.parent&&this.root.parent.remove(this.root);this.root.traverse(o=>{if(o.isMesh){o.geometry?.dispose();const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>m?.dispose());}});}catch(e){}}
 }
 
@@ -1287,7 +1289,7 @@ class VRMRig{
         if(this._ex.blink&&!(F&&!M)){setE('blink',both*open);setE('blinkLeft',0);setE('blinkRight',0);}
         else{setE('blink',0);setE('blinkLeft',clamp(both+L,0,1)*open);setE('blinkRight',clamp(both+R,0,1)*open);}}}catch(e){}
     this.vrm.update(Math.min(dt,1/30));}
-  applyFingers(dt){const k=1-Math.exp(-dt*14),f=this.flip,h=this.hand||['relax','relax'],amp=this.handAmp||0;
+  applyFingers(dt){placeProp(this);const k=1-Math.exp(-dt*14),f=this.flip,h=this.hand||['relax','relax'],amp=this.handAmp||0;
     this.fingers.forEach((hand,n)=>{const side=n?-1:1,want=handValues(h[n],amp,this.bt,n),v=this.hv[n];
       for(let i=0;i<7;i++)v[i]=(v[i]||0)+((want[i]||0)-(v[i]||0))*k;
       hand.forEach((joints,i)=>joints.forEach((b,j)=>{if(!b)return;const c=clamp(v[i],-.35,1.05);
@@ -1302,6 +1304,7 @@ class VRMRig{
     if(on){this.idl=null;}else if(idle||this.mode==='walk')g=1;
     const k=1-Math.exp(-dt*(on?18:idle?3:this.mode==='walk'?24:14));
     this.hand=on?handPose(m,t):p.h;this.handAmp=on?(EMH[m]?.[2]??(/khaleeji|hiphop|dabke/.test(m)?.15:0)):0;
+    const it=ITEMS[this.prop];if(it){if(!on)p.R=it.arm;this.hand=[this.hand?.[0]||'relax','grip'];this.handAmp=0;if(it.two){if(!on)p.L=it.arm;this.hand=['relax','relax'];}}
     const sm=(key,v=0)=>this.smooth[key]=(this.smooth[key]||0)+(v*g-(this.smooth[key]||0))*k;
     const keep=b=>this.saved.push([b,b.rotation.clone()]);
     for(const [side,n] of [[1,'left'],[-1,'right']]){const a=p[side>0?'L':'R'],q=a&&armQ(side,limitArm(a,this.dim),f);
@@ -1402,6 +1405,102 @@ async function tryLoadVRM(charId, customBuffer=null, allowLocalCustom=false){
   return allowLocalCustom ? await loadCustomVRM(charId) : null;
 }
 
+// ===== الأغراض اللي تنمسك =====
+const ITEMS={
+ rose:{name:'وردة',arm:[[.2,-1,.28],[-.2,.25,1],[-1,0,0]],ic:'<circle cx="12" cy="7" r="5"/><path d="M12 12v10M12 18c-4 0-5-3-5-3 4-1 5 3 5 3M9.5 7a2.5 2.5 0 0 1 5 0c0 2-3 2-3 0"/>'},
+ bouquet:{name:'بوكيه',arm:[[.2,-1,.3],[-.35,.3,.9],[-1,0,0]],ic:'<circle cx="7" cy="7" r="3"/><circle cx="17" cy="7" r="3"/><circle cx="12" cy="5" r="3"/><path d="M5 11l7 11 7-11zM9 17h6"/>'},
+ heart:{name:'قلب',two:true,arm:[[.35,-.9,.28],[-.2,.2,1],[-1,0,0]],ic:'<path d="M12 21C-4 11 5-1 12 7c7-8 16 4 0 14z"/>'}};
+const texCache={};
+function paint(key,fn){if(!texCache[key]){const c=document.createElement('canvas');c.width=c.height=256;fn(c.getContext('2d'));
+  const t=texCache[key]=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;}return texCache[key];}
+const petalTex=()=>paint('petal',x=>{const g=x.createLinearGradient(0,256,0,0);[[0,'#240004'],[.35,'#7d0012'],[.75,'#c20620'],[1,'#e8233c']].forEach(a=>g.addColorStop(...a));
+  x.fillStyle=g;x.fillRect(0,0,256,256);x.lineWidth=1.2;
+  for(let i=0;i<46;i++){const e=i*5.7;x.strokeStyle=i%2?'rgba(40,0,6,.34)':'rgba(255,110,125,.16)';x.beginPath();x.moveTo(128,256);x.quadraticCurveTo(128+(e-128)*.4,150,e,8+Math.random()*40);x.stroke();}
+  for(let i=0;i<2500;i++){x.fillStyle=Math.random()<.5?'rgba(0,0,0,.08)':'rgba(255,140,150,.08)';x.fillRect(Math.random()*256,Math.random()*256,1.5,1.5);}
+  x.strokeStyle='rgba(255,105,120,.55)';x.lineWidth=7;x.strokeRect(0,1,256,300);});
+const leafTex=()=>paint('leaf',x=>{const g=x.createLinearGradient(0,0,256,0);g.addColorStop(0,'#123f1d');g.addColorStop(.5,'#2f7a36');g.addColorStop(1,'#123f1d');x.fillStyle=g;x.fillRect(0,0,256,256);
+  x.strokeStyle='rgba(175,220,130,.6)';x.lineWidth=5;x.beginPath();x.moveTo(128,256);x.lineTo(128,0);x.stroke();x.lineWidth=2;
+  for(let y=230;y>20;y-=28)for(const d of[-1,1]){x.beginPath();x.moveTo(128,y);x.quadraticCurveTo(128+d*55,y-12,128+d*120,y-48);x.stroke();}});
+const std=(color,o={})=>new THREE.MeshStandardMaterial({color,roughness:.55,side:THREE.DoubleSide,...o});
+const gloss=(color,o={})=>new THREE.MeshPhysicalMaterial({color,roughness:.3,clearcoat:1,clearcoatRoughness:.12,side:THREE.DoubleSide,...o});
+const leafMat=()=>std(0xffffff,{map:leafTex(),emissive:0xffffff,emissiveMap:leafTex(),emissiveIntensity:.18,roughness:.65});
+function surf(fn,shade=1,n=12){const g=new THREE.PlaneGeometry(1,1,n,n),a=g.attributes.position,col=[];
+  for(let i=0;i<a.count;i++){a.setXYZ(i,...fn(a.getX(i)*2,a.getY(i)+.5));col.push(shade,shade,shade);}
+  g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();return g;}
+let headGeo,sepalGeo,leafGeo;
+function roseGeos(){if(headGeo)return;
+  // 34 بتلة: برعم ملتف في النص، ثم كأس، ثم بتلات مفتوحة أطرافها منثنية
+  headGeo=mergeGeometries(Array.from({length:34},(_,i)=>{const f=i/33,a=i*2.39996,R=.007+.052*Math.pow(f,1.35),H=.064-.024*f*f,S=1.9-.85*f;
+    return surf((u,v)=>{const q=a+u*S*Math.pow(Math.sin(Math.min(1,v*.85+.12)*1.95),.7)+(1-f)*v*.9,au=Math.abs(u);
+      const r=.0015+.008*f+R*Math.sin(v*1.45)+f*f*.02*v**4+f*.008*au**3*v*v;
+      const y=H*Math.pow(v,1.25)*(1-.24*u**4)-f*f*.02*v**6-.004*Math.exp(-u*u*22)*v**6+.0017*Math.sin(u*7+i*3)*v**4+(1-f)*.006;
+      return[Math.cos(q)*r,y,Math.sin(q)*r];},.6+.4*f);}));
+  sepalGeo=mergeGeometries(Array.from({length:5},(_,i)=>surf((u,v)=>{const q=i*1.2566+u*.34*(1-v),r=.008+v*.055;return[Math.cos(q)*r,.016*Math.sin(v*3.3)-v*v*.038,Math.sin(q)*r];})));
+  leafGeo=surf((u,v)=>{const w=.025*Math.pow(Math.sin(Math.PI*Math.min(.999,v**.8)),.85)*(1+.1*((v*14)%1));return[u*w,Math.abs(u)*w*.35-v*v*.014,v*.07];},1,28);}
+// قلب منفوخ من سطح واحد ناعم
+function heartGeo(){const N=160,M=36,pos=[0,.07,-.052],idx=[];
+  for(let j=1;j<M;j++){const k=Math.pow(Math.cos(-Math.PI/2+Math.PI*j/M),.7),z=.052*Math.sin(-Math.PI/2+Math.PI*j/M);
+    for(let i=0;i<N;i++){const t=i/N*Math.PI*2,x=16*Math.sin(t)**3,y=13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t)+1.5,
+      r=Math.hypot(x,y)||1,m=lerp(13,r,k*k)/r*k*.0081;pos.push(x*m,.07+y*m,z);}}
+  const at=(j,i)=>1+(j-1)*N+i%N,end=pos.length/3;pos.push(0,.07,.052);
+  for(let i=0;i<N;i++){idx.push(0,at(1,i),at(1,i+1),end,at(M-1,i+1),at(M-1,i));
+    for(let j=1;j<M-1;j++)idx.push(at(j,i),at(j+1,i),at(j,i+1),at(j,i+1),at(j+1,i),at(j+1,i+1));}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();return g;}
+function mesh(p,geo,mat,x=0,y=0,z=0){const o=new THREE.Mesh(geo,mat);o.position.set(x,y,z);p.add(o);return o;}
+function tube(p,pts,r,mat){return mesh(p,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(v=>new THREE.Vector3(...v))),24,r,8),mat);}
+function mats(){return{petal:new THREE.MeshPhysicalMaterial({map:petalTex(),emissive:0xffffff,emissiveMap:petalTex(),emissiveIntensity:.26,vertexColors:true,roughness:.62,sheen:1,sheenColor:0xff3048,sheenRoughness:.4,side:THREE.DoubleSide}),
+  leaf:leafMat(),green:std(0x245a28,{emissive:0x07200a})};}
+function roseHead(p,m,scale){const h=new THREE.Group();p.add(h);h.scale.setScalar(scale);mesh(h,headGeo,m.petal);
+  mesh(h,sepalGeo,m.leaf);mesh(h,new THREE.SphereGeometry(.013,12,10),m.green,0,-.004,0).scale.y=1.3;return h;}
+function sprig(p,m,y,ang,size){const g=new THREE.Group();g.position.y=y;g.rotation.y=ang;p.add(g);g.scale.setScalar(size);
+  tube(g,[[0,0,0],[0,.018,.035],[0,.022,.075]],.0018,m.green);
+  for(const [z,x,r,k] of[[.07,0,0,1],[.035,.006,1.1,.72],[.035,-.006,-1.1,.72]]){const l=mesh(g,leafGeo,m.leaf,x,.018,z);l.rotation.y=r;l.scale.setScalar(k);}}
+function makeProp(id){const g=new THREE.Group();roseGeos();const m=mats();m.leaf.vertexColors=true;
+  if(id==='rose'){tube(g,[[0,-.16,0],[.012,-.06,.002],[-.008,.06,.006],[0,.21,0]],.0062,m.green);
+    const thorn=std(0x6a3b20);for(let i=0;i<7;i++){const a=i*2.4,t=mesh(g,new THREE.ConeGeometry(.0034,.017,7),thorn,Math.cos(a)*.009,-.12+i*.042,Math.sin(a)*.009);t.rotation.set(Math.sin(a)*1.15,0,-Math.cos(a)*1.15);}
+    sprig(g,m,.01,1.2,1.05);sprig(g,m,.085,-1.9,.9);
+    const h=roseHead(g,m,.95);h.position.y=.215;h.rotation.x=.5;
+    const dew=gloss(0xffffff,{transparent:true,opacity:.6,roughness:0});
+    for(const [a,r,y] of[[.4,.052,.036],[2.1,.06,.03],[3.9,.046,.042],[5.2,.063,.028]])mesh(h,new THREE.SphereGeometry(.0035,10,8),dew,Math.cos(a)*r,y,Math.sin(a)*r);
+    g.rotation.set(.1,0,.12);}
+  else if(id==='bouquet'){const up=new THREE.Vector3(0,1,0),white=std(0xfff8ee,{emissive:0x666055});
+    for(let i=0;i<10;i++){const a=i*(i<3?2.09:.897),r=i<3?.035:.1,y=i<3?.235:.195,end=new THREE.Vector3(Math.cos(a)*r,y,Math.sin(a)*r);
+      tube(g,[[Math.cos(a)*.008,-.1,Math.sin(a)*.008],[end.x*.3,.05,end.z*.3],end.toArray()],.0035,m.green);
+      const h=roseHead(g,m,.64);h.position.copy(end);h.quaternion.setFromUnitVectors(up,new THREE.Vector3(end.x*3,.6,end.z*3).normalize());h.rotateY(i);}
+    mesh(g,mergeGeometries(Array.from({length:110},(_,i)=>{const a=i*2.39996,r=.04+.11*((i*.618)%1),b=new THREE.SphereGeometry(.0055,6,5);b.translate(Math.cos(a)*r,.245-r*r*3.2+.018*Math.sin(i*5),Math.sin(a)*r);return b;})),white);
+    for(let i=0;i<7;i++)sprig(g,m,.13,i*.897+.45,1.35);
+    // ورق التغليف بطبقتين وحواف مموجة
+    for(const [top,color,turn] of[[.135,0xf3e3d3,0],[.148,0x2b1420,.45]]){const geo=new THREE.CylinderGeometry(top,.022,.24,48,6,true),a=geo.attributes.position;
+      for(let i=0;i<a.count;i++){const k=(a.getY(i)+.12)/.24,t=Math.atan2(a.getZ(i),a.getX(i));a.setY(i,a.getY(i)+Math.sin(t*5+turn*5)*.03*k**3);const f=1+.07*Math.sin(t*14)*k;a.setX(i,a.getX(i)*f);a.setZ(i,a.getZ(i)*f);}
+      geo.computeVertexNormals();mesh(g,geo,std(color,{roughness:.85,emissive:color,emissiveIntensity:.15}),0,.04,0).rotation.y=turn;}
+    const satin=gloss(0xb8001c,{emissive:0x3a0006});
+    mesh(g,new THREE.TorusGeometry(.043,.009,10,40),satin,0,-.045,0).rotation.x=Math.PI/2;
+    for(const d of[-1,1]){tube(g,[[0,-.045,.052],[d*.05,-.015,.064],[d*.066,-.05,.064],[0,-.048,.055]],.007,satin);tube(g,[[0,-.048,.055],[d*.02,-.09,.064],[d*.045,-.14,.05]],.0055,satin);}
+    mesh(g,new THREE.SphereGeometry(.012,12,10),satin,0,-.047,.057);}
+  else{mesh(g,heartGeo(),std(0xc4001c,{roughness:.95,metalness:0,emissive:0x50000a,side:THREE.FrontSide}));
+    g.rotation.x=-.08;return g;}
+  const w=new THREE.Group();g.rotation.set(0,0,0);g.scale.setScalar(.5);g.position.y=id==='bouquet'?.0225:0;w.add(g);return w;}
+function setProp(id){id=ITEMS[id]?id:null;if((this.prop||null)===id)return;
+  if(this.propObj){this.root.remove(this.propObj);this.propObj.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});this.propObj=null;}
+  this.prop=id;if(id)this.root.add(this.propObj=makeProp(id));}
+function placeProp(rig){if(!rig.propObj)return;const h=rig.vrm?.humanoid,UP=new THREE.Vector3(0,1,0),W=o=>o.getWorldPosition(new THREE.Vector3());
+  // نقطة القبضة = وسط الكف من الداخل، مو على عظمة اليد
+  const grip=(side,n)=>{const bone=(name,i)=>h?h.getRawBoneNode(side+name):rig.fingers[n][i][0];
+    const mid=bone('MiddleProximal',2),wr=h?h.getRawBoneNode(side+'Hand'):mid.parent;if(!wr)return null;
+    const p=W(wr),d=W(mid||wr).sub(p),ix=bone('IndexProximal',1),lt=bone('LittleProximal',4),across=ix&&lt?W(ix).sub(W(lt)).normalize():UP.clone();
+    const palm=new THREE.Vector3().crossVectors(d,across).normalize().multiplyScalar(n?-1:1);
+    p.addScaledVector(d,.78).addScaledVector(palm,d.length()*.32);return{p,across};};
+  const r=grip('right',1);if(!r)return;
+  if(ITEMS[rig.prop].two){const l=grip('left',0);if(l)r.p.lerp(l.p,.5);}
+  else{const dir=r.across;dir.y=Math.max(.3,dir.y+.3);dir.normalize().applyQuaternion(rig.root.getWorldQuaternion(new THREE.Quaternion()).invert());
+    rig.propObj.quaternion.setFromUnitVectors(UP,dir);}
+  rig.propObj.position.copy(rig.root.worldToLocal(r.p));}
+VRMRig.prototype.setProp=FallbackRig.prototype.setProp=setProp;
+let myProp=null;
+function chooseProp(id){myProp=id;localMgr?.setProp(id);sendEmote('item:'+(id||''));}
+setInterval(()=>{if(!myProp||!gameActive)return;localMgr?.setProp(myProp);const m='item:'+myProp;
+  if(Net.mode==='host')broadcast({t:'e',id:'host',m});else if(Net.mode==='guest')sendGuestPacket({t:'e',id:Net.myId,m});},4000);
+
 class RigManager{
   constructor(pf,isLocal=false){this.pf=pf;this.isLocal=isLocal;this.fallback=new FallbackRig(pf);this.vrm=null;
     this.current=this.fallback;this.root=this.fallback.root;this.height=this.fallback.height;
@@ -1427,6 +1526,7 @@ class RigManager{
       newRig.root.rotation.copy(old.root.rotation);
       newRig.setMode(this.mode,this.spd);
       if(newRig.calibrate)newRig.calibrate();
+      newRig.setProp(this.prop);
       const parent=old.root.parent;
       if(parent){parent.add(newRig.root);old.dispose();}
       this.current=newRig;this.vrm=newRig;this.root=newRig.root;this.height=newRig.height;
@@ -1437,6 +1537,7 @@ class RigManager{
     if(this.isLocal)setTimeout(run,0);
     else setTimeout(run,0);
   }
+  setProp(id){this.prop=id;this.current.setProp(id);}
   setMode(m,spd=1){this.mode=m;this.spd=spd||1;this.current.setMode(m,spd);}
   setOnGround(v){if(this.current.setOnGround)this.current.setOnGround(v);}
   setExpression(m,d){if(this.current.setExpression)this.current.setExpression(m,d);}
@@ -3125,7 +3226,9 @@ function onChat(id,msg){
   spawnBubble(id,msg);
   pushChatLog(resolveChatName(id), msg);
 }
-function onEmote(id,m){if(!Object.hasOwn(EM,m))return;if(id!=='me'&&id!==Net.myId&&localMutedChat.has(id))return;
+function onEmote(id,m){if(typeof m==='string'&&m.startsWith('item:')){const t=id==='me'?localMgr:Avatars.get(id)?.mgr;t?.setProp(m.slice(5));
+    if(Net.mode==='host'&&id!=='me')broadcast({t:'e',id,m});return;}
+  if(!Object.hasOwn(EM,m))return;if(id!=='me'&&id!==Net.myId&&localMutedChat.has(id))return;
   const mgr=id==='me'?localMgr:Avatars.get(id)?.mgr;if(!mgr)return;
   const d=EM[m][1];mgr.emoteUntil=performance.now()+d*1000;mgr.setExpression(m,d);mgr.setGesture(m,d);}
 function sendEmote(m){
@@ -3807,12 +3910,15 @@ $('#emoteBtn').onclick=()=>{AudioSys.click();$('#emotePanel').classList.toggle('
 $('#emoteBtn').innerHTML=icon('happy')+'<small>Emotes</small>';
 {const panel=$('#emotePanel'),el=(tag,cls,html='')=>{const e=document.createElement(tag);e.className=cls;e.innerHTML=html;return e;};
 const faces=['laugh','happy','surprised','angry','sad','love','think'];
-const secs=[['تعابير',m=>faces.includes(m)],['حركات',m=>!faces.includes(m)&&!m.startsWith('r_')],['رقصات',m=>m.startsWith('r_')]];
+const secs=[['تعابير',m=>faces.includes(m)],['حركات',m=>!faces.includes(m)&&!m.startsWith('r_')],['رقصات',m=>m.startsWith('r_')],['أغراض',()=>false]];
 const head=el('header','','<b>الإيموت</b>'),close=el('button','epClose','✕'),nav=el('nav',''),grid=el('div','epGrid');
 head.append(close);panel.append(head,nav,grid);close.onclick=()=>panel.classList.add('hidden');
 const tabs=secs.map(([title,has],i)=>{const t=el('button','',title);nav.append(t);t.onclick=()=>show(i);return t;});
 function show(i){tabs.forEach((t,j)=>t.classList.toggle('sel',i===j));grid.replaceChildren();grid.scrollTop=0;
-  for(const m in EM)if(secs[i][1](m)){const b=el('button','',icon(m)+'<small>'+EM[m][0]+'</small>');b.onclick=()=>{sendEmote(m);panel.classList.add('hidden');};grid.append(b);}}
+  if(i===3)for(const [k,v] of [...Object.entries(ITEMS),['',{name:'بدون',ic:'<circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/>'}]]){
+     const b=el('button','','<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+v.ic+'</svg><small>'+v.name+'</small>');
+     b.onclick=()=>{chooseProp(k||null);panel.classList.add('hidden');};grid.append(b);}
+   for(const m in EM)if(secs[i][1](m)){const b=el('button','',icon(m)+'<small>'+EM[m][0]+'</small>');b.onclick=()=>{sendEmote(m);panel.classList.add('hidden');};grid.append(b);}}
 show(0);}
 $('#btnPause').onclick=()=>{AudioSys.click();$('#modalPause').classList.remove('hidden');};
 $('#adminBtn').onclick=()=>{AudioSys.click();openAdminPanel();};
