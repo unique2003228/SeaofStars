@@ -2455,6 +2455,10 @@ function refreshPreview(){if(!pvRenderer)initPreview();
   if(isVrmCharacter(draft.charId))pvMgr.startUpgrade();}
 
 const IDP='mojtama-ghoom-v19-';
+// حط هنا بيانات خادم TURN (من مزود مثل Cloudflare أو Metered) عشان يشتغل الاتصال بين كل الشبكات
+// مثال: {urls:'turn:HOST:443?transport=tcp',username:'USER',credential:'PASS'}
+const TURN_SERVERS=[];
+const PEER_OPTS=TURN_SERVERS.length?{debug:1,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},...TURN_SERVERS]}}:{debug:1};
 const Net={mode:null,peer:null,conns:[],hostConn:null,myId:'host',code:'',cap:4,roomType:'private',isPublic:false,
   deviceId:DEVICE_ID,bans:new Set(),mutedVoice:new Set(),mutedChat:new Set(),admins:new Set(),roomName:'',shutdownAt:0,
   _hostTransferring:false,_reconnecting:false,_isLeaving:false,_peerRetryCount:0,_transferRoster:null,_joinTimeout:null};
@@ -2808,7 +2812,7 @@ function startPeer(){
   if(!window.Peer||!Net.code||Net.mode!=='host')return;
   const attemptCode=Net.code;
   let peer;
-  try{peer=new Peer(IDP+attemptCode,{debug:1});}catch(e){console.warn('Peer creation',e);setTimeout(()=>startPeer(),1000);return;}
+  try{peer=new Peer(IDP+attemptCode,PEER_OPTS);}catch(e){console.warn('Peer creation',e);setTimeout(()=>startPeer(),1000);return;}
   Net.peer=peer;setupPeerMedia(peer);
   peer.on('open',id=>{
     if(Net.peer!==peer||Net.code!==attemptCode)return;
@@ -2980,10 +2984,10 @@ function joinRoom(code){
     showLoading('جاري دخول الخادم','نجهّز الاتصال — انتظر 3 ثوانٍ',true);
     $('#ovCancel').onclick=()=>{Net._hostTransferring=false;Net._reconnecting=false;disposeNet();hideOverlay(true);};
     let peer;
-    try{peer=new Peer({debug:1});}catch(e){toast('تعذر إنشاء اتصال');return;}
+    try{peer=new Peer(PEER_OPTS);}catch(e){toast('تعذر إنشاء اتصال');return;}
     Net.peer=peer;setupPeerMedia(peer);setupGuestMesh(peer);
     clearJoinTimeout();
-    if(!continuingTransfer)Net._joinTimeout=setTimeout(()=>{if(Net.peer!==peer)return;toast('تعذر الوصول لخادم الاتصال، تأكد من الإنترنت');disposeNet();hideOverlay(true);},20000);
+    if(!continuingTransfer)Net._joinTimeout=setTimeout(()=>{if(Net.peer!==peer)return;disposeNet();hideOverlay(true);alert('فشل في الخطوة 1: ما وصلنا لخادم PeerJS. تأكد من الإنترنت أو جرّب بعد شوي.');},20000);
     peer.on('open',()=>{
       if(Net.peer!==peer)return;
       clearJoinTimeout();
@@ -2993,7 +2997,9 @@ function joinRoom(code){
         if(Net._joinTimeout===tmo)Net._joinTimeout=null;
         if(welcomed)return;
         if(Net._hostTransferring||Net._reconnecting){console.warn('Waiting for transferred host',code);scheduleTransferredReconnect(code,900);return;}
-        toast('انتهت مهلة الاتصال');disposeNet();hideOverlay();
+        const ice=conn.peerConnection?.iceConnectionState||'لا يوجد',opened=conn.open;disposeNet();hideOverlay(true);
+        alert(opened?'فشل في الخطوة 3: انفتح الاتصال بس المضيف ما رد. خله يحدّث الصفحة ويسوي غرفة جديدة.'
+          :'فشل في الخطوة 2: ما انفتح الاتصال مع المضيف (ICE: '+ice+'). غالباً المضيف مو فاتح اللعبة، أو الشبكة تحتاج TURN.');
       },25000);
       Net._joinTimeout=tmo;
       conn.on('open',()=>{if(Net.hostConn===conn){conn.__lastDataAt=Date.now();safeSend(conn,{t:'hello',pf:S.pf,previousId:Net.myId,deviceId:DEVICE_ID,peerId:Net.peer?.id||''});}});
