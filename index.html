@@ -19,6 +19,56 @@
 <link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://unpkg.com/mqtt@5.3.5/dist/mqtt.min.js"></script>
+<script>
+// اتصال مزدوج: مباشر (PeerJS)، وإذا ما انفتح مع المضيف خلال 8 ثواني تمر البيانات عبر MQTT
+(()=>{const Real=window.Peer;if(!Real||!window.mqtt)return;
+const T='mojtama_ghoom_relay_v1/',HOST='mojtama-ghoom-v19-',rid=()=>Math.random().toString(36).slice(2,12);
+const enc=o=>JSON.stringify(o,(k,v)=>{if(v instanceof ArrayBuffer||ArrayBuffer.isView(v)){const u=v instanceof ArrayBuffer?new Uint8Array(v):new Uint8Array(v.buffer,v.byteOffset,v.byteLength);let b='';for(let i=0;i<u.length;i+=32768)b+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return{__bin:btoa(b)};}return v;});
+const dec=t=>JSON.parse(t,(k,v)=>v&&typeof v.__bin==='string'?Uint8Array.from(atob(v.__bin),c=>c.charCodeAt(0)).buffer:v);
+class Emitter{constructor(){this._h={};}on(e,f){(this._h[e]||=[]).push(f);return this;}emit(e,...a){(this._h[e]||[]).forEach(f=>f(...a));}}
+class Conn extends Emitter{
+  constructor(hp,peer,cid,real){super();Object.assign(this,{hp,peer,cid,real,relay:!real,ready:false,dead:false,last:Date.now()});}
+  get open(){return this.relay?this.ready:!!this.real?.open;}
+  get dataChannel(){return this.relay?null:this.real?.dataChannel;}
+  get peerConnection(){return this.relay?null:this.real?.peerConnection;}
+  send(d){if(!this.relay)return this.real.send(d);if(this.ready)this.hp._pub(this.peer,{c:this.cid,d});}
+  close(){if(this.dead)return;if(this.relay)this.hp._pub(this.peer,{c:this.cid,x:1});else try{this.real.close();}catch(e){}this._end();}
+  _end(){if(this.dead)return;this.dead=true;this.ready=false;clearTimeout(this.timer);clearInterval(this.syn);delete this.hp._c[this.cid];this.emit('close');}
+  fallback(){if(this.dead||this.relay||this.real?.open)return;this.relay=true;clearTimeout(this.timer);try{this.real?.close();}catch(e){}
+    this.hp._c[this.cid]=this;let n=0;const ask=()=>{if(this.ready||this.dead)return clearInterval(this.syn);
+      if(++n>7){clearInterval(this.syn);this.hp.emit('error',{type:'peer-unavailable'});return;}this.hp._pub(this.peer,{c:this.cid,syn:1,from:this.hp.id});};
+    this.syn=setInterval(ask,1500);ask();}}
+window.Peer=class extends Emitter{
+  constructor(id,opts){super();if(typeof id==='object'){opts=id;id=undefined;}
+    this.id=id||'g'+rid()+rid();this.destroyed=false;this.disconnected=false;this._c={};this._out=[];
+    let opened=false;const open=()=>{if(opened||this.destroyed)return;opened=true;this.emit('open',this.id);};
+    this.real=new Real(this.id,opts);this.real.on('open',open);
+    this.real.on('connection',c=>this.emit('connection',c));this.real.on('call',c=>this.emit('call',c));
+    this.real.on('disconnected',()=>setTimeout(()=>{try{if(!this.destroyed)this.real.reconnect();}catch(e){}},3000));
+    this.real.on('error',e=>{if(e.type==='peer-unavailable'){this._out.forEach(c=>{if(c.peer.startsWith(HOST)&&String(e.message||'').includes(c.peer))c.fallback();});return;}
+      if(e.type!=='unavailable-id'&&this._mq)return;this.emit('error',e);});
+    this.mq=mqtt.connect('wss://broker.emqx.io:8084/mqtt');
+    this.mq.on('connect',()=>this.mq.subscribe(T+this.id,()=>{this._mq=true;setTimeout(open,4000);}));
+    this.mq.on('message',(t,msg)=>{try{this._in(dec(msg.toString()));}catch(e){console.warn(e);}});
+    this.beat=setInterval(()=>Object.values(this._c).forEach(c=>{if(!c.ready)return;if(Date.now()-c.last>30000)return c._end();this._pub(c.peer,{c:c.cid,hb:1});}),5000);
+    addEventListener('pagehide',()=>Object.values(this._c).forEach(c=>c.close()));}
+  _pub(to,m){this.mq.publish(T+to,enc(m));}
+  _in(m){let c=this._c[m.c];
+    if(m.syn){if(!c){c=this._c[m.c]=new Conn(this,m.from,m.c);this.emit('connection',c);c.ready=true;setTimeout(()=>c.emit('open'),30);}this._pub(c.peer,{c:m.c,ack:1});return;}
+    if(!c)return;c.last=Date.now();
+    if(m.ack){if(!c.ready){c.ready=true;c.emit('open');}}else if(m.x)c._end();else if('d' in m)c.emit('data',m.d);}
+  connect(to,o){let real=null;try{real=this.real.open?this.real.connect(to,o):null;}catch(e){}
+    const c=new Conn(this,to,rid(),real||null);c.relay=false;this._out.push(c);
+    if(real){real.on('open',()=>{if(!c.relay){c.opened=true;clearTimeout(c.timer);c.emit('open');}});real.on('data',d=>{if(!c.relay)c.emit('data',d);});
+      real.on('close',()=>{if(c.relay)return;if(c.opened||!to.startsWith(HOST))c._end();else c.fallback();});real.on('error',e=>{if(!c.relay&&real.open)c.emit('error',e);});}
+    if(to.startsWith(HOST))c.timer=setTimeout(()=>c.fallback(),real?8000:0);
+    return c;}
+  call(...a){return this.real.call(...a);}
+  reconnect(){}
+  destroy(){if(this.destroyed)return;this.destroyed=true;Object.values(this._c).forEach(c=>c.close());clearInterval(this.beat);
+    this._out.forEach(c=>clearTimeout(c.timer));setTimeout(()=>this.mq.end(),300);this.real.destroy();}
+};})();
+</script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden}
