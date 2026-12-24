@@ -942,7 +942,7 @@ class FallbackRig{
   setMode(m,spd=1){this.st.mode=m;this.st.spd=spd||1;}
   setOnGround(v){this.st.onGround=v;}
   setExpression(m,d=2.5){this.mood=m;this.moodUntil=performance.now()/1000+d;}
-  update(dt){this.st.bt+=dt;const t=this.st.bt;const moving=this.st.mode==='walk';const jumping=this.st.mode==='jump';const bob=jumping?.12:Math.sin(t*(moving?7:1.8))*(moving?.055:.035);this.body.position.y=bob;this.body.rotation.z=Math.sin(t*(moving?5:.8))*(moving?.07:.025);this.body.rotation.y=Math.sin(t*.65)*.08;if(this.shadow)this.shadow.material.opacity=jumping?.09:.16;
+  update(dt){this.st.bt+=dt;const t=this.st.bt;const moving=this.st.mode==='walk';const jumping=this.st.mode==='jump';const bob=jumping?.12:Math.sin(t*(moving?7:1.8))*(moving?.055:.035);this.body.position.y=bob;this.jt=jumping?(this.jt||0)+dt:0;const jp=clamp(this.jt/.72,0,1),je=jp*jp*(3-2*jp);this.body.rotation.x=jumping&&!this.female?Math.sin(jp*Math.PI)*.4:0;this.body.rotation.z=Math.sin(t*(moving?5:.8))*(moving?.07:.025);this.body.rotation.y=jumping&&this.female?je*Math.PI*2:Math.sin(t*.65)*.08;if(this.shadow)this.shadow.material.opacity=jumping?.09:.16;
     if(moving||jumping)this.g=null;
     this.animArms(dt);this.lateProp();
     if(/^[dr]_/.test(this.g||'')&&performance.now()<this.gEnd){this.body.position.y=Math.abs(Math.sin(t*6))*.18;this.body.rotation.z=Math.sin(t*3)*.3;this.body.rotation.y=Math.floor(t/2)%3===2?t*Math.PI:Math.sin(t*3)*.6;}}
@@ -1233,20 +1233,21 @@ class VRMRig{
       pose.headX=-0.03;pose.headY=-s*0.05;
       pose.hipsY=this.hipsBaseY+lerp((Math.abs(c)-1)*.03,(Math.abs(s)-.6)*.07,r);}
     else if(this.mode==='jump'){this.jumpTime+=dt;
-      if(!this._onGround){pose.armLX=-2.0;pose.armRX=-2.0;
-        pose.armLZ=Sg.hangL*0.15;pose.armRZ=Sg.hangR*0.15;
-        pose.elbowLX=Sg.fwdL*.4;pose.elbowRX=Sg.fwdR*.4;
-        pose.hipLX=Sg.hipL*0.6;pose.hipRX=Sg.hipR*(-0.25);
-        pose.kneeLX=Sg.kneeL*1.2;pose.kneeRX=Sg.kneeR*0.6;
-        pose.footLX=Sg.footL*0.35;pose.footRX=Sg.footR*0.35;
-        pose.spineX=-0.15;pose.headX=-0.2;pose.hipsY=this.hipsBaseY;}
-      else if(this.jumpTime<.12){const p=this.jumpTime/.12;
-        pose.hipLX=Sg.hipL*0.4*p;pose.hipRX=Sg.hipR*0.4*p;
-        pose.armLX=-1.6*p;pose.armRX=-1.6*p;
-        pose.armLZ=Sg.hangL*(0.4+0.2*p);pose.armRZ=Sg.hangR*(0.4+0.2*p);
-        pose.footLX=Sg.footL*0.2*p;pose.footRX=Sg.footR*0.2*p;
-        pose.spineX=0.1*p;pose.hipsY=this.hipsBaseY-0.05*p;}
-      else{pose.hipLX=Sg.hipL*0.15;pose.hipRX=Sg.hipR*0.15;pose.spineX=0;pose.headX=0;pose.hipsY=this.hipsBaseY;}}
+      pose.hipsY=this.hipsBaseY;
+      if(this.female){ // دوران رشيق: ذراعين مفتوحة ورجل مثنية للخلف
+        pose.armLZ=Sg.hangL*.25;pose.armRZ=-Sg.hangR*.55;
+        pose.elbowLX=Sg.fwdL*.3;pose.elbowRX=Sg.fwdR*.45;
+        pose.hipLX=Sg.hipL*.12;pose.footLX=Sg.footL*.5;
+        pose.hipRX=-Sg.hipR*.2;pose.kneeRX=Sg.kneeR*1.9;pose.footRX=Sg.footR*.4;
+        pose.spineX=-.1;pose.headX=-.12;pose.headZ=.14;}
+      else{ // نطة البطل: قبضة للسماء وركبة مرفوعة
+        pose.armRZ=-Sg.hangR*1.4;pose.armLZ=Sg.hangL*1.05;pose.armLX=-Sg.fwdL*.6;
+        pose.elbowLX=Sg.fwdL*1.1;
+        pose.hipLX=Sg.hipL*1.25;pose.kneeLX=Sg.kneeL*1.75;
+        pose.hipRX=-Sg.hipR*.3;pose.kneeRX=Sg.kneeR*.8;pose.footRX=Sg.footR*.45;
+        pose.spineX=-.08;pose.spineY=.18;pose.headX=-.22;}}
+    {const p=this.mode==='jump'&&this.female?clamp(this.jumpTime/.72,0,1):0,spin=p*p*(3-2*p)*Math.PI*2;
+      this.vrm.scene.rotation.y+=spin-(this.spin||0);this.spin=spin;}
     pose.lowerRZ=0;
     pose.headX*=Sg.pitch;pose.chestX*=Sg.pitch;pose.spineX*=Sg.pitch;
     A(B.rightLowerArm,'z',pose.lowerRZ);
@@ -2483,6 +2484,7 @@ function handlePeerMeshPacket(conn,d){
     return;
   }
   if(d.t==='mic'){const pid=conn.__remotePlayerId;if(d.on)micOff.delete(pid);else micOff.add(pid);}
+  else if(d.t==='ty')setTyping(conn.__remotePlayerId,d.on);
   else if(d.t==='s')applyState(d.id,d.x,d.y,d.z,d.ry,d.m,d.h||null,d.q);
   else if(d.t==='c')onChat(d.id,d.msg);
   else if(d.t==='e')onEmote(d.id,d.m);
@@ -2640,7 +2642,7 @@ function asArrayBuffer(data){
 }
 async function sendVrmBufferNow(conn,ownerId,rawBuffer){
   let buffer=asArrayBuffer(rawBuffer),z=false;
-  if(!buffer||!conn?.open||buffer.byteLength<1||buffer.byteLength>30*1024*1024)return false;
+  if(!buffer||!conn?.open||buffer.byteLength<1||buffer.byteLength>70*1024*1024)return false;
   if(typeof CompressionStream!=='undefined')try{const c=await gz(buffer,new CompressionStream('gzip'));if(c.byteLength<buffer.byteLength*.92){buffer=c;z=true;}}catch(e){}
   const total=Math.ceil(buffer.byteLength/VRM_CHUNK_SIZE);
   if(!safeSend(conn,{t:'vrm_start',id:ownerId,size:buffer.byteLength,total,z}))return false;
@@ -2682,7 +2684,7 @@ async function sendAvailableVrmAssets(conn){
   }catch(e){console.warn('send available VRM assets',e);}
 }
 async function finishIncomingVrm(ownerId,buffer,conn,isHost){
-  if(!buffer||buffer.byteLength<1||buffer.byteLength>30*1024*1024)return;
+  if(!buffer||buffer.byteLength<1||buffer.byteLength>70*1024*1024)return;
   let targetId=ownerId;
   if(isHost){
     targetId=conn?.pid;
@@ -2731,7 +2733,7 @@ function handleVrmPacket(conn,d,isHost){
   if(!ownerId)return true;
   if(d.t==='vrm_start'){
     const size=Number(d.size),total=Number(d.total);
-    if(!Number.isFinite(size)||size<1||size>30*1024*1024||!Number.isInteger(total)||total<1||total>3000){incomingVrmTransfers.delete(ownerId);return true;}
+    if(!Number.isFinite(size)||size<1||size>70*1024*1024||!Number.isInteger(total)||total<1||total>3000){incomingVrmTransfers.delete(ownerId);return true;}
     if(isHost&&!isVrmCharacter(conn?.pf?.charId))return true;
     incomingVrmTransfers.set(ownerId,{z:!!d.z,size,total,chunks:[],received:0,conn,isHost,next:0});
     return true;
@@ -2896,6 +2898,9 @@ function hostData(conn,d){
   }else if(d.t==='c'){
     if(Net.mutedChat.has(conn.deviceId))return;
     onChat(conn.pid,d.msg);
+  }else if(d.t==='ty'){
+    if(!conn.pid||Net.mutedChat.has(conn.deviceId))return;
+    setTyping(conn.pid,d.on);broadcast({t:'ty',id:conn.pid,on:!!d.on},conn);
   }else if(d.t==='e'){
     onEmote(conn.pid,d.m);
   }else if(d.t==='mic'){
@@ -3100,6 +3105,8 @@ function guestData(d){
     onChat(d.id,d.msg);
   }else if(d.t==='e'){
     onEmote(d.id,d.m);
+  }else if(d.t==='ty'){
+    setTyping(d.id,d.on);
   }else if(d.t==='vrm_request'){
     if(d.id===Net.myId)sendMyCustomVrmToHost();
   }else if(d.t==='mic'){
@@ -3197,10 +3204,55 @@ function spawnBubble(id,msg){
   bubbles.set(id,{sp,age:0,mgr});}
 function updateBubbles(dt){
   bubbles.forEach((b,id)=>{b.age+=dt;
-    b.sp.position.y=b.mgr.height+0.55+b.age*.01;
+    if(b.sp.parent!==b.mgr.root)b.mgr.root.add(b.sp);
     b.s||=b.sp.scale.clone();const q=Math.min(1,b.age*3)-1;b.sp.scale.copy(b.s).multiplyScalar(Math.max(.01,1+2.7*q*q*q+1.7*q*q));
     if(b.age>8.5)b.sp.material.opacity=clamp(1-(b.age-8.5)/1.5,0,1);
     if(b.age>10){b.mgr.root.remove(b.sp);b.sp.material.map.dispose();b.sp.material.dispose();bubbles.delete(id);}});}
+const typing=new Map(),heads=new Map(),voiceMeters=new Map();
+let myTyping=false,myTypingAt=0;
+function setTyping(id,on){if(!id||id===Net.myId)return;if(on&&!localMutedChat.has(id))typing.set(id,performance.now()+5000);else typing.delete(id);}
+function pillSprite(draw){const c=document.createElement('canvas');c.width=192;c.height=96;const x=c.getContext('2d');
+  rr(x,4,4,184,88,44);x.fillStyle='rgba(10,20,50,.95)';x.fill();x.lineWidth=5;draw(x);
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;}
+let dotTex,barTex;
+function headSprite(tex,w,h){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));sp.layers.set(1);sp.scale.set(w,h,1);sp.renderOrder=65;return sp;}
+function isTalking(id,stream,now){
+  const ctx=AudioSys.ctx;if(!ctx||!stream||!stream.getAudioTracks().length)return false;
+  let m=voiceMeters.get(id);
+  if(!m||m.stream!==stream){try{m?.src.disconnect();const src=ctx.createMediaStreamSource(stream),an=ctx.createAnalyser();an.fftSize=512;src.connect(an);
+    m={stream,src,an,buf:new Uint8Array(512),until:0};voiceMeters.set(id,m);}catch(e){return false;}}
+  m.an.getByteTimeDomainData(m.buf);let sum=0;for(const v of m.buf)sum+=((v-128)/128)**2;
+  if(Math.sqrt(sum/m.buf.length)>.025)m.until=now+400;
+  return now<m.until;}
+function layoutHeads(){
+  const now=performance.now(),inp=$('#chatInput');
+  const mine=!chatBlocked&&document.activeElement===inp&&!!inp.value.trim();
+  if(mine!==myTyping||(mine&&now-myTypingAt>2000)){myTyping=mine;myTypingAt=now;const pkt={t:'ty',id:Net.mode==='host'?'host':Net.myId,on:mine};
+    if(Net.mode==='host')broadcast(pkt);else if(Net.mode==='guest')sendGuestPacket(pkt);}
+  dotTex||=[0,1,2].map(f=>pillSprite(x=>{for(let i=0;i<3;i++){x.beginPath();x.arc(56+i*40,i===f?40:52,11,0,7);x.fillStyle=i===f?'#fff':'#7f9be0';x.fill();}}));
+  barTex||=[[20,48,30,40],[46,24,52,22],[30,40,22,52]].map(hs=>pillSprite(x=>{x.strokeStyle='#3dff8f';rr(x,4,4,184,88,44);x.stroke();x.fillStyle='#3dff8f';hs.forEach((h,i)=>x.fillRect(52+i*26,48-h/2,12,h));}));
+  const frame=Math.floor(now/180)%3,names=[];
+  [['me',localMgr],...[...Avatars].map(([id,a])=>[id,a.mgr])].forEach(([id,mgr])=>{
+    if(!mgr)return;
+    let h=heads.get(id);if(!h){h={dots:headSprite(dotTex[0],.36,.18),talk:headSprite(barTex[0],.38,.19)};heads.set(id,h);}
+    const au=remoteAudios.get(id);
+    const talk=id==='me'?micOn&&isTalking(id,localStream,now):!!au&&!au.muted&&au.volume>0&&!micOff.has(id)&&isTalking(id,au.srcObject,now);
+    if(talk)names.push(resolveChatName(id));
+    const dots=id==='me'?mine:(typing.get(id)||0)>now;
+    // ترتيب العناصر فوق الاسم بدون تداخل: الصوت ثم الرسالة ثم النقاط
+    let off=.14;const y=mgr.height+0.28;
+    const put=(sp,show,height)=>{if(sp.parent!==mgr.root)mgr.root.add(sp);sp.visible=show;sp.position.set(0,y,0);
+      sp.center.set(.5,-off/Math.max(sp.scale.y,.001));if(show)off+=height+.03;};
+    h.talk.material.map=barTex[frame];put(h.talk,talk,.19);
+    const b=bubbles.get(id);if(b)put(b.sp,true,b.s?b.s.y:b.sp.scale.y);
+    h.dots.material.map=dotTex[frame];put(h.dots,dots,.18);
+  });
+  heads.forEach((h,id)=>{if(id!=='me'&&!Avatars.has(id)){h.dots.removeFromParent();h.talk.removeFromParent();heads.delete(id);typing.delete(id);voiceMeters.get(id)?.src.disconnect();voiceMeters.delete(id);}});
+  let el=$('#talkList');
+  if(!el){el=document.createElement('div');el.id='talkList';el.style.cssText='position:fixed;top:calc(100px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:30;pointer-events:none;max-width:80vw;padding:5px 12px;border-radius:99px;background:rgba(10,20,50,.85);border:1.5px solid #3dff8f;color:#fff;font:700 13px Tajawal,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';document.body.appendChild(el);}
+  el.style.display=names.length?'block':'none';
+  const label=names.length?'🔊 يتحدث: '+names.join('، '):'';if(el.textContent!==label)el.textContent=label;
+}
 function pushChatLog(name, msg){
   const log = document.getElementById('chatLog');
   if(!log) return;
@@ -3396,7 +3448,7 @@ for(const o of obstacles){const dx=player.pos.x-o.x,dz=player.pos.z-o.z,d=Math.h
     const spd2=o.position.distanceTo(a.prev)/Math.max(dt,.001);a.prev.copy(o.position);
     a.mgr.setMode(a.mode,clamp(spd2,.4,3.6));
     a.mgr.update(dt);});
-  updateBubbles(dt);
+  updateBubbles(dt);layoutHeads();
   if(typeof updateSpatialVoice==='function')updateSpatialVoice();
   if(worldBoundary)worldBoundary.userData.updateNear(player.pos);
   
@@ -3855,7 +3907,7 @@ $('#vrmFileInput').onchange=async (e)=>{
     setTimeout(requestFSAgain, 800);
   }
   if(!file) return;
-  if(file.size > 30*1024*1024){toast('الملف كبير جداً (الحد 30MB)');return;}
+  if(file.size > 70*1024*1024){toast('الملف كبير جداً (الحد 70MB)');return;}
   try{
     if(!isVrmCharacter(draft.charId)){draft.charId='boy';draft.gender='male';}
     const buf=await readFileBuffer(file);
