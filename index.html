@@ -67,7 +67,7 @@ window.Peer=class extends Emitter{
     const c=new Conn(this,to,rid(),real||null);c.relay=false;this._out.push(c);
     if(real){real.on('open',()=>{if(!c.relay){c.opened=true;clearTimeout(c.timer);c.emit('open');}});real.on('data',d=>{if(!c.relay)c.emit('data',d);});
       real.on('close',()=>{if(c.relay)return;if(c.opened||!to.startsWith(HOST))c._end();else c.fallback();});real.on('error',e=>{if(!c.relay&&real.open)c.emit('error',e);});}
-    if(to.startsWith(HOST))c.timer=setTimeout(()=>c.fallback(),real?2200:0);
+    if(to.startsWith(HOST))c.timer=setTimeout(()=>c.fallback(),real?7000:0);
     return c;}
   call(...a){return this.real.call(...a);}
   reconnect(){}
@@ -561,7 +561,7 @@ button{transition:scale .15s,filter .15s}button:active{scale:.9;filter:brightnes
 
 <div id="hud" class="hidden">
   <div id="hudTop">
-<div id="hudChips"><div class="chip"><span id="hudName">..</span></div><div class="chip" id="perfChip" dir="ltr">FPS — · ping —</div><div class="chip hidden" id="roomChip"></div></div>
+<div id="hudChips"><div class="chip"><span id="hudName">..</span></div><div class="chip" id="perfChip" dir="ltr">FPS —</div><div class="chip hidden" id="roomChip"></div></div>
 <div id="hudBtns"><button id="btnPause">
       <svg class="icon" viewBox="0 0 24 24"><path d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z"/></svg>
     </button><button id="chatToggle" title="الدردشة">
@@ -655,7 +655,6 @@ button{transition:scale .15s,filter .15s}button:active{scale:.9;filter:brightnes
       <div class="settingsHeading"><b>الإطارات والمؤشرات</b><small>حد الإطارات لا يتجاوز تردد شاشتك</small></div>
       <div class="qRow" id="fpsRow"><button data-fps="20">20</button><button data-fps="30">30</button><button data-fps="45">45</button><button data-fps="60">60</button><button data-fps="90">90</button><button data-fps="120">120</button></div>
       <label class="graphicsExtra"><span><b>عرض FPS</b></span><input type="checkbox" id="fpsToggle"></label>
-      <label class="graphicsExtra"><span><b>عرض البنق</b></span><input type="checkbox" id="pingToggle"></label>
       <label class="graphicsExtra"><span><b>ضبابية الحركة</b><small>تنعّم دوران الكاميرا</small></span><input type="checkbox" id="mbToggle"></label>
     </section>
     <section class="settingsGroup">
@@ -2746,25 +2745,36 @@ function asArrayBuffer(data){
   if(data&&data.buffer instanceof ArrayBuffer)return data.buffer;
   return null;
 }
-async function sendVrmBufferNow(conn,ownerId,rawBuffer){
-  let buffer=asArrayBuffer(rawBuffer),z=false;
-  if(!buffer||!conn?.open||buffer.byteLength<1||buffer.byteLength>70*1024*1024)return false;
-  if(typeof CompressionStream!=='undefined')try{const c=await gz(buffer,new CompressionStream('gzip'));if(c.byteLength<buffer.byteLength*.92){buffer=c;z=true;}}catch(e){}
-  const total=Math.ceil(buffer.byteLength/VRM_CHUNK_SIZE);
-  if(!safeSend(conn,{t:'vrm_start',id:ownerId,size:buffer.byteLength,total,z}))return false;
-  for(let i=0;i<total;i++){
-    if(!conn.open)return false;
-    // Apply back-pressure where the browser exposes the underlying data channel.
-    while(conn.open&&conn.dataChannel&&conn.dataChannel.bufferedAmount>256*1024){
-      await new Promise(resolve=>setTimeout(resolve,8));
+const vrmJobs=new WeakMap(),vrmPacked=new WeakMap();
+async function packVrm(buffer){
+  let out=vrmPacked.get(buffer);if(out)return out;
+  out={data:buffer,z:false};
+  if(typeof CompressionStream!=='undefined')try{const c=await gz(buffer,new CompressionStream('gzip'));if(c.byteLength<buffer.byteLength*.92)out={data:c,z:true};}catch(e){}
+  vrmPacked.set(buffer,out);return out;
+}
+async function runVrmJob(conn,job){
+  if(job.running)return true;job.running=true;
+  try{
+    while(job.next<job.total){
+      while(conn.open&&conn.dataChannel&&conn.dataChannel.bufferedAmount>256*1024)await new Promise(r=>setTimeout(r,8));
+      if(!conn.open)return false;
+      const n=job.next++,from=n*VRM_CHUNK_SIZE;
+      conn.send({t:'vrm_chunk',id:job.id,n,data:job.data.slice(from,from+VRM_CHUNK_SIZE)});
+      if(n%4===3)await new Promise(r=>setTimeout(r,2));
     }
-    if(!conn.open)return false;
-    const from=i*VRM_CHUNK_SIZE;
-    try{conn.send({t:'vrm_chunk',id:ownerId,n:i,data:buffer.slice(from,Math.min(from+VRM_CHUNK_SIZE,buffer.byteLength))});}
-    catch(e){console.warn('VRM chunk send failed',e);return false;}
-    if(i%4===3)await new Promise(resolve=>setTimeout(resolve,2));
-  }
-  return safeSend(conn,{t:'vrm_end',id:ownerId});
+    return true;
+  }catch(e){console.warn('VRM chunk send failed',e);return false;}
+  finally{job.running=false;}
+}
+async function sendVrmBufferNow(conn,ownerId,rawBuffer){
+  const buffer=asArrayBuffer(rawBuffer);
+  if(!buffer||!conn?.open||buffer.byteLength<1||buffer.byteLength>70*1024*1024)return false;
+  const {data,z}=await packVrm(buffer);
+  const job={id:ownerId,data,z,next:0,total:Math.ceil(data.byteLength/VRM_CHUNK_SIZE),running:false};
+  if(!vrmJobs.has(conn))vrmJobs.set(conn,new Map());
+  vrmJobs.get(conn).set(ownerId,job);
+  if(!safeSend(conn,{t:'vrm_start',id:ownerId,size:data.byteLength,total:job.total,z}))return false;
+  return runVrmJob(conn,job);
 }
 function sendVrmBuffer(conn,ownerId,rawBuffer){
   if(!conn)return Promise.resolve(false);
@@ -2822,6 +2832,31 @@ function retryVrm(conn,id){
   if(n<=2&&conn?.open){safeSend(conn,{t:'vrm_request',id});return;}
   vrmRetries.delete(id);setVrmStatus(id,null);toast('تعذر تحميل الشخصية');
 }
+function askMissing(conn,id,tr){
+  let from=0;while(tr.chunks[from])from++;
+  safeSend(conn,{t:'vrm_need',id,from});
+}
+// يتأكد كل 6 ثواني إن التحميل يتقدم، وإذا وقف يطلب من آخر جزء ناقص
+function watchVrm(id,tr){
+  clearTimeout(tr.timer);
+  tr.timer=setTimeout(()=>{
+    if(incomingVrmTransfers.get(id)!==tr)return;
+    if(++tr.tries>10){incomingVrmTransfers.delete(id);setVrmStatus(id,null);toast('تعذر تحميل الشخصية');return;}
+    if(tr.total&&tr.conn?.open){askMissing(tr.conn,id,tr);if(vrmStatus.has(id))setVrmStatus(id,'إعادة طلب الجزء الناقص…');}
+    watchVrm(id,tr);
+  },6000);
+}
+// شريط تقدم التحميل
+setInterval(()=>{
+  let box=document.getElementById('vrmProg');
+  const list=[...incomingVrmTransfers].filter(([,t])=>t.total);
+  if(!list.length){box?.remove();return;}
+  if(!box){box=document.createElement('div');box.id='vrmProg';document.body.appendChild(box);}
+  box.replaceChildren(...list.slice(0,3).map(([id,t])=>{
+    const pc=Math.floor(t.count/t.total*100),row=document.createElement('div'),label=document.createElement('span'),bar=document.createElement('i');
+    label.textContent=(Avatars.get(id)?.pf?.name||'شخصية')+' · '+pc+'% · '+(t.received/1048576).toFixed(1)+'/'+(t.size/1048576).toFixed(1)+' MB'+(t.tries?' · نكمل…':'');
+    bar.style.setProperty('--p',pc+'%');row.append(label,bar);return row;}));
+},400);
 function handleVrmPacket(conn,d,isHost){
   if(!d||typeof d!=='object')return false;
   if(d.t==='vrm_unavailable'){
@@ -2840,18 +2875,27 @@ function handleVrmPacket(conn,d,isHost){
     }
     return true;
   }
+  if(d.t==='vrm_need'){
+    const job=vrmJobs.get(conn)?.get(String(d.id||'')),from=Number(d.from);
+    if(job&&Number.isInteger(from)&&from>=0&&from<job.total){job.next=from;runVrmJob(conn,job);}
+    return true;
+  }
   if(!['vrm_start','vrm_chunk','vrm_end'].includes(d.t))return false;
   const ownerId=isHost?(conn?.pid||''):(String(d.id||''));
   if(!ownerId)return true;
   let tr=incomingVrmTransfers.get(ownerId);
-  if(!tr||tr.conn!==conn||(d.t==='vrm_start'&&tr.total)){clearTimeout(tr?.timer);tr={conn,chunks:[],count:0,received:0};incomingVrmTransfers.set(ownerId,tr);}
+  if(!tr||(tr.conn!==conn&&d.t!=='vrm_start')){
+    if(tr)return true;
+    tr={conn,chunks:[],count:0,received:0,tries:0};incomingVrmTransfers.set(ownerId,tr);}
   if(d.t==='vrm_start'){
     const size=Number(d.size),total=Number(d.total);
     if(!(size>0&&size<=70*1024*1024)||!Number.isInteger(total)||total<1||total>3000||(isHost&&!isVrmCharacter(conn?.pf?.charId))){incomingVrmTransfers.delete(ownerId);return true;}
-    Object.assign(tr,{z:!!d.z,size,total});
+    if(tr.total&&(tr.size!==size||tr.total!==total||tr.z!==!!d.z))Object.assign(tr,{chunks:[],count:0,received:0});
+    Object.assign(tr,{conn,z:!!d.z,size,total,tries:0});
+    if(tr.count)askMissing(conn,ownerId,tr);
   }else if(d.t==='vrm_chunk'){
     const chunk=asArrayBuffer(d.data),n=Number(d.n);
-    if(chunk&&Number.isInteger(n)&&n>=0&&n<3000&&!tr.chunks[n]&&tr.received+chunk.byteLength<=70*1024*1024){tr.chunks[n]=new Uint8Array(chunk);tr.count++;tr.received+=chunk.byteLength;}
+    if(chunk&&Number.isInteger(n)&&n>=0&&n<3000&&!tr.chunks[n]&&tr.received+chunk.byteLength<=70*1024*1024){tr.chunks[n]=new Uint8Array(chunk);tr.count++;tr.received+=chunk.byteLength;tr.tries=0;}
   }
   clearTimeout(tr.timer);
   if(tr.total&&tr.count===tr.total&&tr.received===tr.size){
@@ -2862,9 +2906,7 @@ function handleVrmPacket(conn,d,isHost){
     (tr.z?gz(joined,new DecompressionStream('gzip')):Promise.resolve(joined.buffer))
       .then(b=>finishIncomingVrm(ownerId,b,conn,isHost)).catch(e=>{console.warn('VRM install failed',e);retryVrm(conn,ownerId);});
   }else{
-    // إذا وقف التحميل 25 ثانية يطلبه من جديد
-    tr.timer=setTimeout(()=>{if(incomingVrmTransfers.get(ownerId)===tr){incomingVrmTransfers.delete(ownerId);retryVrm(conn,ownerId);}},25000);
-    if(tr.size&&vrmStatus.has(ownerId))setVrmStatus(ownerId,'جارٍ التحميل '+Math.floor(tr.received/tr.size*100)+'%');
+    watchVrm(ownerId,tr);
   }
   return true;
 }
@@ -2950,8 +2992,6 @@ function startPeer(){
   });
 }
 function hostData(conn,d){
-  if(d?.t==='ping'){safeSend(conn,{t:'pong',ts:d.ts});return;}
-  if(d?.t==='pong'){netPong(conn,d.ts);return;}
   if(handleVrmPacket(conn,d,true))return;
   if(d.t==='vrm_request'){
     const targetId=String(d.id||'');
@@ -3170,8 +3210,6 @@ function handleUnexpectedHostLoss(){
 }
 
 function guestData(d){
-  if(d?.t==='ping'){safeSend(Net.hostConn,{t:'pong',ts:d.ts});return;}
-  if(d?.t==='pong'){netPong(Net.hostConn,d.ts);return;}
   if(d?.t==='hold'){if(d.to===Net.myId)onHold(d.from,d.a,d.s);return;}
   if(handleVrmPacket(Net.hostConn,d,false))return;
   // The host relays another guest's character request over this main connection.
@@ -3478,7 +3516,7 @@ function updateRoomChip(){const chip=$('#roomChip');const admin=$('#adminBtn');
   if(Net.mode==='host') publishRoomState();}
 
 // ===== المرافقة =====
-const HOLD_RANGE=2.2,HOLD_WAIT=20000,HOLD_COOL=30000,HOLD_CANCEL_COOL=5000,HOLD_BLOCK_KEY='cg_hold_block';
+const HOLD_RANGE=2.2,HOLD_WAIT=10000,HOLD_COOL=30000,HOLD_CANCEL_COOL=5000,HOLD_BLOCK_KEY='cg_hold_block';
 const holdSvg=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 const HOLD_PAIR='M5 5a2 2 0 1 0 4 0a2 2 0 1 0-4 0M15 5a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 9v6l-2 6M7 15l2 6M17 9v6l-2 6M17 15l2 6M3 14l4-4 5 4 5-4 4 4';
 const HOLD_ICONS={ask:holdSvg(HOLD_PAIR),end:holdSvg(HOLD_PAIR+'M3 3l18 18'),wait:holdSvg('M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 7v5l3 2')};
@@ -3609,7 +3647,7 @@ function holdAvatar(id,a){
 function holdTick(){
   const now=performance.now(),btn=$('#holdBtn');
   if(Hold.in&&(now-Hold.in.t>HOLD_WAIT||!holdAv(Hold.in.id)))holdCloseAsk();
-  if(Hold.out&&(now-Hold.out.t>HOLD_WAIT||!holdAv(Hold.out.id))){Hold.out=null;toast('ما وصل رد على طلبك');}
+  if(Hold.out&&(now-Hold.out.t>HOLD_WAIT||!holdAv(Hold.out.id))){Hold.out=null;toast('انتهى الطلب: ما تم قبوله خلال 10 ثواني');}
   if(Hold.partner){
     const a=holdAv(Hold.partner);
     if(!a)holdRelease(false,'انتهت المرافقة');
@@ -3646,18 +3684,13 @@ $('#holdBtn').addEventListener('click',holdButton);
 $('#holdYes').addEventListener('click',()=>holdAnswer(true));
 $('#holdNo').addEventListener('click',()=>holdAnswer(false));
 
-const Perf={n:0,t:performance.now(),fps:0,ping:'—',next:0};
-function drawPerf(){const a=[];if(S.st.showFps!==false)a.push('FPS '+(Perf.fps||'—'));if(S.st.showPing!==false)a.push('ping '+Perf.ping);
+const Perf={n:0,t:performance.now(),fps:0,next:0};
+function drawPerf(){const a=[];if(S.st.showFps!==false)a.push('FPS '+(Perf.fps||'—'));
   const c=$('#perfChip');c.textContent=a.join(' · ');c.style.display=a.length?'':'none';}
 drawPerf();
-function netPong(conn,ts){const v=performance.now()-ts;if(conn&&v>=0&&v<60000)conn.__rtt=v;}
 setInterval(()=>{
   const now=performance.now(),fps=Math.round(Perf.n*1000/(now-Perf.t));Perf.n=0;Perf.t=now;
-  if(!gameActive)return;
-  const peers=(Net.mode==='host'?Net.conns:Net.mode==='guest'?[Net.hostConn]:[]).filter(c=>c&&c.open);
-  peers.forEach(c=>safeSend(c,{t:'ping',ts:now}));
-  const r=peers.map(c=>c.__rtt).filter(v=>v!==undefined);
-  Perf.fps=fps;Perf.ping=r.length?Math.round(r.reduce((a,b)=>a+b,0)/r.length)+' ms':'—';drawPerf();
+  Perf.fps=fps;drawPerf();
 },1000);
 function applyMotionBlur(){
   let m=composer.__mb;
@@ -4325,12 +4358,11 @@ function openSettings(){
   $('#bloomToggle').checked=bloomEnabled;$('#cinemaToneToggle').checked=cinemaToneEnabled;$('#vignetteToggle').checked=vignetteEnabled;$('#bloomStrengthRange').value=bloomStrengthUser;$('#bloomValue').textContent=bloomStrengthUser.toFixed(2);$('#bloomStrengthRange').disabled=!bloomEnabled;$('#vignetteStrengthRange').value=vignetteStrengthUser;$('#vignetteValue').textContent=vignetteStrengthUser.toFixed(2);$('#vignetteStrengthRange').disabled=!vignetteEnabled;
   $('#sndBtn').textContent=S.st.snd?'تشغيل ✓':'إيقاف';
   document.querySelectorAll('#fpsRow [data-fps]').forEach(b=>b.classList.toggle('sel',+b.dataset.fps===(S.st.fps||120)));
-  $('#fpsToggle').checked=S.st.showFps!==false;$('#pingToggle').checked=S.st.showPing!==false;$('#mbToggle').checked=S.st.mblur!==false;
+  $('#fpsToggle').checked=S.st.showFps!==false;$('#mbToggle').checked=S.st.mblur!==false;
   $('#modalSettings').classList.remove('hidden');}
 document.querySelectorAll('#fpsRow [data-fps]').forEach(b=>{b.onclick=()=>{S.st.fps=+b.dataset.fps;S.saveSt();AudioSys.click();openSettings();};});
 $('#mbToggle').onchange=e=>{S.st.mblur=e.target.checked;S.saveSt();};
 $('#fpsToggle').onchange=e=>{S.st.showFps=e.target.checked;S.saveSt();drawPerf();};
-$('#pingToggle').onchange=e=>{S.st.showPing=e.target.checked;S.saveSt();drawPerf();};
 document.querySelectorAll('#modalSettings [data-q]').forEach(b=>{
   b.onclick=()=>{S.st.q=b.dataset.q;S.saveSt();AudioSys.click();applyQuality();openSettings();toast('تم تغيير الجودة');};});
 $('#bloomToggle').onchange=e=>{bloomEnabled=e.target.checked;if(bloomPass){bloomPass.enabled=bloomEnabled&&bloomStrengthUser>0;bloomPass.strength=bloomStrengthUser;}$('#bloomStrengthRange').disabled=!bloomEnabled;};
@@ -4861,6 +4893,8 @@ html body #hud #emotePanel nav{display:grid;grid-template-columns:repeat(4,1fr);
 html body #hud:has(#emotePanel:not(.hidden)) :is(#joyZone,#joyBase,#jumpBtn,#runBtn,#emoteBtn,#holdBtn,#hintSwipe){visibility:hidden!important}
 @media (orientation:landscape){html body #hud #emotePanel#emotePanel{top:calc(60px + env(safe-area-inset-top))!important;bottom:8px!important;max-height:none!important}}
 @media (hover:hover) and (pointer:fine){html body #hud #runBtn{display:none!important}}
+#vrmProg{position:fixed;z-index:55;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));width:min(230px,52vw);pointer-events:none;display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:16px;background:rgba(14,19,52,.75);border:1px solid rgba(255,255,255,.2);color:#fff;font-size:11.5px;text-align:center;direction:rtl}
+#vrmProg i{display:block;height:5px;margin-top:4px;border-radius:9px;background:linear-gradient(to left,#8fd0ff var(--p),rgba(255,255,255,.15) var(--p))}
 </style>
 </body>
 </html>
