@@ -37,9 +37,8 @@ class Conn extends Emitter{
   send(d){if(!this.relay)return this.real.send(d);if(!this.ready)return;
     if(!String(d?.t).startsWith('vrm'))return this.hp._pub(this.peer,{c:this.cid,d});
     const m=enc({c:this.cid,d,q:this.sq=(this.sq||0)+1});(this.queue||=[]).push(m);this.qBytes=(this.qBytes||0)+m.length;this.pump();}
-  pump(){if(this.busy||this.dead||!this.queue?.length)return;this.busy=true;const m=this.queue[0];
-    this.hp.mq.publish(T+this.peer,m,{qos:1},err=>{this.busy=false;if(!err){this.queue.shift();this.qBytes-=m.length;}setTimeout(()=>this.pump(),err?500:10);});}
-  close(){if(this.dead)return;if(this.relay)this.hp._pub(this.peer,{c:this.cid,x:1});else try{this.real.close();}catch(e){}this._end();}
+  pump(){while(!this.dead&&this.queue?.length&&(this.busy||0)<4){const m=this.queue.shift();this.busy=(this.busy||0)+1;
+   this.hp.mq.publish(T+this.peer,m,{qos:1},err=>{this.busy--;if(err){this.queue.unshift(m);setTimeout(()=>this.pump(),500);}else{this.qBytes-=m.length;this.pump();}});}} close(){if(this.dead)return;if(this.relay)this.hp._pub(this.peer,{c:this.cid,x:1});else try{this.real.close();}catch(e){}this._end();}
   _end(){if(this.dead)return;this.dead=true;this.ready=false;clearTimeout(this.timer);clearInterval(this.syn);delete this.hp._c[this.cid];this.emit('close');}
   fallback(){if(this.dead||this.relay||this.real?.open)return;this.relay=true;clearTimeout(this.timer);try{this.real?.close();}catch(e){}
     this.hp._c[this.cid]=this;let n=0;const ask=()=>{if(this.ready||this.dead)return clearInterval(this.syn);
@@ -62,7 +61,7 @@ window.Peer=class extends Emitter{
   _pub(to,m){this.mq.publish(T+to,enc(m));}
   _in(m){let c=this._c[m.c];
     if(m.syn){if(!c){c=this._c[m.c]=new Conn(this,m.from,m.c);this.emit('connection',c);c.ready=true;setTimeout(()=>c.emit('open'),30);}this._pub(c.peer,{c:m.c,ack:1});return;}
-    if(!c)return;c.last=Date.now();if(m.q){if(m.q<=(c.rq||0))return;c.rq=m.q;}
+    if(!c)return;c.last=Date.now();
     if(m.ack){if(!c.ready){c.ready=true;c.emit('open');}}else if(m.x)c._end();else if('d' in m)c.emit('data',m.d);}
   connect(to,o){let real=null;try{real=this.real.open?this.real.connect(to,o):null;}catch(e){}
     const c=new Conn(this,to,rid(),real||null);c.relay=false;this._out.push(c);
@@ -2661,7 +2660,7 @@ const remoteVrmBuffers=new Map();
 const incomingVrmTransfers=new Map();
 const pendingVrmRequests=new Map();
 // Smaller packets and paced sending avoid saturating PeerJS/WebRTC data channels.
-const VRM_CHUNK_SIZE=64*1024;
+const VRM_CHUNK_SIZE=32*1024;
 const vrmSendQueues=new WeakMap();
 let stateSeq=0;
 const localState=()=>({
@@ -2756,7 +2755,7 @@ async function sendVrmBufferNow(conn,ownerId,rawBuffer){
   for(let i=0;i<total;i++){
     if(!conn.open)return false;
     // Apply back-pressure where the browser exposes the underlying data channel.
-    while(conn.open&&conn.dataChannel&&conn.dataChannel.bufferedAmount>1024*1024){
+    while(conn.open&&conn.dataChannel&&conn.dataChannel.bufferedAmount>256*1024){
       await new Promise(resolve=>setTimeout(resolve,8));
     }
     if(!conn.open)return false;
@@ -2844,30 +2843,28 @@ function handleVrmPacket(conn,d,isHost){
   if(!['vrm_start','vrm_chunk','vrm_end'].includes(d.t))return false;
   const ownerId=isHost?(conn?.pid||''):(String(d.id||''));
   if(!ownerId)return true;
+  let tr=incomingVrmTransfers.get(ownerId);
+  if(!tr||tr.conn!==conn||(d.t==='vrm_start'&&tr.total)){clearTimeout(tr?.timer);tr={conn,chunks:[],count:0,received:0};incomingVrmTransfers.set(ownerId,tr);}
   if(d.t==='vrm_start'){
     const size=Number(d.size),total=Number(d.total);
-    if(!Number.isFinite(size)||size<1||size>70*1024*1024||!Number.isInteger(total)||total<1||total>3000){incomingVrmTransfers.delete(ownerId);return true;}
-    if(isHost&&!isVrmCharacter(conn?.pf?.charId))return true;
-    incomingVrmTransfers.set(ownerId,{z:!!d.z,size,total,chunks:[],received:0,conn,isHost,next:0});
-    return true;
+    if(!(size>0&&size<=70*1024*1024)||!Number.isInteger(total)||total<1||total>3000||(isHost&&!isVrmCharacter(conn?.pf?.charId))){incomingVrmTransfers.delete(ownerId);return true;}
+    Object.assign(tr,{z:!!d.z,size,total});
+  }else if(d.t==='vrm_chunk'){
+    const chunk=asArrayBuffer(d.data),n=Number(d.n);
+    if(chunk&&Number.isInteger(n)&&n>=0&&n<3000&&!tr.chunks[n]&&tr.received+chunk.byteLength<=70*1024*1024){tr.chunks[n]=new Uint8Array(chunk);tr.count++;tr.received+=chunk.byteLength;}
   }
-  const transfer=incomingVrmTransfers.get(ownerId);if(!transfer||transfer.conn!==conn)return true;
-  if(d.t==='vrm_chunk'){
-    const chunk=asArrayBuffer(d.data);if(!chunk||Number(d.n)!==transfer.next){incomingVrmTransfers.delete(ownerId);retryVrm(conn,ownerId);return true;}
-    if(transfer.received+chunk.byteLength>transfer.size){incomingVrmTransfers.delete(ownerId);return true;}
-    transfer.chunks.push(new Uint8Array(chunk));transfer.received+=chunk.byteLength;transfer.next++;
-    if(vrmStatus.has(ownerId))setVrmStatus(ownerId,'جارٍ التحميل '+Math.floor(transfer.received/transfer.size*100)+'%');
-    return true;
-  }
-  if(d.t==='vrm_end'){
-    incomingVrmTransfers.delete(ownerId);
-    if(transfer.received!==transfer.size||transfer.next!==transfer.total){retryVrm(conn,ownerId);return true;}
-    const joined=new Uint8Array(transfer.size);let offset=0;
-    for(const chunk of transfer.chunks){joined.set(chunk,offset);offset+=chunk.byteLength;}
+  clearTimeout(tr.timer);
+  if(tr.total&&tr.count===tr.total&&tr.received===tr.size){
+    incomingVrmTransfers.delete(ownerId);vrmRetries.delete(ownerId);
+    const joined=new Uint8Array(tr.size);let offset=0;
+    for(const chunk of tr.chunks){joined.set(chunk,offset);offset+=chunk.byteLength;}
     if(vrmStatus.has(ownerId))setVrmStatus(ownerId,'جارٍ تجهيز الشخصية…');
-    (transfer.z?gz(joined,new DecompressionStream('gzip')):Promise.resolve(joined.buffer))
+    (tr.z?gz(joined,new DecompressionStream('gzip')):Promise.resolve(joined.buffer))
       .then(b=>finishIncomingVrm(ownerId,b,conn,isHost)).catch(e=>{console.warn('VRM install failed',e);retryVrm(conn,ownerId);});
-    return true;
+  }else{
+    // إذا وقف التحميل 25 ثانية يطلبه من جديد
+    tr.timer=setTimeout(()=>{if(incomingVrmTransfers.get(ownerId)===tr){incomingVrmTransfers.delete(ownerId);retryVrm(conn,ownerId);}},25000);
+    if(tr.size&&vrmStatus.has(ownerId))setVrmStatus(ownerId,'جارٍ التحميل '+Math.floor(tr.received/tr.size*100)+'%');
   }
   return true;
 }
@@ -3882,7 +3879,7 @@ cv.addEventListener('wheel',e=>{e.preventDefault();zoomCamera(e.deltaY*.005);},{
 addEventListener('keydown',e=>{
   if(e.target.tagName==='INPUT')return;keys[e.code]=true;
   if(e.code==='Space'){e.preventDefault();queueJump();}
-  if(e.code==='ShiftLeft'&&gameActive&&!e.repeat&&!player.run&&!['INPUT','TEXTAREA'].includes(e.target.tagName)){toggleRun();addEventListener('keyup',function up(k){if(k.code==='ShiftLeft'){removeEventListener('keyup',up);if(player.run)toggleRun();}});}
+  if(e.key==='Shift'&&gameActive&&!e.repeat&&!player.run&&!['INPUT','TEXTAREA'].includes(e.target.tagName)){toggleRun();addEventListener('keyup',function up(k){if(k.key==='Shift'){removeEventListener('keyup',up);if(player.run)toggleRun();}});}
 if(e.code==='KeyE'&&gameActive&&!e.repeat&&!['INPUT','TEXTAREA'].includes(e.target.tagName)&&!e.target.isContentEditable){e.preventDefault();AudioSys.click();$('#emotePanel').classList.toggle('hidden');}
   if(e.code==='Equal'||e.code==='NumpadAdd')zoomCamera(-.5);
   if(e.code==='Minus'||e.code==='NumpadSubtract')zoomCamera(.5);
@@ -4863,6 +4860,7 @@ html body #hud #emotePanel#emotePanel{background:rgba(14,19,52,.55)!important;z-
 html body #hud #emotePanel nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 html body #hud:has(#emotePanel:not(.hidden)) :is(#joyZone,#joyBase,#jumpBtn,#runBtn,#emoteBtn,#holdBtn,#hintSwipe){visibility:hidden!important}
 @media (orientation:landscape){html body #hud #emotePanel#emotePanel{top:calc(60px + env(safe-area-inset-top))!important;bottom:8px!important;max-height:none!important}}
+@media (hover:hover) and (pointer:fine){html body #hud #runBtn{display:none!important}}
 </style>
 </body>
 </html>
