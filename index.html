@@ -1422,30 +1422,48 @@ const VRM_STORE='assets';
 const isVrmCharacter=id=>id==='custom'||id==='boy'||id==='girl';
 const localVrmKey=id=>id==='custom'?CUSTOM_VRM_KEY:('cg_vrm_'+(id==='girl'?'girl':'boy')+'_v1');
 let vrmDbPromise=null;
+const vrmMem=new Map();
+navigator.storage?.persist?.().catch(()=>{});
 function openVrmDb(){
   if(vrmDbPromise)return vrmDbPromise;
   vrmDbPromise=new Promise((resolve,reject)=>{
     if(!('indexedDB' in window)){reject(new Error('IndexedDB غير مدعوم في هذا المتصفح'));return;}
     const req=indexedDB.open(VRM_DB_NAME,1),timer=setTimeout(()=>{vrmDbPromise=null;reject(new Error('IndexedDB timeout'));},4000);
     req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains(VRM_STORE))db.createObjectStore(VRM_STORE);};
-    req.onsuccess=()=>{clearTimeout(timer);resolve(req.result);};req.onerror=()=>reject(req.error||new Error('تعذر فتح قاعدة ملفات VRM'));
+    req.onsuccess=()=>{clearTimeout(timer);const db=req.result;db.onclose=()=>{vrmDbPromise=null;};db.onversionchange=()=>{db.close();vrmDbPromise=null;};resolve(db);};
+    req.onerror=()=>{clearTimeout(timer);vrmDbPromise=null;reject(req.error||new Error('تعذر فتح قاعدة ملفات VRM'));};
   });
   return vrmDbPromise;
 }
 async function cacheVRM(key,buffer){
   const data=asArrayBuffer(buffer);if(!data||!data.byteLength)throw new Error('ملف VRM فارغ');
+  vrmMem.set(key,data); // تبقى متاحة طول الجلسة حتى لو فشل التخزين
+  const own=!Object.is(key,null)&&(key===CUSTOM_VRM_KEY||/^cg_vrm_(boy|girl)_v1$/.test(key));
+  if(own)vrmMem.set('cg_vrm_last',data);
+  try{const db=await openVrmDb();
+    await new Promise((resolve,reject)=>{const tx=db.transaction(VRM_STORE,'readwrite'),st=tx.objectStore(VRM_STORE);st.put(data,key);if(own)st.put(key,'cg_vrm_lastkey');
+      tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);});
+  }catch(e){console.warn('VRM cache write',e);if(own)toast('المتصفح ما قدر يحفظ الملف؛ بيشتغل لين تقفل الصفحة');}
+}
+async function readVrmStore(key){
   const db=await openVrmDb();
-  await new Promise((resolve,reject)=>{const tx=db.transaction(VRM_STORE,'readwrite');tx.objectStore(VRM_STORE).put(data,key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('تعذر حفظ ملف VRM'));tx.onabort=()=>reject(tx.error||new Error('تم إلغاء حفظ ملف VRM'));});
+  return await new Promise((resolve,reject)=>{const req=db.transaction(VRM_STORE,'readonly').objectStore(VRM_STORE).get(key);req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error);});
 }
 async function getCachedVRM(key){
-  try{const db=await openVrmDb();return await new Promise((resolve,reject)=>{const tx=db.transaction(VRM_STORE,'readonly');const req=tx.objectStore(VRM_STORE).get(key);req.onsuccess=()=>resolve(asArrayBuffer(req.result));req.onerror=()=>reject(req.error||new Error('تعذر قراءة ملف VRM'));});}
-  catch(e){console.warn('VRM cache read',e);return null;}
+  if(vrmMem.has(key))return vrmMem.get(key);
+  for(let n=0;n<3;n++){
+    try{const data=await readVrmStore(key);if(data)vrmMem.set(key,data);return data;}
+    catch(e){console.warn('VRM cache read',e);vrmDbPromise=null;await new Promise(r=>setTimeout(r,400*(n+1)));}
+  }
+  return null;
 }
 async function deleteCachedVRM(key){
+  vrmMem.delete(key);vrmMem.delete('cg_vrm_last');
   const db=await openVrmDb();
   await new Promise((resolve,reject)=>{const tx=db.transaction(VRM_STORE,'readwrite');tx.objectStore(VRM_STORE).delete(key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('تعذر حذف ملف VRM'));tx.onabort=()=>reject(tx.error||new Error('تم إلغاء حذف ملف VRM'));});
 }
 async function clearAllVrmCache(){
+  vrmMem.clear();
   const db=await openVrmDb();
   await new Promise((resolve,reject)=>{const tx=db.transaction(VRM_STORE,'readwrite');tx.objectStore(VRM_STORE).clear();tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('تعذر مسح ذاكرة الشخصيات'));tx.onabort=()=>reject(tx.error||new Error('تم إلغاء مسح ذاكرة الشخصيات'));});
   remoteVrmBuffers.clear();incomingVrmTransfers.clear();pendingVrmRequests.clear();
@@ -1459,7 +1477,12 @@ async function readFileBuffer(file){
     reader.onabort=()=>reject(new Error('تم إلغاء قراءة الملف'));reader.readAsArrayBuffer(file);
   });
 }
-async function loadVRMFromBuffer(raw){
+let vrmQueue=Promise.resolve();
+function loadVRMFromBuffer(raw){
+  const task=vrmQueue.then(()=>parseVRM(raw).catch(()=>new Promise(r=>setTimeout(r,700)).then(()=>parseVRM(raw))));
+  vrmQueue=task.catch(()=>{});return task;
+}
+async function parseVRM(raw){
   const buffer=asArrayBuffer(raw);
   if(!buffer||buffer.byteLength<20)throw new Error('الملف صغير أو فارغ');
   // VRM 0.x/1.0 files are GLB containers and start with the glTF magic bytes.
@@ -1487,7 +1510,9 @@ async function loadVRMFromBuffer(raw){
   return vrm;
 }
 async function loadCustomVRM(charId='custom'){
-  const buffer=await getCachedVRM(localVrmKey(charId));
+  let buffer=await getCachedVRM(localVrmKey(charId));
+  if(!buffer){buffer=vrmMem.get('cg_vrm_last')||null;
+    if(!buffer){const k=await getCachedVRM('cg_vrm_lastkey');if(k)buffer=await getCachedVRM(k);}}
   if(!buffer)throw new Error('لا يوجد ملف VRM محفوظ لهذا الاختيار');
   return loadVRMFromBuffer(buffer);
 }
@@ -2792,6 +2817,12 @@ async function finishIncomingVrm(ownerId,buffer,conn,isHost){
     }else if(requester?.open)sendVrmBuffer(requester,targetId,buffer);
   }
 }
+const vrmRetries=new Map();
+function retryVrm(conn,id){
+  const n=(vrmRetries.get(id)||0)+1;vrmRetries.set(id,n);
+  if(n<=2&&conn?.open){safeSend(conn,{t:'vrm_request',id});return;}
+  vrmRetries.delete(id);setVrmStatus(id,null);toast('تعذر تحميل الشخصية');
+}
 function handleVrmPacket(conn,d,isHost){
   if(!d||typeof d!=='object')return false;
   if(d.t==='vrm_unavailable'){
@@ -2822,7 +2853,7 @@ function handleVrmPacket(conn,d,isHost){
   }
   const transfer=incomingVrmTransfers.get(ownerId);if(!transfer||transfer.conn!==conn)return true;
   if(d.t==='vrm_chunk'){
-    const chunk=asArrayBuffer(d.data);if(!chunk||Number(d.n)!==transfer.next){incomingVrmTransfers.delete(ownerId);return true;}
+    const chunk=asArrayBuffer(d.data);if(!chunk||Number(d.n)!==transfer.next){incomingVrmTransfers.delete(ownerId);retryVrm(conn,ownerId);return true;}
     if(transfer.received+chunk.byteLength>transfer.size){incomingVrmTransfers.delete(ownerId);return true;}
     transfer.chunks.push(new Uint8Array(chunk));transfer.received+=chunk.byteLength;transfer.next++;
     if(vrmStatus.has(ownerId))setVrmStatus(ownerId,'جارٍ التحميل '+Math.floor(transfer.received/transfer.size*100)+'%');
@@ -2830,12 +2861,12 @@ function handleVrmPacket(conn,d,isHost){
   }
   if(d.t==='vrm_end'){
     incomingVrmTransfers.delete(ownerId);
-    if(transfer.received!==transfer.size||transfer.next!==transfer.total){console.warn('Incomplete VRM transfer',ownerId);return true;}
+    if(transfer.received!==transfer.size||transfer.next!==transfer.total){retryVrm(conn,ownerId);return true;}
     const joined=new Uint8Array(transfer.size);let offset=0;
     for(const chunk of transfer.chunks){joined.set(chunk,offset);offset+=chunk.byteLength;}
     if(vrmStatus.has(ownerId))setVrmStatus(ownerId,'جارٍ تجهيز الشخصية…');
     (transfer.z?gz(joined,new DecompressionStream('gzip')):Promise.resolve(joined.buffer))
-      .then(b=>finishIncomingVrm(ownerId,b,conn,isHost)).catch(e=>{console.warn('VRM install failed',e);setVrmStatus(ownerId,null);toast('تعذر تحميل الشخصية');});
+      .then(b=>finishIncomingVrm(ownerId,b,conn,isHost)).catch(e=>{console.warn('VRM install failed',e);retryVrm(conn,ownerId);});
     return true;
   }
   return true;
@@ -3696,10 +3727,12 @@ function updateGame(dt){
     const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw),rx=Math.cos(camYaw),rz=-Math.sin(camYaw);
     mx=rx*jx+fx*jy;mz=rz*jx+fz*jy;
     const ll=Math.hypot(mx,mz)||1;mx/=ll;mz/=ll;
-    player.yaw=aLerp(player.yaw,Math.atan2(mx,mz),1-Math.exp(-dt*12));}
+    const d=Math.atan2(Math.sin(Math.atan2(mx,mz)-player.yaw),Math.cos(Math.atan2(mx,mz)-player.yaw)),max=(player.run?5.5:7)*dt;
+    player.yaw+=clamp(d*(1-Math.exp(-dt*10)),-max,max);player.turn=Math.abs(d)/Math.PI;
+    mx=Math.sin(player.yaw);mz=Math.cos(player.yaw);} // يمشي باتجاه وجهه فيلف بقوس
   const push=!following&&(joy.dx||joy.dy)?clamp((mag-.12)/.83,0,1):null;
   const lo=player.run?3.2:.55,hi=player.run?4.35:1.65,want=push===null?(player.run?4.1:1.65):lerp(lo,hi,push);
-  if(mag>.12){player.v=lerp(player.v||Math.min(lo,1),want,1-Math.exp(-dt*6));player.mx=mx;player.mz=mz;}
+  if(mag>.12){player.v=lerp(player.v||Math.min(lo,1),want*(1-.65*(player.turn||0)),1-Math.exp(-dt*6));player.mx=mx;player.mz=mz;}
   else{ // تباطؤ طبيعي بعد ترك التحكم
     player.v=following?0:Math.max(0,(player.v||0)-dt*(2+(player.v||0)*1.2));if(player.v<.25)player.v=0;
     mx=player.mx||0;mz=player.mz||0;}
