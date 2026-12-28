@@ -1685,7 +1685,7 @@ function nameTag(name){
   const tw=Math.min(220,Math.ceil(x.measureText(name).width)+6),W=tw+side*2;
   c.width=W*RES;c.height=H*RES;x=c.getContext('2d');x.setTransform(RES,0,0,RES,0,0);
   rr(x,2,2,W-4,H-4,(H-4)/2);x.fillStyle='rgba(12,16,36,.28)';x.fill();
-  x.lineWidth=1.4;x.strokeStyle='rgba(243,223,174,.8)';x.stroke();
+  x.lineWidth=1.4;x.strokeStyle='rgba(255,255,255,.8)';x.stroke();
   // النجمة في مساحة خاصة على اليمين، بدون خلفية
   const cx=W-side/2-3,cy=H/2,w=star*.72,k=star*.11;
   x.beginPath();x.moveTo(cx,cy-star);x.quadraticCurveTo(cx+k,cy-k,cx+w,cy);x.quadraticCurveTo(cx+k,cy+k,cx,cy+star);
@@ -1722,7 +1722,7 @@ function bubbleSprite(text){
   x.arcTo(bx,B,bx,by,rad);x.arcTo(bx,by,R,by,rad);x.closePath();
   x.fillStyle='rgba(12,16,36,.48)';x.fill();
   const g=x.createLinearGradient(0,by,0,B);g.addColorStop(0,'rgba(255,255,255,.28)');g.addColorStop(.5,'rgba(255,255,255,.06)');g.addColorStop(1,'rgba(255,255,255,.12)');
-  x.fillStyle=g;x.fill();x.lineWidth=1.4;x.strokeStyle='rgba(243,223,174,.9)';x.stroke();
+  x.fillStyle=g;x.fill();x.lineWidth=1.4;x.strokeStyle='rgba(255,255,255,.9)';x.stroke();
   x.shadowColor='rgba(0,0,0,.7)';x.shadowBlur=4;
   x.font=`700 ${fs}px "IBM Plex Sans Arabic", Tajawal, sans-serif`;x.textAlign='center';x.textBaseline='middle';
   x.fillStyle='#ffffff';
@@ -3699,8 +3699,11 @@ function updateGame(dt){
     player.yaw=aLerp(player.yaw,Math.atan2(mx,mz),1-Math.exp(-dt*12));}
   const push=!following&&(joy.dx||joy.dy)?clamp((mag-.12)/.83,0,1):null;
   const lo=player.run?3.2:.55,hi=player.run?4.35:1.65,want=push===null?(player.run?4.1:1.65):lerp(lo,hi,push);
-  player.v=mag>.12?lerp(player.v||lo,want,1-Math.exp(-dt*6)):lo;
-  const spd=mag>.12?player.v:0;
+  if(mag>.12){player.v=lerp(player.v||Math.min(lo,1),want,1-Math.exp(-dt*6));player.mx=mx;player.mz=mz;}
+  else{ // تباطؤ طبيعي بعد ترك التحكم
+    player.v=following?0:Math.max(0,(player.v||0)-dt*(2+(player.v||0)*1.2));if(player.v<.25)player.v=0;
+    mx=player.mx||0;mz=player.mz||0;}
+  const spd=player.v;
   player.pos.x+=mx*spd*dt;player.pos.z+=mz*spd*dt;
   clampToWorldHex(player.pos,1.35);
 for(const o of obstacles){const dx=player.pos.x-o.x,dz=player.pos.z-o.z,d=Math.hypot(dx,dz);if(d<o.r&&d>0){player.pos.x=o.x+dx/d*o.r;player.pos.z=o.z+dz/d*o.r;}}
@@ -3723,7 +3726,7 @@ for(const o of obstacles){const dx=player.pos.x-o.x,dz=player.pos.z-o.z,d=Math.h
     if(localMgr)localMgr.setExpression('happy',1.2);}
   player.bt+=dt;
   if(!player.onGround)player.mode='jump';
-  else if(mag>.12){player.mode='walk';player.wt+=dt*(7+spd*4);
+  else if(spd>0){player.mode='walk';player.wt+=dt*(7+spd*4);
     const s=Math.sin(player.wt);
     if(player._ps>0&&s<=0)AudioSys.step();player._ps=s;}
   else player.mode='idle';
