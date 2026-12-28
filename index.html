@@ -562,7 +562,7 @@ button{transition:scale .15s,filter .15s}button:active{scale:.9;filter:brightnes
 
 <div id="hud" class="hidden">
   <div id="hudTop">
-<div id="hudChips"><div class="chip"><span id="hudName">..</span></div><div class="chip hidden" id="roomChip"></div></div>
+<div id="hudChips"><div class="chip"><span id="hudName">..</span></div><div class="chip" id="perfChip" dir="ltr">FPS — · ping —</div><div class="chip hidden" id="roomChip"></div></div>
 <div id="hudBtns"><button id="btnPause">
       <svg class="icon" viewBox="0 0 24 24"><path d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z"/></svg>
     </button><button id="chatToggle" title="الدردشة">
@@ -584,6 +584,7 @@ button{transition:scale .15s,filter .15s}button:active{scale:.9;filter:brightnes
       <path d="M12 20V6M5 11l7-7 7 7"/>
     </svg>
   </button>
+  
   <button id="holdBtn" class="hidden"></button>
   <div id="holdAsk" class="hidden" role="dialog" aria-live="assertive"><p id="holdAskText"></p><div><button id="holdYes" aria-label="قبول"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></button><button id="holdNo" aria-label="رفض"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>
   <button id="emoteBtn" title="التعابير" aria-label="التعابير"></button>
@@ -650,6 +651,13 @@ button{transition:scale .15s,filter .15s}button:active{scale:.9;filter:brightnes
       <div class="qRow">
         <button data-q="low">منخفض</button><button data-q="med">متوسط</button><button data-q="high">عالي</button><button data-q="ultra">فائق</button><button data-q="cinema">سينمائي</button>
       </div>
+    </section>
+    <section class="settingsGroup">
+      <div class="settingsHeading"><b>الإطارات والمؤشرات</b><small>حد الإطارات لا يتجاوز تردد شاشتك</small></div>
+      <div class="qRow" id="fpsRow"><button data-fps="20">20</button><button data-fps="30">30</button><button data-fps="45">45</button><button data-fps="60">60</button><button data-fps="90">90</button><button data-fps="120">120</button></div>
+      <label class="graphicsExtra"><span><b>عرض FPS</b></span><input type="checkbox" id="fpsToggle"></label>
+      <label class="graphicsExtra"><span><b>عرض البنق</b></span><input type="checkbox" id="pingToggle"></label>
+      <label class="graphicsExtra"><span><b>ضبابية الحركة</b><small>تنعّم دوران الكاميرا</small></span><input type="checkbox" id="mbToggle"></label>
     </section>
     <section class="settingsGroup">
       <div class="settingsHeading"><b>معالجة الصورة</b><small>تأثيرات إضافية اختيارية</small></div>
@@ -1387,13 +1395,14 @@ class VRMRig{
     if(on){this.idl=null;}else if(idle||this.mode==='walk'||this.mode==='jump')g=1;
     const k=1-Math.exp(-dt*(on?18:idle?3:this.mode==='walk'?24:14));
     this.hand=on?handPose(m,t):p.h;this.handAmp=on?(EMH[m]?.[2]??(/khaleeji|hiphop|dabke/.test(m)?.15:0)):0;
-    const it=ITEMS[this.prop];if(it){if(!on)p.R=it.arm;this.hand=[this.hand?.[0]||'relax','grip'];this.handAmp=0;if(it.two){if(!on)p.L=it.arm;this.hand=['relax','relax'];}}
+    const base=on&&this.mode==='walk'?walkPose(this.wt,this.female,this.run):null;
+    const it=ITEMS[this.prop];if(it&&base){base.R=it.arm;if(it.two)base.L=it.arm;}if(it){if(!on)p.R=it.arm;this.hand=[this.hand?.[0]||'relax','grip'];this.handAmp=0;if(it.two){if(!on)p.L=it.arm;this.hand=['relax','relax'];}}
     const ha=this.holdArm;if(ha){p[ha]=HOLD_ARM;this.hand=[ha==='L'?'grip':this.hand?.[0]||'relax',ha==='R'?'grip':this.hand?.[1]||'relax'];}
     const sm=(key,v=0)=>this.smooth[key]=(this.smooth[key]||0)+(v*g-(this.smooth[key]||0))*k;
     const keep=b=>this.saved.push([b,b.rotation.clone()]);
-    for(const [side,n] of [[1,'left'],[-1,'right']]){const a=p[side>0?'L':'R'],held=ha===(side>0?'L':'R'),q=a&&armQ(side,limitArm(a,this.dim),f);
+    for(const [side,n] of [[1,'left'],[-1,'right']]){const a=p[side>0?'L':'R'],held=ha===(side>0?'L':'R'),q=a&&armQ(side,limitArm(a,this.dim),f),ba=base&&base[side>0?'L':'R'],bq=ba&&armQ(side,limitArm(ba,this.dim),f);
       [B[n+'UpperArm'],B[n+'LowerArm'],B[n+'Hand']].forEach((b,i)=>{if(!b)return;keep(b);
-        const want=b.quaternion.clone();if(q)want.slerp(q[i]||new THREE.Quaternion(),held?1:g);
+        const want=b.quaternion.clone();if(bq)want.slerp(bq[i]||new THREE.Quaternion(),1);if(q)want.slerp(q[i]||new THREE.Quaternion(),held?1:g);
         const prev=this.smooth[n+i]||=b.quaternion.clone();b.quaternion.copy(prev.slerp(want,k));});}
     const add=(b,x=0,y=0,z=0)=>{if(!b)return;keep(b);b.rotation.x+=x*f;b.rotation.y+=y;b.rotation.z+=z*f;};
     for(const [key,b] of [['sp',B.spine],['hd',B.head]])add(b,...[0,1,2].map(n=>sm(key+n,p[key]?.[n])));
@@ -2913,6 +2922,8 @@ function startPeer(){
   });
 }
 function hostData(conn,d){
+  if(d?.t==='ping'){safeSend(conn,{t:'pong',ts:d.ts});return;}
+  if(d?.t==='pong'){netPong(conn,d.ts);return;}
   if(handleVrmPacket(conn,d,true))return;
   if(d.t==='vrm_request'){
     const targetId=String(d.id||'');
@@ -3131,6 +3142,8 @@ function handleUnexpectedHostLoss(){
 }
 
 function guestData(d){
+  if(d?.t==='ping'){safeSend(Net.hostConn,{t:'pong',ts:d.ts});return;}
+  if(d?.t==='pong'){netPong(Net.hostConn,d.ts);return;}
   if(d?.t==='hold'){if(d.to===Net.myId)onHold(d.from,d.a,d.s);return;}
   if(handleVrmPacket(Net.hostConn,d,false))return;
   // The host relays another guest's character request over this main connection.
@@ -3605,12 +3618,48 @@ $('#holdBtn').addEventListener('click',holdButton);
 $('#holdYes').addEventListener('click',()=>holdAnswer(true));
 $('#holdNo').addEventListener('click',()=>holdAnswer(false));
 
-function loop(){
+const Perf={n:0,t:performance.now(),fps:0,ping:'—',next:0};
+function drawPerf(){const a=[];if(S.st.showFps!==false)a.push('FPS '+(Perf.fps||'—'));if(S.st.showPing!==false)a.push('ping '+Perf.ping);
+  const c=$('#perfChip');c.textContent=a.join(' · ');c.style.display=a.length?'':'none';}
+drawPerf();
+function netPong(conn,ts){const v=performance.now()-ts;if(conn&&v>=0&&v<60000)conn.__rtt=v;}
+setInterval(()=>{
+  const now=performance.now(),fps=Math.round(Perf.n*1000/(now-Perf.t));Perf.n=0;Perf.t=now;
+  if(!gameActive)return;
+  const peers=(Net.mode==='host'?Net.conns:Net.mode==='guest'?[Net.hostConn]:[]).filter(c=>c&&c.open);
+  peers.forEach(c=>safeSend(c,{t:'ping',ts:now}));
+  const r=peers.map(c=>c.__rtt).filter(v=>v!==undefined);
+  Perf.fps=fps;Perf.ping=r.length?Math.round(r.reduce((a,b)=>a+b,0)/r.length)+' ms':'—';drawPerf();
+},1000);
+function applyMotionBlur(){
+  let m=composer.__mb;
+  if(!m){
+    m=composer.__mb=new ShaderPass({uniforms:{tDiffuse:{value:null},repro:{value:new THREE.Matrix4()},zoom:{value:0}},
+      vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader:`uniform sampler2D tDiffuse;uniform mat4 repro;uniform float zoom;varying vec2 vUv;
+      void main(){vec4 p=repro*vec4(vUv*2.-1.,1.,1.);vec2 v=(vUv-(p.xy/p.w*.5+.5))*.6+(vUv-.5)*zoom;
+        v*=smoothstep(.2,.55,length((vUv-.5)*vec2(1.8,1.)));
+        float l=length(v);if(l>.05)v*=.05/l;
+        vec4 c=vec4(0.);for(int i=0;i<10;i++)c+=texture2D(tDiffuse,vUv+v*(float(i)/9.-.5));
+        gl_FragColor=c/10.;}`});
+    m.q=camera.quaternion.clone();m.p=camera.position.clone();composer.insertPass(m,1);
+  }
+  const a=new THREE.Matrix4().makeRotationFromQuaternion(m.q.clone().invert().multiply(camera.quaternion));
+  m.uniforms.repro.value.copy(camera.projectionMatrix).multiply(a).multiply(camera.projectionMatrixInverse);
+  const turn=m.q.angleTo(camera.quaternion),move=camera.position.distanceTo(m.p);
+  m.uniforms.zoom.value=Math.min(move*.08,.03);
+  m.enabled=S.st.mblur!==false&&turn<.6&&move<2&&(turn>.002||move>.01);
+  m.q.copy(camera.quaternion);m.p.copy(camera.position);
+}
+function loop(t){
   requestAnimationFrame(loop);
-  const dt=Math.min(clock.getDelta(),.05);
+  if(t<Perf.next-Math.min(4,500/(S.st.fps||120)))return;
+  Perf.next=Math.max(Perf.next+1000/(S.st.fps||120),t);
+  Perf.n++;
+  const dt=Math.min(clock.getDelta(),.067);
   if(gameActive){
     updateGame(dt);
-    applyDof();composer.render();
+    applyDof();applyMotionBlur();composer.render();
   }
   if(pvRenderer&&!$('#scr-profile').classList.contains('hidden')){
     if(pvMgr){pvMgr.root.rotation.y+=dt*.5;pvMgr.setMode('idle');pvMgr.update(dt);}
@@ -4242,7 +4291,13 @@ function openSettings(){
   updateTimeUI();
   $('#bloomToggle').checked=bloomEnabled;$('#cinemaToneToggle').checked=cinemaToneEnabled;$('#vignetteToggle').checked=vignetteEnabled;$('#bloomStrengthRange').value=bloomStrengthUser;$('#bloomValue').textContent=bloomStrengthUser.toFixed(2);$('#bloomStrengthRange').disabled=!bloomEnabled;$('#vignetteStrengthRange').value=vignetteStrengthUser;$('#vignetteValue').textContent=vignetteStrengthUser.toFixed(2);$('#vignetteStrengthRange').disabled=!vignetteEnabled;
   $('#sndBtn').textContent=S.st.snd?'تشغيل ✓':'إيقاف';
+  document.querySelectorAll('#fpsRow [data-fps]').forEach(b=>b.classList.toggle('sel',+b.dataset.fps===(S.st.fps||120)));
+  $('#fpsToggle').checked=S.st.showFps!==false;$('#pingToggle').checked=S.st.showPing!==false;$('#mbToggle').checked=S.st.mblur!==false;
   $('#modalSettings').classList.remove('hidden');}
+document.querySelectorAll('#fpsRow [data-fps]').forEach(b=>{b.onclick=()=>{S.st.fps=+b.dataset.fps;S.saveSt();AudioSys.click();openSettings();};});
+$('#mbToggle').onchange=e=>{S.st.mblur=e.target.checked;S.saveSt();};
+$('#fpsToggle').onchange=e=>{S.st.showFps=e.target.checked;S.saveSt();drawPerf();};
+$('#pingToggle').onchange=e=>{S.st.showPing=e.target.checked;S.saveSt();drawPerf();};
 document.querySelectorAll('#modalSettings [data-q]').forEach(b=>{
   b.onclick=()=>{S.st.q=b.dataset.q;S.saveSt();AudioSys.click();applyQuality();openSettings();toast('تم تغيير الجودة');};});
 $('#bloomToggle').onchange=e=>{bloomEnabled=e.target.checked;if(bloomPass){bloomPass.enabled=bloomEnabled&&bloomStrengthUser>0;bloomPass.strength=bloomStrengthUser;}$('#bloomStrengthRange').disabled=!bloomEnabled;};
@@ -4750,6 +4805,28 @@ html body :is(.card,#_) .strengthControl strong{background:transparent!important
 html body :is(.card,#_) input[type=range]::-webkit-slider-thumb{background:#fff!important;border:2px solid var(--gold)!important;box-shadow:0 0 8px var(--gold)!important}
 html body :is(.card,#_) input[type=range]::-webkit-slider-runnable-track{background:rgba(255,255,255,.2)!important}
 html body #modalSettings input[type=range]{accent-color:#e9cf94!important}
+/* الأداء: إلغاء الضباب فوق مشهد اللعبة لأنه يعاد حسابه كل إطار */
+*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html body #hud :is(#jumpBtn,#emoteBtn,#runBtn){animation:none!important}
+html body :is(.card,#_){background:linear-gradient(155deg,rgba(255,255,255,.1),rgba(10,14,34,.42) 45%,rgba(10,14,34,.48))!important}
+#perfChip{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(5px + env(safe-area-inset-bottom));padding:2px 10px;border-radius:99px;border:1px solid rgba(255,255,255,.18);background:rgba(10,14,34,.4);color:#f7f2e8;font-size:11px;white-space:nowrap;pointer-events:none;z-index:25}
+/* نوافذ معتمة بدون تداخل */
+html body .modal{background:rgba(3,5,18,.88)!important}
+html body :is(.card,#_){background:linear-gradient(155deg,#252c52,#12173a 45%,#0c1029)!important}
+html body #fpsRow{display:grid!important;grid-template-columns:repeat(3,1fr);gap:8px}
+/* عداد FPS والبنق بجانب الاسم */
+html body #hudChips>#perfChip{position:static;transform:none;flex:none;font-size:10.5px;font-variant-numeric:tabular-nums}
+/* الأنالوق بدون ذهبي ولا نقاط */
+html body #joyBase{border:1.5px solid rgba(255,255,255,.45)!important;box-shadow:inset 0 0 22px rgba(255,255,255,.14)!important}
+html body #joyBase::after{display:none!important}
+html body #joyKnob{background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.95),rgba(255,255,255,.3) 35%,rgba(120,150,220,.35))!important;border:1.5px solid rgba(255,255,255,.6)!important;box-shadow:inset 0 -6px 12px rgba(0,0,0,.25)!important}
+/* تلميح اللمس في نص الشاشة */
+html body #hintSwipe{top:50%!important;left:50%!important;transform:translate(-50%,-50%)!important;width:max-content;max-width:85vw;text-align:center}
+/* قائمة التعابير: معتمة وبدون تداخل */
+html body #hud #emotePanel#emotePanel{background:rgba(14,19,52,.55)!important;z-index:60!important}
+html body #hud #emotePanel nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+html body #hud:has(#emotePanel:not(.hidden)) :is(#joyZone,#joyBase,#jumpBtn,#runBtn,#emoteBtn,#holdBtn,#hintSwipe){visibility:hidden!important}
+@media (orientation:landscape){html body #hud #emotePanel#emotePanel{top:calc(60px + env(safe-area-inset-top))!important;bottom:8px!important;max-height:none!important}}
 </style>
 </body>
 </html>
