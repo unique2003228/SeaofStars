@@ -586,7 +586,7 @@ button{transition:scale .15s,filter .15s}button:active{scale:.9;filter:brightnes
   </button>
   <button id="holdBtn" class="hidden"></button>
   <div id="holdAsk" class="hidden" role="dialog" aria-live="assertive"><p id="holdAskText"></p><div><button id="holdYes" aria-label="قبول"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></button><button id="holdNo" aria-label="رفض"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>
-  <button id="emoteBtn" title="Emotes"></button>
+  <button id="emoteBtn" title="التعابير" aria-label="التعابير"></button>
   <div id="emotePanel" class="hidden"></div>
   
   
@@ -1670,39 +1670,32 @@ class RigManager{
 }
 
 function nameTag(name){
-  const RES=3,fs=24,pad=12,iconR=15;
-  let c=document.createElement('canvas');let x=c.getContext('2d');
-  x.font=`400 ${fs}px Lalezar, Tajawal, sans-serif`;
-  const tw=Math.min(200,x.measureText(name).width);
-  const iconSpace=iconR*2+10;
-  const W=Math.ceil(tw+pad*2+iconSpace+6),H=Math.ceil(fs+pad*1.5);
+  const RES=3,fs=24,H=46,star=13,side=44;
+  const c=document.createElement('canvas');let x=c.getContext('2d');
+  const font=`700 ${fs}px "IBM Plex Sans Arabic", Tajawal, sans-serif`;x.font=font;
+  const tw=Math.min(220,Math.ceil(x.measureText(name).width)+6),W=tw+side*2;
   c.width=W*RES;c.height=H*RES;x=c.getContext('2d');x.setTransform(RES,0,0,RES,0,0);
-  x.save();x.shadowColor='rgba(0,0,0,.6)';x.shadowBlur=10;x.shadowOffsetY=2;
-  rr(x,2,2,W-4,H-4,(H-4)/2);x.fillStyle='rgba(20,30,60,.95)';x.fill();x.restore();
-  const g=x.createLinearGradient(0,2,0,H-2);
-  g.addColorStop(0,'rgba(30,50,100,.98)');g.addColorStop(1,'rgba(10,20,50,.98)');
-  rr(x,2,2,W-4,H-4,(H-4)/2);x.fillStyle=g;x.fill();
-  x.lineWidth=2;x.strokeStyle='rgba(100,150,255,.95)';rr(x,2,2,W-4,H-4,(H-4)/2);x.stroke();
-  x.lineWidth=1;x.strokeStyle='rgba(150,200,255,.6)';rr(x,4,4,W-8,H-8,(H-8)/2);x.stroke();
-  const icx=W-pad-iconR,icy=H/2;
-  const ig=x.createRadialGradient(icx-4,icy-5,1,icx,icy,iconR);
-  ig.addColorStop(0,'#aac4ff');ig.addColorStop(1,'#3a5aff');
-  x.beginPath();x.arc(icx,icy,iconR,0,7);x.fillStyle=ig;x.fill();
-  x.lineWidth=1.6;x.strokeStyle='#fff';x.stroke();
-  x.font=`700 ${Math.round(iconR*1.2)}px Tajawal`;x.textAlign='center';x.textBaseline='middle';
-  x.fillStyle='#fff';x.fillText('★',icx,icy+1);
-  x.font=`400 ${fs}px Lalezar, Tajawal, sans-serif`;
-  const nx=(W-iconSpace)/2;
-  x.fillStyle='#ffffff';x.fillText(name,nx,H/2);
+  rr(x,2,2,W-4,H-4,(H-4)/2);x.fillStyle='rgba(12,16,36,.28)';x.fill();
+  x.lineWidth=1.4;x.strokeStyle='rgba(243,223,174,.8)';x.stroke();
+  // النجمة في مساحة خاصة على اليمين، بدون خلفية
+  const cx=W-side/2-3,cy=H/2,w=star*.72,k=star*.11;
+  x.beginPath();x.moveTo(cx,cy-star);x.quadraticCurveTo(cx+k,cy-k,cx+w,cy);x.quadraticCurveTo(cx+k,cy+k,cx,cy+star);
+  x.quadraticCurveTo(cx-k,cy+k,cx-w,cy);x.quadraticCurveTo(cx-k,cy-k,cx,cy-star);
+  x.shadowColor='#4d93ff';x.shadowBlur=8;x.fillStyle='#fff';x.fill();
+  // الاسم في منتصف الإطار تماماً
+  x.font=font;x.textAlign='center';x.textBaseline='alphabetic';x.direction='rtl';
+  const m=x.measureText(name),y=H/2+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2;
+  x.shadowColor='rgba(0,0,0,.8)';x.shadowBlur=4;x.fillText(name,W/2,y,tw);
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthTest:false}));sp.layers.set(1);
   sp.scale.set(W/185,H/185,1);sp.renderOrder=50;return sp;}
+document.fonts?.load('700 24px "IBM Plex Sans Arabic"','ابجد Abc').catch(()=>{});
 function addTag(mgr,name){const tag=nameTag(name);tag.position.y=mgr.height+0.28;mgr.root.add(tag);}
 
 function bubbleSprite(text){
   const RES=3,fs=19,lh=26,padX=18,padY=12,maxW=210;
   let c=document.createElement('canvas');let x=c.getContext('2d');
-  x.font=`700 ${fs}px Tajawal, sans-serif`;
+  x.font=`700 ${fs}px "IBM Plex Sans Arabic", Tajawal, sans-serif`;
   const words=String(text).split(/\s+/),lines=[];let cur='';
   for(const wd of words){const tt=cur?cur+' '+wd:wd;if(x.measureText(tt).width>maxW&&cur){lines.push(cur);cur=wd;}else cur=tt;}
   if(cur)lines.push(cur);if(!lines.length)lines.push(' ');
@@ -1714,19 +1707,15 @@ function bubbleSprite(text){
   const W=bw+8,H=bh+tailH+6;
   c.width=W*RES;c.height=H*RES;x=c.getContext('2d');x.setTransform(RES,0,0,RES,0,0);
   const bx=4,by=3,rad=18;
-  x.save();x.shadowColor='rgba(0,0,0,.6)';x.shadowBlur=12;x.shadowOffsetY=3;
-  rr(x,bx,by,bw,bh,rad);x.fillStyle='rgba(20,30,60,.95)';x.fill();x.restore();
-  const g=x.createLinearGradient(0,by,0,by+bh);
-  g.addColorStop(0,'rgba(30,50,100,.98)');g.addColorStop(1,'rgba(10,20,50,.98)');
-  rr(x,bx,by,bw,bh,rad);x.fillStyle=g;x.fill();
-  x.lineWidth=2.2;x.strokeStyle='rgba(100,150,255,.9)';rr(x,bx,by,bw,bh,rad);x.stroke();
-  const tx=W/2, ty=by+bh-1;
-  x.beginPath();
-  x.moveTo(tx-9,ty);x.lineTo(tx+2,ty+tailH);x.lineTo(tx+9,ty);
-  x.closePath();x.fillStyle=g;x.fill();
-  x.strokeStyle='rgba(100,150,255,.9)';x.lineWidth=2;x.stroke();
-  x.fillStyle=g;x.fillRect(tx-10,ty-2,20,5);
-  x.font=`700 ${fs}px Tajawal, sans-serif`;x.textAlign='center';x.textBaseline='middle';
+  const R=bx+bw,B=by+bh,tx=W/2;
+  x.beginPath();x.moveTo(bx+rad,by);x.arcTo(R,by,R,B,rad);x.arcTo(R,B,bx,B,rad);
+  x.lineTo(tx+10,B);x.quadraticCurveTo(tx+3,B+3,tx,B+tailH);x.quadraticCurveTo(tx-3,B+3,tx-10,B);
+  x.arcTo(bx,B,bx,by,rad);x.arcTo(bx,by,R,by,rad);x.closePath();
+  x.fillStyle='rgba(12,16,36,.48)';x.fill();
+  const g=x.createLinearGradient(0,by,0,B);g.addColorStop(0,'rgba(255,255,255,.28)');g.addColorStop(.5,'rgba(255,255,255,.06)');g.addColorStop(1,'rgba(255,255,255,.12)');
+  x.fillStyle=g;x.fill();x.lineWidth=1.4;x.strokeStyle='rgba(243,223,174,.9)';x.stroke();
+  x.shadowColor='rgba(0,0,0,.7)';x.shadowBlur=4;
+  x.font=`700 ${fs}px "IBM Plex Sans Arabic", Tajawal, sans-serif`;x.textAlign='center';x.textBaseline='middle';
   x.fillStyle='#ffffff';
   shown.forEach((l,i)=>x.fillText(l,W/2,by+padY+lh*i+lh/2-1));
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;
@@ -3303,7 +3292,7 @@ const typing=new Map(),heads=new Map(),voiceMeters=new Map();
 let myTyping=false,myTypingAt=0;
 function setTyping(id,on){if(!id||id===Net.myId)return;if(on&&!localMutedChat.has(id))typing.set(id,performance.now()+5000);else typing.delete(id);}
 function pillSprite(draw){const c=document.createElement('canvas');c.width=192;c.height=96;const x=c.getContext('2d');
-  rr(x,4,4,184,88,44);x.fillStyle='rgba(10,20,50,.95)';x.fill();x.lineWidth=5;draw(x);
+  rr(x,4,4,184,88,44);x.fillStyle='rgba(12,16,36,.45)';x.fill();const gl=x.createLinearGradient(0,4,0,92);gl.addColorStop(0,'rgba(255,255,255,.3)');gl.addColorStop(.55,'rgba(255,255,255,.05)');x.fillStyle=gl;x.fill();x.lineWidth=3;x.strokeStyle='rgba(243,223,174,.9)';x.stroke();x.lineWidth=5;draw(x);
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;}
 let dotTex,barTex;
 function headSprite(tex,w,h){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));sp.layers.set(1);sp.scale.set(w,h,1);sp.renderOrder=65;return sp;}
@@ -3320,8 +3309,8 @@ function layoutHeads(){
   const mine=!chatBlocked&&document.activeElement===inp&&!!inp.value.trim();
   if(mine!==myTyping||(mine&&now-myTypingAt>2000)){myTyping=mine;myTypingAt=now;const pkt={t:'ty',id:Net.mode==='host'?'host':Net.myId,on:mine};
     if(Net.mode==='host')broadcast(pkt);else if(Net.mode==='guest')sendGuestPacket(pkt);}
-  dotTex||=[0,1,2].map(f=>pillSprite(x=>{for(let i=0;i<3;i++){x.beginPath();x.arc(56+i*40,i===f?40:52,11,0,7);x.fillStyle=i===f?'#fff':'#7f9be0';x.fill();}}));
-  barTex||=[[20,48,30,40],[46,24,52,22],[30,40,22,52]].map(hs=>pillSprite(x=>{x.strokeStyle='#3dff8f';rr(x,4,4,184,88,44);x.stroke();x.fillStyle='#3dff8f';hs.forEach((h,i)=>x.fillRect(52+i*26,48-h/2,12,h));}));
+  dotTex||=[0,1,2].map(f=>pillSprite(x=>{for(let i=0;i<3;i++){x.beginPath();x.arc(56+i*40,i===f?40:52,11,0,7);x.fillStyle=i===f?'#f3dfae':'rgba(255,255,255,.55)';x.fill();}}));
+  barTex||=[[20,48,30,40],[46,24,52,22],[30,40,22,52]].map(hs=>pillSprite(x=>{x.strokeStyle='#8ff0c0';rr(x,4,4,184,88,44);x.stroke();x.fillStyle='#8ff0c0';hs.forEach((h,i)=>x.fillRect(52+i*26,48-h/2,12,h));}));
   const frame=Math.floor(now/180)%3;
   [['me',localMgr],...[...Avatars].map(([id,a])=>[id,a.mgr])].forEach(([id,mgr])=>{
     if(!mgr)return;
@@ -4225,11 +4214,11 @@ $('#chatVisibilityBtn').onclick=()=>{AudioSys.click();const log=$('#chatLog');lo
 $('#chatSend').onclick=sendChat;
 $('#chatInput').addEventListener('keydown',e=>{if(e.key==='Enter')sendChat();e.stopPropagation();});
 $('#emoteBtn').onclick=()=>{AudioSys.click();$('#emotePanel').classList.toggle('hidden');};
-$('#emoteBtn').innerHTML=icon('happy')+'<small>Emotes</small>';
+$('#emoteBtn').innerHTML=icon('happy');
 {const panel=$('#emotePanel'),el=(tag,cls,html='')=>{const e=document.createElement(tag);e.className=cls;e.innerHTML=html;return e;};
 const faces=['laugh','happy','surprised','angry','sad','love','think'];
 const secs=[['تعابير',m=>faces.includes(m)],['حركات',m=>!faces.includes(m)&&!m.startsWith('r_')],['رقصات',m=>m.startsWith('r_')],['أغراض',()=>false]];
-const head=el('header','','<b>الإيموت</b>'),close=el('button','epClose','✕'),nav=el('nav',''),grid=el('div','epGrid');
+const head=el('header',''),close=el('button','epClose','<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'),nav=el('nav',''),grid=el('div','epGrid');
 head.append(close);panel.append(head,nav,grid);close.onclick=()=>panel.classList.add('hidden');
 const tabs=secs.map(([title,has],i)=>{const t=el('button','',title);nav.append(t);t.onclick=()=>show(i);return t;});
 function show(i){tabs.forEach((t,j)=>t.classList.toggle('sel',i===j));grid.replaceChildren();grid.scrollTop=0;
@@ -4691,5 +4680,76 @@ const ids=secs.map(tab);secs.forEach(e=>body.append(e));card.insertBefore(nav,cl
 const show=n=>{secs.forEach((e,i)=>e.hidden=ids[i]!==n);[...nav.children].forEach((b,i)=>b.classList.toggle('sel',i===n));body.scrollTop=0;};
 ['الأداء','الصورة','العالم والصوت'].forEach((t,i)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>show(i);nav.append(b);});show(0);})();
 </script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=El+Messiri:wght@600;700&display=swap">
+<style id="glassTheme">
+:root{--g:rgba(255,255,255,.07);--line:rgba(255,255,255,.2);--gold:#e9cf94;--ink:#f7f2e8;--shine:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -12px 24px rgba(255,255,255,.04),0 10px 30px rgba(0,0,0,.3);--blur:blur(14px) saturate(160%)}
+/* زجاج موحد */
+html body :is(.btn,.card,.modal .card,.chip,.hudIconBtn,#btnPause,#chatToggle,#micBtn,#jumpBtn,#runBtn,#emoteBtn,#holdBtn,#holdAsk,#emotePanel,#emoteBar,#emoteBar button,#chatBar,#chatLog,#chatVisibilityBtn,.toast,#vrmBadge,#serverCountdown,.seg button,.qRow button,.playerRow button){background:linear-gradient(150deg,rgba(255,255,255,.14),var(--g) 45%,rgba(10,14,34,.34))!important;border:1px solid var(--line)!important;box-shadow:var(--shine)!important;backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);color:var(--ink)!important;text-shadow:none}
+html body :is(.btn,.seg button,.qRow button,.playerRow button){font-family:Tajawal,sans-serif!important;font-weight:800;letter-spacing:0;border-radius:14px!important}
+html body .btn{font-size:clamp(14px,2.6vh,17px)!important}
+/* المختار والأساسي: ذهبي */
+html body :is(.btn.gold,.seg button.sel,.qRow button.sel,#mapPick .sel,.playerRow button.active,#runBtn.on){background:linear-gradient(150deg,rgba(255,233,184,.38),rgba(201,160,86,.16))!important;border-color:var(--gold)!important;color:#fff6df!important;box-shadow:var(--shine),0 0 18px rgba(233,207,148,.28)!important}
+html body .btn.danger{border-color:rgba(255,138,160,.6)!important;background:linear-gradient(150deg,rgba(255,110,135,.3),rgba(120,20,45,.2))!important}
+html body :is(.btn,#jumpBtn,#runBtn,#emoteBtn,#holdBtn,.hudIconBtn,#btnPause):active{transform:scale(.93)!important}
+html body :is(#jumpBtn,#runBtn,#emoteBtn,#holdBtn){border-radius:50%!important;border-color:rgba(233,207,148,.6)!important}
+html body .hudIconBtn.on{border-color:#8ff0c0!important}html body .hudIconBtn.muted{border-color:#ff8aa0!important}
+html body #holdYes{background:rgba(52,211,153,.3)!important;border:1px solid #8ff0c0!important}
+html body #holdNo{background:rgba(244,100,130,.3)!important;border:1px solid #ff9db0!important}
+/* الأنالوق */
+html body #joyBase{background:radial-gradient(circle,transparent 46%,rgba(255,255,255,.05) 47%,rgba(255,255,255,.13))!important;border:1.5px solid rgba(233,207,148,.65)!important;box-shadow:inset 0 0 22px rgba(255,255,255,.14),0 0 24px rgba(233,207,148,.18),0 12px 30px rgba(0,0,0,.3)!important;backdrop-filter:blur(8px) saturate(150%)}
+#joyBase::before{content:"";position:absolute;inset:16%;border-radius:50%;border:1px solid rgba(255,255,255,.18)}
+#joyBase::after{content:"";position:absolute;inset:7px;border-radius:50%;background:radial-gradient(circle 3px at 50% 3px,var(--gold) 98%,transparent),radial-gradient(circle 3px at 50% calc(100% - 3px),var(--gold) 98%,transparent),radial-gradient(circle 3px at 3px 50%,var(--gold) 98%,transparent),radial-gradient(circle 3px at calc(100% - 3px) 50%,var(--gold) 98%,transparent)}
+html body #joyKnob{z-index:2;background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.95),rgba(255,255,255,.28) 32%,rgba(120,150,220,.22) 65%,rgba(233,207,148,.45))!important;border:1.5px solid var(--gold)!important;box-shadow:inset 0 -6px 12px rgba(0,0,0,.2),0 8px 18px rgba(0,0,0,.4),0 0 16px rgba(233,207,148,.45)!important}
+/* النوافذ والحقول */
+html body :is(.card,.modal .card){border-radius:24px!important;background:linear-gradient(155deg,rgba(255,255,255,.13),rgba(12,16,40,.55) 40%,rgba(8,10,28,.62))!important}
+html body .modal{background:rgba(4,6,18,.35)!important;backdrop-filter:blur(5px)}
+html body .card :is(h2,h3,h4,p,b,small,label,span,div){color:var(--ink)!important}
+html body .card h2{font-family:'El Messiri',Tajawal,sans-serif!important;color:var(--gold)!important}
+html body .card :is(.playerRow,.roomItem,.settingsGroup,.graphicsExtra,.switchRow,#adminPlayers>*){background:var(--g)!important;border:1px solid rgba(255,255,255,.12)!important;border-radius:14px!important}
+html body :is(input[type=text],input:not([type]),#chatInput){background:rgba(255,255,255,.08)!important;border:1px solid var(--line)!important;border-radius:12px!important;color:#fff!important}
+html body input::placeholder{color:rgba(255,255,255,.55)}
+html body input:is([type=range],[type=checkbox]){accent-color:var(--gold)}
+html body :is(button,input):focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+/* اللوقو */
+html body .logo{font-family:'El Messiri',Tajawal,sans-serif!important;font-weight:700;background:linear-gradient(180deg,#fff 25%,#f3dfae 55%,#b98f45 85%,#fff0c8)!important;-webkit-background-clip:text!important;background-clip:text!important;-webkit-text-fill-color:transparent;filter:drop-shadow(0 4px 14px rgba(233,207,148,.35))!important}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@500;700&display=swap">
+<style id="glassPlus">
+/* خط موحد */
+html body,html body :is(button,input,select,div,span,p,b,strong,small,label,li,a){font-family:'IBM Plex Sans Arabic',Tajawal,sans-serif!important}
+html body :is(h1,h2,h3,.logo,.logo *,.settingsHeading){font-family:'El Messiri',Tajawal,sans-serif!important}
+html body .card h2{font-size:25px;padding-bottom:8px;border-bottom:1px solid rgba(233,207,148,.3)}
+html body .fLabel,html body .settingsHeading{color:var(--gold)!important;font-weight:700}
+/* كل الإطارات شفافة */
+html body :is(.card,#_) :is(.roomItem,.settingsGroup,.graphicsExtra,.switchRow,.playerRow,.adminPlayer,.adminRoomNameWrap,#customVrmBox,.privTxt,#pcControlsInfo,.strengthControl,.seg,.qRow,#capRow,#roomTypeRow,#timeRow,.playersList,#roomsList,#adminPlayers),html body .loadingPanel{background:linear-gradient(150deg,rgba(255,255,255,.1),rgba(255,255,255,.025))!important;border:1px solid rgba(255,255,255,.13)!important;border-radius:16px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.14)!important}
+html body :is(.card,#_) :is(.seg,.qRow,#capRow,#roomTypeRow,#timeRow,.playersList,#roomsList,#adminPlayers){background:none!important;border:0!important;box-shadow:none!important}
+html body :is(#adminBtn,.adminActions button,.roomItem .btnJoinRoom,.seg button,.qRow button,.playerRow button,.loadingCancel,.epClose,#chatSend,#emotePanel button,#_){background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.04))!important;border:1px solid var(--line)!important;border-radius:14px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)!important;color:var(--ink)!important;text-shadow:none!important}
+html body :is(.seg button.sel,.qRow button.sel,#emotePanel nav button.sel,.playerRow button.active,.roomItem .btnJoinRoom,#_){background:linear-gradient(160deg,rgba(255,233,184,.36),rgba(201,160,86,.12))!important;border-color:var(--gold)!important;color:#fff6df!important}
+html body .adminActions button.danger{border-color:#ff9db0!important;background:rgba(244,100,130,.22)!important}
+html body button:disabled{opacity:.45}
+/* واجهة التعابير */
+html body #hud #emotePanel{border-radius:24px!important;padding:10px}
+html body #emotePanel header{justify-content:flex-end}
+html body #emotePanel .epGrid button{border-radius:18px!important}
+html body #emotePanel .epGrid svg{color:var(--gold)}
+/* المفاتيح والمنزلقات */
+html body #modalSettings .graphicsExtra input[type=checkbox]{background:rgba(255,255,255,.1)!important;border:1px solid var(--line)!important}
+html body #modalSettings .graphicsExtra input[type=checkbox]:checked{background:rgba(233,207,148,.55)!important;border-color:var(--gold)!important}
+html body #modalSettings input[type=range]::-webkit-slider-runnable-track{background:rgba(255,255,255,.18)!important}
+html body #modalSettings input[type=range]::-webkit-slider-thumb{background:#fff!important;border:2px solid var(--gold)!important}
+html body .loadingTrack{background:rgba(255,255,255,.12)!important}html body .loadingTrack i{background:linear-gradient(90deg,#b98f45,#fff0c8)!important}
+html body :is(#pvCanvas,#hintSwipe,#upd){background:rgba(255,255,255,.07)!important;border:1px solid var(--line);border-radius:18px}
+html body :is(.card,#_) :is(#adminPlayers,#playersList,#roomsList)>*{background:linear-gradient(150deg,rgba(255,255,255,.1),rgba(255,255,255,.025))!important;border:1px solid rgba(255,255,255,.13)!important;border-radius:16px!important;color:var(--ink)!important;padding:12px}
+/* شفافية أعلى للنوافذ والإعدادات */
+html body .modal{background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html body :is(.card,#_){background:linear-gradient(155deg,rgba(255,255,255,.1),rgba(10,14,34,.2) 45%,rgba(10,14,34,.26))!important;backdrop-filter:blur(9px) saturate(150%);-webkit-backdrop-filter:blur(9px) saturate(150%);text-shadow:0 1px 3px rgba(0,0,0,.8)}
+html body :is(.card,#_) :is(.settingsGroup,.graphicsExtra,.switchRow){background:rgba(255,255,255,.025)!important}
+html body :is(.card,#_) :is(.qRow button,.seg button){background:rgba(255,255,255,.05)!important}
+html body :is(.card,#_) :is(.qRow button.sel,.seg button.sel){background:rgba(233,207,148,.24)!important}
+html body :is(.card,#_) .strengthControl strong{background:transparent!important;border:1px solid var(--gold)!important;color:var(--gold)!important}
+html body :is(.card,#_) input[type=range]::-webkit-slider-thumb{background:#fff!important;border:2px solid var(--gold)!important;box-shadow:0 0 8px var(--gold)!important}
+html body :is(.card,#_) input[type=range]::-webkit-slider-runnable-track{background:rgba(255,255,255,.2)!important}
+html body #modalSettings input[type=range]{accent-color:#e9cf94!important}
+</style>
 </body>
 </html>
