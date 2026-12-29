@@ -1598,9 +1598,21 @@ function makeProp(id){const g=new THREE.Group();roseGeos();const m=mats();m.leaf
   else{mesh(g,heartGeo(),std(0xc4001c,{roughness:.95,metalness:0,emissive:0x50000a,side:THREE.FrontSide}));
     g.rotation.x=-.08;return g;}
   const w=new THREE.Group();g.rotation.set(0,0,0);g.scale.setScalar(.5);g.position.y=id==='bouquet'?.0225:0;w.add(g);return w;}
+// كل غرض ينبني مرة وحدة وبعدها ننسخه، عشان ما يعلّق اللعبة لحظة ما تشيله
+const propProto={};
+const getProp=id=>(propProto[id]||=makeProp(id)).clone(true);
+let propsWarm=false;
+function warmProps(){
+  propsWarm=true;
+  try{for(const id in ITEMS){const o=getProp(id);
+      o.traverse(m=>{for(const k of ['map','emissiveMap'])if(m.material?.[k])renderer.initTexture(m.material[k]);});
+      renderer.setRenderTarget(composer.readBuffer);renderer.compile(o,camera,scene);}
+  }catch(e){console.warn('prop warmup',e);}
+  renderer.setRenderTarget(null);
+}
 function setProp(id){id=ITEMS[id]?id:null;if((this.prop||null)===id)return;
-  if(this.propObj){this.root.remove(this.propObj);this.propObj.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});this.propObj=null;}
-  this.prop=id;if(id)this.root.add(this.propObj=makeProp(id));}
+  if(this.propObj){this.root.remove(this.propObj);this.propObj=null;}
+  this.prop=id;if(id)this.root.add(this.propObj=getProp(id));}
 function placeProp(rig){if(!rig.propObj)return;const h=rig.vrm?.humanoid,UP=new THREE.Vector3(0,1,0),W=o=>o.getWorldPosition(new THREE.Vector3());
   // نقطة القبضة = وسط الكف من الداخل، مو على عظمة اليد
   const grip=(side,n)=>{const bone=(name,i)=>h?h.getRawBoneNode(side+name):rig.fingers[n][i][0];
@@ -2394,14 +2406,18 @@ function shootingStars(g){const geo=new THREE.BoxGeometry(14,.18,.18),mat=new TH
 const a=[0,1,2,3].map(()=>{const m=new THREE.Mesh(geo,mat);m.rotation.z=.5;reset(m);g.add(m);return m;});
 g.userData.anim=dt=>a.forEach(m=>{m.position.x-=dt*55;m.position.y-=dt*30;if(m.position.y<20)reset(m);});}
 const mapName=m=>m==='orbit'?'مدار النجوم':'الكلاسيكي';
+// الشفق ينحسب في صورة صغيرة على 4 دفعات، والسماء تعرضها فقط (خفيف جداً على الجوال)
+const AUR={strip:0,front:null,back:null};
 function buildAurora(){
-  const mat=new THREE.ShaderMaterial({side:THREE.BackSide,transparent:true,depthWrite:false,fog:false,blending:THREE.AdditiveBlending,
-    uniforms:{t:{value:0}},
-    vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:`uniform float t;varying vec3 d;
+  const rt=()=>{const r=new THREE.WebGLRenderTarget(1536,384,{type:THREE.HalfFloatType,depthBuffer:false});r.texture.wrapS=THREE.RepeatWrapping;return r;};
+  AUR.front=rt();AUR.back=rt();AUR.strip=0;AUR.ready=false;
+  AUR.gen=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{t:{value:0}},
+    vertexShader:'varying vec2 uvA;void main(){uvA=uv;gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader:`uniform float t;varying vec2 uvA;
     float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
     float n(vec2 p){vec2 i=floor(p),f=fract(p);f*=f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
-    void main(){vec3 v=normalize(d);if(v.y<.02)discard;
+    void main(){float y=pow(uvA.y,1.5),a=(uvA.x-.5)*6.2831853,q=sqrt(max(0.,1.-y*y));
+      vec3 v=vec3(cos(a)*q,y,sin(a)*q);if(y<.02){gl_FragColor=vec4(0.,0.,0.,1.);return;}
       vec3 sum=vec3(0.);float jit=h(gl_FragCoord.xy);
       for(int i=0;i<16;i++){float k=(float(i)+jit)/16.;
         vec2 p=v.xz*(1.+k*.55)/(v.y+.22);
@@ -2414,11 +2430,31 @@ function buildAurora(){
       float fade=smoothstep(.02,.22,v.y)*(1.-smoothstep(.75,1.,v.y)*.6);
       vec3 halo=vec3(.05,.16,.2)*exp(-pow((v.y-.14)*6.,2.));
       gl_FragColor=vec4(sum*fade*.23+halo,1.);
+      }`});
+  const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),AUR.gen);quad.frustumCulled=false;
+  AUR.scene=new THREE.Scene();AUR.scene.add(quad);AUR.cam=new THREE.Camera();
+  const mat=new THREE.ShaderMaterial({side:THREE.BackSide,transparent:true,depthWrite:false,fog:false,blending:THREE.AdditiveBlending,
+    uniforms:{map:{value:AUR.front.texture}},
+    vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:`uniform sampler2D map;varying vec3 d;
+    void main(){vec3 v=normalize(d);if(v.y<.02)discard;
+      gl_FragColor=vec4(texture2D(map,vec2(atan(v.z,v.x)/6.2831853+.5,pow(v.y,.6667))).rgb,1.);
       #include <colorspace_fragment>
     }`});
   const m=new THREE.Mesh(new THREE.SphereGeometry(270,32,24),mat);m.frustumCulled=false;m.renderOrder=-1;
-  m.onBeforeRender=(r,sc,cam)=>{m.matrixWorld.setPosition(cam.position);mat.uniforms.t.value=performance.now()/1000;mat.visible=true;};
+  m.onBeforeRender=(r,sc,cam)=>{m.matrixWorld.setPosition(cam.position);};
   m.visible=S.st.aurora!==false;return m;
+}
+function drawAuroraStrip(){
+  const r=AUR.back,h=r.height/4;
+  if(AUR.strip===0)AUR.gen.uniforms.t.value=performance.now()/1000;
+  r.scissorTest=true;r.scissor.set(0,AUR.strip*h,r.width,h);
+  renderer.setRenderTarget(r);renderer.render(AUR.scene,AUR.cam);renderer.setRenderTarget(null);
+  if(++AUR.strip===4){AUR.strip=0;[AUR.front,AUR.back]=[AUR.back,AUR.front];auroraMesh.material.uniforms.map.value=AUR.front.texture;AUR.ready=true;}
+}
+function updateAurora(){
+  if(!auroraMesh?.visible)return;
+  do drawAuroraStrip();while(!AUR.ready);
 }
 let auroraMesh=null;
 function buildWorld(){obstacles=[];if(skyDome)skyDome.visible=true;
@@ -3750,7 +3786,7 @@ function loop(t){
   const dt=Math.min(clock.getDelta(),.067);
   if(gameActive){
     updateGame(dt);
-    applyDof();applyMotionBlur();composer.render();
+    applyDof();applyMotionBlur();updateAurora();if(!propsWarm&&gameActive)warmProps();composer.render();
   }
   if(pvRenderer&&!$('#scr-profile').classList.contains('hidden')){
     if(pvMgr){pvMgr.root.rotation.y+=dt*.5;pvMgr.setMode('idle');pvMgr.update(dt);}
