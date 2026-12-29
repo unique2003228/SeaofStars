@@ -496,7 +496,6 @@ button{transition:scale .15s,filter .15s}button:active{scale:.9;filter:brightnes
 <body>
 <div id="boot"><div class="orb"><i></i><i></i><i></i><b></b></div><h2>بحر النجوم</h2><u></u></div>
 <canvas id="game"></canvas>
-<div id="vig"></div>
 
 <section id="scr-title" class="screen">
   <div class="pplanet" style="width:110px;height:110px;top:10%;right:10%"></div>
@@ -664,8 +663,9 @@ button{transition:scale .15s,filter .15s}button:active{scale:.9;filter:brightnes
       <label class="graphicsExtra"><span><b>Bloom</b><small>التوهج الضوئي</small></span><input type="checkbox" id="bloomToggle"></label>
       <div class="graphicsExtra strengthControl"><div><b>قوة التوهج</b><strong id="bloomValue">0.00</strong></div><input type="range" id="bloomStrengthRange" min="0" max="1.8" step="0.05" value="0"></div>
       <label class="graphicsExtra"><span><b>التباين السينمائي</b><small>تحسين التباين والألوان</small></span><input type="checkbox" id="cinemaToneToggle"></label>
-            <div class="graphicsExtra strengthControl"><div><b>قوة تعتيم الأطراف</b><strong id="vignetteValue">0.00</strong></div><input type="range" id="vignetteStrengthRange" min="0" max="1" step="0.01" value="0"></div>
+      <label class="graphicsExtra"><span><b>تعتيم أطراف الشاشة</b><small>إظهار أو إخفاء التعتيم حول الحواف</small></span><input type="checkbox" id="vignetteToggle"></label>
       <div class="graphicsExtra strengthControl"><div><b>عمق الميدان</b><strong id="dofVal"></strong></div><input type="range" id="dofRange" min="0" max="100" step="1" value="0"></div>
+      <div class="graphicsExtra strengthControl"><div><b>قوة تعتيم الأطراف</b><strong id="vignetteValue">0.35</strong></div><input type="range" id="vignetteStrengthRange" min="0" max="1" step="0.01" value="0.35"></div>
     </section>
     <section class="settingsGroup">
       <div class="settingsHeading"><b>وقت العالم</b><small>تغيير الإضاءة والسماء</small></div>
@@ -2011,7 +2011,10 @@ const QUAL={
 const Q=()=>QUAL[S.st.q]||QUAL.high;
 
 let renderer,scene,camera,sun,sunTarget,sparkPts,gameActive=false;
-let bloomEnabled=S.st.bloom??true,cinemaToneEnabled=S.st.tone??false,bloomStrengthUser=S.st.bloomS2??0,vignetteStrengthUser=S.st.vigAmt??(S.st.vig2?(S.st.vigS??0.28):0);
+let bloomEnabled=S.st.bloom??true,cinemaToneEnabled=S.st.tone??false,vignetteEnabled=S.st.vig2??false,bloomStrengthUser=S.st.bloomS2??0,vignetteStrengthUser=S.st.vigS??0.28;
+// تعتيم الأطراف: صفر = مطفي
+let vignettePass=null;
+function applyVignette(){if(!vignettePass)return;const v=vignetteEnabled?vignetteStrengthUser:0;vignettePass.enabled=v>0;vignettePass.uniforms.darkness.value=v;}
 let hemiLight,ambientLight,rimLight,charLight;
 let worldGroup=null,platforms=[],decorList=[];
 let localMgr=null;
@@ -2167,70 +2170,135 @@ function buildWater(){
   return w;
 }
 
+// ===== المشتري وزحل: رسم إجرائي بإضاءة وظلال خاصة =====
+const PLANET_VS=`varying vec3 vP,vN,vW,vC;
+void main(){vP=position;
+  vec3 s2=vec3(dot(modelMatrix[0].xyz,modelMatrix[0].xyz),dot(modelMatrix[1].xyz,modelMatrix[1].xyz),dot(modelMatrix[2].xyz,modelMatrix[2].xyz));
+  vN=normalize(mat3(modelMatrix)*(normal/s2));
+  vW=(modelMatrix*vec4(position,1.0)).xyz;vC=modelMatrix[3].xyz;
+  gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`;
+const PLANET_COMMON=`uniform vec3 uL,uRingN;uniform float uR;varying vec3 vP,vN,vW,vC;
+float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);
+  return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
+             mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm(vec3 p){float a=.5,s=0.0;for(int i=0;i<5;i++){s+=a*n3(p);p=p*2.03+1.7;a*=.5;}return s;}
+float band(float y,float a,float b,float s){return smoothstep(a-s,a+s,y)-smoothstep(b-s,b+s,y);}
+// كثافة الحلقات حسب البعد بأنصاف أقطار زحل: C ثم B ثم فجوة كاسيني ثم A
+float ringA(float r){
+  float a=band(r,1.24,1.53,.012)*.22+band(r,1.53,1.95,.012)*(.72+.24*smoothstep(1.53,1.8,r))
+         +band(r,1.95,2.02,.008)*.07+band(r,2.02,2.27,.008)*.72;
+  a*=1.0-.8*band(r,2.195,2.22,.004);
+  return clamp(a*(.72+.4*n3(vec3(r*22.0,1.3,2.1))+.2*n3(vec3(r*55.0,4.0,7.0))),0.0,1.0);}
+vec3 shade(vec3 c,float shadow){
+  vec3 N=normalize(vN),V=normalize(cameraPosition-vW);
+  float d=dot(N,uL),mu=max(dot(N,V),0.0);
+  float lit=smoothstep(-.12,.55,d)*(.55+.55*max(d,0.0))*shadow;
+  c*=(.035+lit)*(.42+.58*pow(mu,.4));
+  c+=vec3(.35,.48,.75)*pow(1.0-mu,3.0)*.22*smoothstep(-.2,.5,d);
+  return c;}
+`;
+const JUPITER_FS=PLANET_COMMON+`
+void main(){
+  vec3 d=normalize(vP);
+  float lon=atan(d.x,d.z);
+  // دوامات تكسر استقامة الأحزمة
+  float w1=fbm(d*vec3(3.0,8.0,3.0))-.48, w2=fbm(d*vec3(9.0,24.0,9.0)+w1*4.0)-.48;
+  float y=d.y+w1*.105+w2*.075;
+  // البقعة الحمراء العظيمة
+  vec2 q=vec2(atan(sin(lon+.55),cos(lon+.55))/.30,(d.y+.34)/.125);
+  float r=length(q);
+  y+=clamp(q.y*1.6,-1.0,1.0)*.07*exp(-r*r*.6);
+  vec3 c=vec3(.86,.80,.70);
+  c=mix(c,vec3(.93,.90,.83),band(y,-.09,.07,.02));
+  c=mix(c,vec3(.66,.45,.31),band(y,.11,.30,.025));
+  c=mix(c,vec3(.50,.31,.22),band(y,.13,.19,.018));
+  c=mix(c,vec3(.69,.50,.36),band(y,-.33,-.11,.028));
+  c=mix(c,vec3(.57,.37,.26),band(y,-.19,-.13,.016));
+  c=mix(c,vec3(.93,.89,.82),band(y,.32,.43,.018));
+  c=mix(c,vec3(.93,.88,.80),band(y,-.47,-.36,.018));
+  c=mix(c,vec3(.68,.54,.43),band(y,.45,.53,.015));
+  c=mix(c,vec3(.66,.53,.43),band(y,-.57,-.50,.015));
+  c=mix(c,vec3(.63,.55,.47),band(y,.60,.66,.015));
+  c=mix(c,vec3(.64,.55,.47),band(y,-.69,-.63,.015));
+  // خطوط رفيعة ونسيج الغيوم
+  float fine=fbm(vec3(d.x*3.0+w2*5.0,y*42.0,d.z*3.0));
+  c*=.80+.42*fine;
+  c=mix(c,vec3(.97,.94,.88),smoothstep(.55,.75,fbm(d*vec3(8.0,30.0,8.0)+w2*9.0))*.45);
+  c=mix(c,vec3(.45,.44,.48),smoothstep(.52,.72,fbm(d*13.0+w1*6.0))*band(y,.055,.12,.02)*.85);
+  // القطبين
+  float pole=smoothstep(.62,.88,abs(y));
+  c=mix(c,vec3(.43,.39,.37)*(.75+.5*fbm(d*14.0)),pole);
+  // دوران داخل البقعة
+  float tw=(1.0-min(r,1.0))*3.2;
+  vec2 s=mat2(cos(tw),sin(tw),-sin(tw),cos(tw))*q;
+  float sw=fbm(vec3(s*4.5+w2*4.0,2.0));
+  c=mix(c,vec3(.94,.88,.79),(1.0-smoothstep(1.05,1.45,r))*.85);
+  c=mix(c,mix(vec3(.63,.31,.21),vec3(.80,.51,.35),smoothstep(.3,.68,sw)),(1.0-smoothstep(.72,1.15,r))*.95);
+  gl_FragColor=vec4(pow(shade(c,1.0),vec3(2.2)),1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+const SATURN_FS=PLANET_COMMON+`
+void main(){
+  vec3 d=normalize(vP);
+  float w=fbm(d*vec3(3.0,9.0,3.0))-.48;
+  float y=d.y+w*.03;
+  vec3 c=vec3(.84,.73,.53);
+  c=mix(c,vec3(.95,.87,.67),band(y,-.11,.11,.05));
+  c=mix(c,vec3(.72,.57,.39),band(y,.18,.31,.035));
+  c=mix(c,vec3(.74,.60,.42),band(y,-.33,-.20,.035));
+  c=mix(c,vec3(.90,.79,.57),band(y,.36,.50,.04));
+  c=mix(c,vec3(.89,.78,.57),band(y,-.55,-.40,.04));
+  c=mix(c,vec3(.68,.58,.45),band(y,.57,.70,.04));
+  c=mix(c,vec3(.55,.60,.62),smoothstep(.72,.90,y));
+  c=mix(c,vec3(.56,.49,.40),smoothstep(.70,.92,-y));
+  c*=.90+.20*fbm(vec3(d.x*1.5,y*28.0,d.z*1.5));
+  // ظل الحلقات على الكوكب
+  float sh=1.0,den=dot(uL,uRingN);
+  vec3 p=vW-vC;
+  float t=-dot(p,uRingN)/den;
+  if(t>0.0)sh=1.0-.82*ringA(length(p+uL*t)/uR);
+  gl_FragColor=vec4(pow(shade(c,sh),vec3(2.2)),1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+const RING_FS=PLANET_COMMON+`
+void main(){
+  vec3 p=vW-vC;
+  float r=length(p)/uR,a=ringA(r);
+  vec3 c=mix(vec3(.55,.48,.40),vec3(.93,.85,.69),band(r,1.53,1.95,.05));
+  c=mix(c,vec3(.76,.72,.65),smoothstep(1.99,2.04,r));
+  c*=.80+.36*n3(vec3(r*31.0,8.0,3.0));
+  // ظل الكوكب على الحلقات
+  float b=dot(p,uL),miss=sqrt(max(dot(p,p)-b*b,0.0))/uR;
+  float sh=b<0.0?smoothstep(.96,1.04,miss):1.0;
+  c*=(.62+.45*abs(dot(uRingN,uL)))*(.10+.90*sh);
+  gl_FragColor=vec4(pow(c,vec3(2.2)),a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+function planetMat(fs,uniforms,extra){return new THREE.ShaderMaterial({uniforms,vertexShader:PLANET_VS,fragmentShader:fs,...extra});}
 function createSaturn() {
-  const g = new THREE.Group();
-  const ringGeo = new THREE.RingGeometry(18, 32, 64);
-  const ringMat = new THREE.MeshBasicMaterial({
-    color: 0x9aaadd,
-    side: THREE.DoubleSide,
-    transparent: true,
-    opacity: 0.55,
-    map: (() => {
-      const c = document.createElement('canvas');
-      c.width = 1; c.height = 64;
-      const ctx = c.getContext('2d');
-      const grad = ctx.createLinearGradient(0, 0, 0, 64);
-      grad.addColorStop(0, 'rgba(255,255,255,0)');
-      grad.addColorStop(0.2, 'rgba(255,255,255,0.8)');
-      grad.addColorStop(0.4, 'rgba(255,255,255,0.2)');
-      grad.addColorStop(0.6, 'rgba(255,255,255,0.9)');
-      grad.addColorStop(0.8, 'rgba(255,255,255,0.1)');
-      grad.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 1, 64);
-      return new THREE.CanvasTexture(c);
-    })()
-  });
-  const ring = new THREE.Mesh(ringGeo, ringMat);
-  ring.rotation.x = Math.PI / 2;
-  g.add(ring);
-  
-  const geo = new THREE.SphereGeometry(12, 32, 32);
-  const mat = new THREE.MeshStandardMaterial({
-    color: 0xd4b48c,
-    roughness: 0.85,
-    metalness: 0.1,
-    emissive: 0xc0a070,
-    emissiveIntensity: 0.45
-  });
-  const planet = new THREE.Mesh(geo, mat);
-  g.add(planet);
-  
-  g.rotation.set(0.2, -0.4, 0.1);
+  const g=new THREE.Group(),R=9;
+  g.rotation.set(0.76,0,-0.16);
+  const u={uL:{value:new THREE.Vector3(.8,.3,.5).normalize()},uRingN:{value:new THREE.Vector3(0,1,0).applyEuler(g.rotation)},uR:{value:R}};
+  const globe=new THREE.Mesh(new THREE.SphereGeometry(R,96,64),planetMat(SATURN_FS,u));
+  globe.scale.y=.91;g.add(globe);
+  const ring=new THREE.Mesh(new THREE.RingGeometry(R*1.23,R*2.29,160,1),planetMat(RING_FS,u,{transparent:true,depthWrite:false,side:THREE.DoubleSide}));
+  ring.rotation.x=Math.PI/2;g.add(ring);
+  g.userData.globe=globe;
   return g;
 }
 
 function createJupiter() {
-  const g = new THREE.Group();
-  const geo = new THREE.SphereGeometry(20, 32, 32);
-  const c = document.createElement('canvas');
-  c.width = 512; c.height = 256;
-  const ctx = c.getContext('2d');
-  for (let i = 0; i < 20; i++) {
-    ctx.fillStyle = i % 2 === 0 ? '#8a5a30' : '#c09060';
-    ctx.fillRect(0, i * 256/20, 512, 256/20 + 1);
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.MeshStandardMaterial({
-    map: tex,
-    roughness: 0.9,
-    emissive: 0x805530,
-    emissiveIntensity: 0.5
-  });
-  const planet = new THREE.Mesh(geo, mat);
-  g.add(planet);
-  g.rotation.set(0.4, 0.5, 0);
+  const g=new THREE.Group(),R=12.5;
+  g.rotation.set(0.08,0,-0.12);
+  const u={uL:{value:new THREE.Vector3(-.85,.15,.45).normalize()},uRingN:{value:new THREE.Vector3(0,1,0)},uR:{value:R}};
+  const globe=new THREE.Mesh(new THREE.SphereGeometry(R,96,64),planetMat(JUPITER_FS,u));
+  globe.scale.y=.935;g.add(globe);
+  g.userData.globe=globe;
   return g;
 }
 
@@ -2404,9 +2472,47 @@ g.userData.anim=dt=>{const t=U.t.value+=dt;sky.position.copy(camera.position);
 core.rotation.y+=dt*.35;rings.forEach((m,i)=>{m.rotation.x+=dt*(.1+i*.07);m.rotation.y+=dt*(.18-i*.05);});
 planets.forEach((q,i)=>{const R=O[i],a=i*2.3+t*12/R**1.2;q.position.set(Math.cos(a)*R,4.2+i%2,CZ+Math.sin(a)*R);});
 swarm.rotation.y-=dt*.03;big.rotation.z+=dt*.03;};}
-function shootingStars(g){const geo=new THREE.BoxGeometry(14,.18,.18),mat=new THREE.MeshBasicMaterial({color:0xcfe8ff}),reset=m=>m.position.set(rand(-60,160),rand(45,130),rand(-150,-60));
-const a=[0,1,2,3].map(()=>{const m=new THREE.Mesh(geo,mat);m.rotation.z=.5;reset(m);g.add(m);return m;});
-g.userData.anim=dt=>a.forEach(m=>{m.position.x-=dt*55;m.position.y-=dt*30;if(m.position.y<20)reset(m);});}
+// ===== الشهب: رأس متوهج وذيل يتلاشى، تظهر متفرقة =====
+function shootingStars(g){
+  const geo=new THREE.PlaneGeometry(1.06,1);geo.translate(-.47,0,0); // الرأس عند الصفر والذيل للخلف
+  const list=[0,1,2,3].map(i=>{
+    const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,
+      uniforms:{a:{value:0},asp:{value:40}},
+      vertexShader:'varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+      fragmentShader:`uniform float a,asp;varying vec2 p;
+      void main(){float t=clamp(1.0+p.x,0.0,1.0),w=mix(.02,.16,t);
+        float tail=exp(-pow(p.y/w,2.0))*pow(t,2.4)*step(p.x,0.0);
+        float d=length(vec2(p.x*asp,p.y));
+        float core=exp(-d*d*22.0),halo=exp(-d*d*5.0)*.3;
+        vec3 col=mix(vec3(.18,.42,1.0),vec3(.85,.93,1.0),pow(t,3.0))*tail+vec3(1.0,.97,.9)*core+vec3(.45,.65,1.0)*halo;
+        gl_FragColor=vec4(col*a,1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`});
+    const m=new THREE.Mesh(geo,mat);m.visible=false;m.frustumCulled=false;g.add(m);
+    return {m,wait:.5+i*2+rand(0,2),age:0,life:1,speed:0,len:0,wid:0,peak:1,dir:new THREE.Vector3()};
+  });
+  const X=new THREE.Vector3(),Y=new THREE.Vector3(),Z=new THREE.Vector3(),B=new THREE.Matrix4();
+  const spawn=s=>{
+    const az=rand(0,6.283),el=rand(.5,1.1),th=rand(-1.2,1.2),ce=Math.cos(el),se=Math.sin(el),ca=Math.cos(az),sa=Math.sin(az);
+    s.m.position.set(ce*ca,se,ce*sa).multiplyScalar(220).add(camera.position);
+    // اتجاه نازل بميل عشوائي
+    s.dir.set(se*ca*Math.cos(th)-sa*Math.sin(th),-ce*Math.cos(th),se*sa*Math.cos(th)+ca*Math.sin(th)).normalize();
+    const big=Math.random()<.15; // أحياناً شهاب كبير
+    s.age=0;s.life=big?rand(1,1.4):rand(.45,.95);s.speed=rand(70,120);
+    s.len=big?rand(45,60):rand(18,36);s.wid=big?3.2:rand(1.3,2);s.peak=big?1.5:rand(.6,1);
+    s.m.visible=true;};
+  g.userData.anim=dt=>list.forEach(s=>{
+    if(!s.m.visible){if((s.wait-=dt)<=0)spawn(s);return;}
+    s.age+=dt;const k=s.age/s.life;
+    if(k>=1){s.m.visible=false;s.wait=rand(2,10);return;}
+    s.m.position.addScaledVector(s.dir,s.speed*dt);
+    X.copy(s.dir);Z.copy(camera.position).sub(s.m.position);Z.addScaledVector(X,-Z.dot(X)).normalize();Y.crossVectors(Z,X);
+    s.m.quaternion.setFromRotationMatrix(B.makeBasis(X,Y,Z));
+    const len=s.len*Math.min(1,.1+k*2.2); // الذيل يطول مع الانطلاق
+    s.m.scale.set(len,s.wid,1);s.m.material.uniforms.asp.value=len/s.wid;
+    s.m.material.uniforms.a.value=s.peak*Math.min(1,k*6)*Math.pow(1-k,.8);
+  });}
 const mapName=m=>m==='orbit'?'مدار النجوم':'الكلاسيكي';
 // الشفق ينحسب في صورة صغيرة على 4 دفعات، والسماء تعرضها فقط (خفيف جداً على الجوال)
 const AUR={strip:0,front:null,back:null};
@@ -2481,8 +2587,6 @@ function buildWorld(){obstacles=[];if(skyDome)skyDome.visible=true;
   jupiter.position.set(180, 120, -250);
   jupiter.userData.isPlanet = true;
   worldGroup.add(jupiter);
-  // الكواكب أبعد من مدى الضباب (200)، فنستثنيها عشان ما تختفي
-  for(const pl of [saturn,jupiter])pl.traverse(o=>{if(o.material)o.material.fog=false;});
 
   }
   if(sparkPts)scene.remove(sparkPts);
@@ -2545,6 +2649,13 @@ function initGame(){
   composer.addPass(new RenderPass(scene, camera));
   bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0, 0.4, 0.85);
   bloomPass.enabled=bloomEnabled&&bloomStrengthUser>0;bloomPass.strength=bloomStrengthUser;composer.addPass(bloomPass);
+  const VignetteShader={uniforms:{tDiffuse:{value:null},offset:{value:1.0},darkness:{value:.32}},vertexShader:'varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:`uniform sampler2D tDiffuse;uniform float offset;uniform float darkness;varying vec2 vUv;
+  void main(){vec4 color=texture2D(tDiffuse,vUv);vec2 uv=(vUv-vec2(.5))*vec2(offset);float vig=1.0-smoothstep(.18,.82,dot(uv,uv));
+    gl_FragColor=color;
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    gl_FragColor.rgb=mix(gl_FragColor.rgb,clamp(color.rgb,0.0,1.0),clamp(darkness/.28,0.0,1.0))*mix(1.0,vig,clamp(darkness,0.0,1.0));}`};
+  vignettePass=new ShaderPass(VignetteShader);composer.addPass(vignettePass);applyVignette();
   buildWorld();
 }
 
@@ -3770,7 +3881,10 @@ function applyMotionBlur(){
         v*=smoothstep(.2,.55,length((vUv-.5)*vec2(1.8,1.)));
         float l=length(v);if(l>.05)v*=.05/l;
         vec4 c=vec4(0.);for(int i=0;i<10;i++)c+=texture2D(tDiffuse,vUv+v*(float(i)/9.-.5));
-        gl_FragColor=c/10.;}`});
+        gl_FragColor=c/10.;
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`});
     m.q=camera.quaternion.clone();m.p=camera.position.clone();composer.insertPass(m,1);
   }
   const a=new THREE.Matrix4().makeRotationFromQuaternion(m.q.clone().invert().multiply(camera.quaternion));
@@ -3809,7 +3923,7 @@ function updateGame(dt){
   if (worldGroup) {
     worldGroup.children.forEach(c => {
       if (c.userData.isPlanet) {
-        c.rotation.y += dt * 0.05;
+        c.userData.globe.rotation.y += dt * 0.012;
       }
     });
   }
@@ -4439,7 +4553,7 @@ $('#btnExit').onclick=()=>{$('#modalPause').classList.add('hidden');leaveWorld()
 function openSettings(){
   document.querySelectorAll('#modalSettings [data-q]').forEach(b=>b.classList.toggle('sel',b.dataset.q===S.st.q));
   updateTimeUI();
-  $('#bloomToggle').checked=bloomEnabled;$('#cinemaToneToggle').checked=cinemaToneEnabled;$('#bloomStrengthRange').value=bloomStrengthUser;$('#bloomValue').textContent=bloomStrengthUser.toFixed(2);$('#bloomStrengthRange').disabled=!bloomEnabled;$('#vignetteStrengthRange').value=vignetteStrengthUser;$('#vignetteValue').textContent=vignetteStrengthUser.toFixed(2);
+  $('#bloomToggle').checked=bloomEnabled;$('#cinemaToneToggle').checked=cinemaToneEnabled;$('#vignetteToggle').checked=vignetteEnabled;$('#bloomStrengthRange').value=bloomStrengthUser;$('#bloomValue').textContent=bloomStrengthUser.toFixed(2);$('#bloomStrengthRange').disabled=!bloomEnabled;$('#vignetteStrengthRange').value=vignetteStrengthUser;$('#vignetteValue').textContent=vignetteStrengthUser.toFixed(2);
   $('#sndBtn').textContent=S.st.snd?'تشغيل ✓':'إيقاف';
   document.querySelectorAll('#fpsRow [data-fps]').forEach(b=>b.classList.toggle('sel',+b.dataset.fps===(S.st.fps||120)));
   $('#fpsToggle').checked=S.st.showFps!==false;$('#mbToggle').checked=S.st.mblur!==false;$('#auroraToggle').checked=S.st.aurora!==false;
@@ -4452,15 +4566,17 @@ document.querySelectorAll('#modalSettings [data-q]').forEach(b=>{
   b.onclick=()=>{S.st.q=b.dataset.q;S.saveSt();AudioSys.click();applyQuality();openSettings();toast('تم تغيير الجودة');};});
 $('#bloomToggle').onchange=e=>{bloomEnabled=e.target.checked;if(bloomPass){bloomPass.enabled=bloomEnabled&&bloomStrengthUser>0;bloomPass.strength=bloomStrengthUser;}$('#bloomStrengthRange').disabled=!bloomEnabled;};
 $('#cinemaToneToggle').onchange=e=>{cinemaToneEnabled=e.target.checked;if(curPal)applyPal();};
-function applyVignette(){const v=$('#vig');v.style.opacity=vignetteStrengthUser;v.style.display=vignetteStrengthUser>0?'block':'none';}
-applyVignette();
-$('#vignetteStrengthRange').oninput=e=>{vignetteStrengthUser=Number(e.target.value);$('#vignetteValue').textContent=vignetteStrengthUser.toFixed(2);applyVignette();};
+$('#vignetteToggle').onchange=e=>{vignetteEnabled=e.target.checked;
+  if(vignetteEnabled&&vignetteStrengthUser<=0){vignetteStrengthUser=0.28;$('#vignetteStrengthRange').value=0.28;$('#vignetteValue').textContent='0.28';}
+  applyVignette();};
+$('#vignetteStrengthRange').oninput=e=>{vignetteStrengthUser=Number(e.target.value);vignetteEnabled=vignetteStrengthUser>0;
+  $('#vignetteToggle').checked=vignetteEnabled;$('#vignetteValue').textContent=vignetteStrengthUser.toFixed(2);applyVignette();};
 $('#bloomStrengthRange').oninput=e=>{bloomStrengthUser=Number(e.target.value);$('#bloomValue').textContent=bloomStrengthUser.toFixed(2);if(bloomPass){bloomPass.strength=bloomStrengthUser;bloomPass.enabled=bloomEnabled&&bloomStrengthUser>0;}};
 document.querySelectorAll('#timeRow [data-t]').forEach(b=>{
   b.onclick=()=>{AudioSys.click();setTimeMode(b.dataset.t);openSettings();};});
 $('#sndBtn').onclick=()=>{S.st.snd=!S.st.snd;S.saveSt();AudioSys.setAmbient(gameActive&&S.st.snd?1:0);AudioSys.click();openSettings();};
 $('#fsBtn').onclick=()=>{AudioSys.click();toggleFS();};
-const saveFx=()=>{Object.assign(S.st,{bloom:bloomEnabled,tone:cinemaToneEnabled,bloomS2:bloomStrengthUser,vigAmt:vignetteStrengthUser});S.saveSt();};
+const saveFx=()=>{Object.assign(S.st,{bloom:bloomEnabled,tone:cinemaToneEnabled,vig2:vignetteEnabled,bloomS2:bloomStrengthUser,vigS:vignetteStrengthUser});S.saveSt();};
 $('#modalSettings').addEventListener('input',saveFx);$('#modalSettings').addEventListener('change',saveFx);
 $('#closeSettings').onclick=()=>$('#modalSettings').classList.add('hidden');
 $('#clearCacheBtn').onclick=async()=>{
@@ -4839,9 +4955,8 @@ html body #hud #chatVisibilityBtn#chatVisibilityBtn{top:calc(46px + env(safe-are
 #runBtn.on{background:radial-gradient(circle at 30% 25%,#8fe0ff,#2f7be0 60%,#17409a)!important}
 #joyBase{border:none!important;box-shadow:none!important}
 #photoLogo{display:none;position:fixed;top:calc(12px + env(safe-area-inset-top));right:calc(14px + env(safe-area-inset-right));z-index:9999;align-items:center;gap:8px;background:none;border:none;padding:6px;cursor:pointer;color:#fff;font:800 24px Tajawal,sans-serif;text-shadow:0 2px 10px #0a1650;filter:drop-shadow(0 0 8px #5a93ff)}
-body.photo *:not(canvas):not(#vig):not(#joyZone):not(#photoLogo):not(#photoLogo *){visibility:hidden!important}
+body.photo *:not(canvas):not(#joyZone):not(#photoLogo):not(#photoLogo *){visibility:hidden!important}
 body.photo canvas{visibility:visible!important}
-#vig{position:fixed;inset:0;z-index:2;pointer-events:none;display:none;background:radial-gradient(ellipse farthest-corner at center,transparent 30%,rgba(0,0,0,.6) 68%,#000 100%)}
 body.photo #photoLogo{display:flex}
 </style>
 <div id="upd" role="alertdialog" aria-label="تحديث جديد"><h2>فيه تحديث جديد ✨</h2><p>الصفحة بتتحدث تلقائي بعد <b id="updSec">60</b> ثانية</p><button id="updBtn">تحديث الآن</button></div>
