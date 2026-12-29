@@ -496,6 +496,7 @@ button{transition:scale .15s,filter .15s}button:active{scale:.9;filter:brightnes
 <body>
 <div id="boot"><div class="orb"><i></i><i></i><i></i><b></b></div><h2>بحر النجوم</h2><u></u></div>
 <canvas id="game"></canvas>
+<div id="vig"></div>
 
 <section id="scr-title" class="screen">
   <div class="pplanet" style="width:110px;height:110px;top:10%;right:10%"></div>
@@ -663,8 +664,7 @@ button{transition:scale .15s,filter .15s}button:active{scale:.9;filter:brightnes
       <label class="graphicsExtra"><span><b>Bloom</b><small>التوهج الضوئي</small></span><input type="checkbox" id="bloomToggle"></label>
       <div class="graphicsExtra strengthControl"><div><b>قوة التوهج</b><strong id="bloomValue">0.00</strong></div><input type="range" id="bloomStrengthRange" min="0" max="1.8" step="0.05" value="0"></div>
       <label class="graphicsExtra"><span><b>التباين السينمائي</b><small>تحسين التباين والألوان</small></span><input type="checkbox" id="cinemaToneToggle"></label>
-      <label class="graphicsExtra"><span><b>تعتيم أطراف الشاشة</b><small>إظهار أو إخفاء التعتيم حول الحواف</small></span><input type="checkbox" id="vignetteToggle"></label>
-      <div class="graphicsExtra strengthControl"><div><b>قوة تعتيم الأطراف</b><strong id="vignetteValue">0.35</strong></div><input type="range" id="vignetteStrengthRange" min="0" max="1" step="0.01" value="0.35"></div>
+            <div class="graphicsExtra strengthControl"><div><b>قوة تعتيم الأطراف</b><strong id="vignetteValue">0.00</strong></div><input type="range" id="vignetteStrengthRange" min="0" max="1" step="0.01" value="0"></div>
       <div class="graphicsExtra strengthControl"><div><b>عمق الميدان</b><strong id="dofVal"></strong></div><input type="range" id="dofRange" min="0" max="100" step="1" value="0"></div>
     </section>
     <section class="settingsGroup">
@@ -1947,7 +1947,6 @@ function applyPal(){
   if (bloomPass) {
     bloomPass.enabled=bloomEnabled;
     bloomPass.strength = bloomStrengthUser;
-    if(vignettePass){vignettePass.enabled=vignetteEnabled;vignettePass.uniforms.darkness.value=vignetteStrengthUser;}
     bloomPass.threshold = curPal.bloomThreshold;
   }
   
@@ -2012,7 +2011,7 @@ const QUAL={
 const Q=()=>QUAL[S.st.q]||QUAL.high;
 
 let renderer,scene,camera,sun,sunTarget,sparkPts,gameActive=false;
-let bloomEnabled=S.st.bloom??true,cinemaToneEnabled=S.st.tone??false,vignetteEnabled=S.st.vig2??false,bloomStrengthUser=S.st.bloomS2??0,vignetteStrengthUser=S.st.vigS??0.28,vignettePass=null;
+let bloomEnabled=S.st.bloom??true,cinemaToneEnabled=S.st.tone??false,bloomStrengthUser=S.st.bloomS2??0,vignetteStrengthUser=S.st.vigAmt??(S.st.vig2?(S.st.vigS??0.28):0);
 let hemiLight,ambientLight,rimLight,charLight;
 let worldGroup=null,platforms=[],decorList=[];
 let localMgr=null;
@@ -2482,6 +2481,8 @@ function buildWorld(){obstacles=[];if(skyDome)skyDome.visible=true;
   jupiter.position.set(180, 120, -250);
   jupiter.userData.isPlanet = true;
   worldGroup.add(jupiter);
+  // الكواكب أبعد من مدى الضباب (200)، فنستثنيها عشان ما تختفي
+  for(const pl of [saturn,jupiter])pl.traverse(o=>{if(o.material)o.material.fog=false;});
 
   }
   if(sparkPts)scene.remove(sparkPts);
@@ -2544,8 +2545,6 @@ function initGame(){
   composer.addPass(new RenderPass(scene, camera));
   bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0, 0.4, 0.85);
   bloomPass.enabled=bloomEnabled&&bloomStrengthUser>0;bloomPass.strength=bloomStrengthUser;composer.addPass(bloomPass);
-  const VignetteShader={uniforms:{tDiffuse:{value:null},offset:{value:1.0},darkness:{value:.32}},vertexShader:'varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'uniform sampler2D tDiffuse;uniform float offset;uniform float darkness;varying vec2 vUv;void main(){vec4 color=texture2D(tDiffuse,vUv);vec2 uv=(vUv-vec2(.5))*vec2(offset);float vig=1.0-smoothstep(.18,.82,dot(uv,uv));color.rgb*=mix(1.0,vig,clamp(darkness,0.0,1.0));gl_FragColor=color;}'};
-  vignettePass=new ShaderPass(VignetteShader);vignettePass.enabled=vignetteEnabled;vignettePass.uniforms.darkness.value=vignetteStrengthUser;composer.addPass(vignettePass);
   buildWorld();
 }
 
@@ -4440,7 +4439,7 @@ $('#btnExit').onclick=()=>{$('#modalPause').classList.add('hidden');leaveWorld()
 function openSettings(){
   document.querySelectorAll('#modalSettings [data-q]').forEach(b=>b.classList.toggle('sel',b.dataset.q===S.st.q));
   updateTimeUI();
-  $('#bloomToggle').checked=bloomEnabled;$('#cinemaToneToggle').checked=cinemaToneEnabled;$('#vignetteToggle').checked=vignetteEnabled;$('#bloomStrengthRange').value=bloomStrengthUser;$('#bloomValue').textContent=bloomStrengthUser.toFixed(2);$('#bloomStrengthRange').disabled=!bloomEnabled;$('#vignetteStrengthRange').value=vignetteStrengthUser;$('#vignetteValue').textContent=vignetteStrengthUser.toFixed(2);$('#vignetteStrengthRange').disabled=!vignetteEnabled;
+  $('#bloomToggle').checked=bloomEnabled;$('#cinemaToneToggle').checked=cinemaToneEnabled;$('#bloomStrengthRange').value=bloomStrengthUser;$('#bloomValue').textContent=bloomStrengthUser.toFixed(2);$('#bloomStrengthRange').disabled=!bloomEnabled;$('#vignetteStrengthRange').value=vignetteStrengthUser;$('#vignetteValue').textContent=vignetteStrengthUser.toFixed(2);
   $('#sndBtn').textContent=S.st.snd?'تشغيل ✓':'إيقاف';
   document.querySelectorAll('#fpsRow [data-fps]').forEach(b=>b.classList.toggle('sel',+b.dataset.fps===(S.st.fps||120)));
   $('#fpsToggle').checked=S.st.showFps!==false;$('#mbToggle').checked=S.st.mblur!==false;$('#auroraToggle').checked=S.st.aurora!==false;
@@ -4453,14 +4452,15 @@ document.querySelectorAll('#modalSettings [data-q]').forEach(b=>{
   b.onclick=()=>{S.st.q=b.dataset.q;S.saveSt();AudioSys.click();applyQuality();openSettings();toast('تم تغيير الجودة');};});
 $('#bloomToggle').onchange=e=>{bloomEnabled=e.target.checked;if(bloomPass){bloomPass.enabled=bloomEnabled&&bloomStrengthUser>0;bloomPass.strength=bloomStrengthUser;}$('#bloomStrengthRange').disabled=!bloomEnabled;};
 $('#cinemaToneToggle').onchange=e=>{cinemaToneEnabled=e.target.checked;if(curPal)applyPal();};
-$('#vignetteToggle').onchange=e=>{vignetteEnabled=e.target.checked;if(vignettePass){vignettePass.enabled=vignetteEnabled;vignettePass.uniforms.darkness.value=vignetteStrengthUser;}$('#vignetteStrengthRange').disabled=!vignetteEnabled;};
-$('#vignetteStrengthRange').oninput=e=>{vignetteStrengthUser=Number(e.target.value);$('#vignetteValue').textContent=vignetteStrengthUser.toFixed(2);if(vignettePass)vignettePass.uniforms.darkness.value=vignetteStrengthUser;};
+function applyVignette(){const v=$('#vig');v.style.opacity=vignetteStrengthUser;v.style.display=vignetteStrengthUser>0?'block':'none';}
+applyVignette();
+$('#vignetteStrengthRange').oninput=e=>{vignetteStrengthUser=Number(e.target.value);$('#vignetteValue').textContent=vignetteStrengthUser.toFixed(2);applyVignette();};
 $('#bloomStrengthRange').oninput=e=>{bloomStrengthUser=Number(e.target.value);$('#bloomValue').textContent=bloomStrengthUser.toFixed(2);if(bloomPass){bloomPass.strength=bloomStrengthUser;bloomPass.enabled=bloomEnabled&&bloomStrengthUser>0;}};
 document.querySelectorAll('#timeRow [data-t]').forEach(b=>{
   b.onclick=()=>{AudioSys.click();setTimeMode(b.dataset.t);openSettings();};});
 $('#sndBtn').onclick=()=>{S.st.snd=!S.st.snd;S.saveSt();AudioSys.setAmbient(gameActive&&S.st.snd?1:0);AudioSys.click();openSettings();};
 $('#fsBtn').onclick=()=>{AudioSys.click();toggleFS();};
-const saveFx=()=>{Object.assign(S.st,{bloom:bloomEnabled,tone:cinemaToneEnabled,vig2:vignetteEnabled,bloomS2:bloomStrengthUser,vigS:vignetteStrengthUser});S.saveSt();};
+const saveFx=()=>{Object.assign(S.st,{bloom:bloomEnabled,tone:cinemaToneEnabled,bloomS2:bloomStrengthUser,vigAmt:vignetteStrengthUser});S.saveSt();};
 $('#modalSettings').addEventListener('input',saveFx);$('#modalSettings').addEventListener('change',saveFx);
 $('#closeSettings').onclick=()=>$('#modalSettings').classList.add('hidden');
 $('#clearCacheBtn').onclick=async()=>{
@@ -4839,8 +4839,9 @@ html body #hud #chatVisibilityBtn#chatVisibilityBtn{top:calc(46px + env(safe-are
 #runBtn.on{background:radial-gradient(circle at 30% 25%,#8fe0ff,#2f7be0 60%,#17409a)!important}
 #joyBase{border:none!important;box-shadow:none!important}
 #photoLogo{display:none;position:fixed;top:calc(12px + env(safe-area-inset-top));right:calc(14px + env(safe-area-inset-right));z-index:9999;align-items:center;gap:8px;background:none;border:none;padding:6px;cursor:pointer;color:#fff;font:800 24px Tajawal,sans-serif;text-shadow:0 2px 10px #0a1650;filter:drop-shadow(0 0 8px #5a93ff)}
-body.photo *:not(canvas):not(#joyZone):not(#photoLogo):not(#photoLogo *){visibility:hidden!important}
+body.photo *:not(canvas):not(#vig):not(#joyZone):not(#photoLogo):not(#photoLogo *){visibility:hidden!important}
 body.photo canvas{visibility:visible!important}
+#vig{position:fixed;inset:0;z-index:2;pointer-events:none;display:none;background:radial-gradient(ellipse farthest-corner at center,transparent 30%,rgba(0,0,0,.6) 68%,#000 100%)}
 body.photo #photoLogo{display:flex}
 </style>
 <div id="upd" role="alertdialog" aria-label="تحديث جديد"><h2>فيه تحديث جديد ✨</h2><p>الصفحة بتتحدث تلقائي بعد <b id="updSec">60</b> ثانية</p><button id="updBtn">تحديث الآن</button></div>
