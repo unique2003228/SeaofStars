@@ -655,6 +655,7 @@ button{transition:scale .15s,filter .15s}button:active{scale:.9;filter:brightnes
       <div class="settingsHeading"><b>الإطارات والمؤشرات</b><small>حد الإطارات لا يتجاوز تردد شاشتك</small></div>
       <div class="qRow" id="fpsRow"><button data-fps="20">20</button><button data-fps="30">30</button><button data-fps="45">45</button><button data-fps="60">60</button><button data-fps="90">90</button><button data-fps="120">120</button></div>
       <label class="graphicsExtra"><span><b>عرض FPS</b></span><input type="checkbox" id="fpsToggle"></label>
+      <label class="graphicsExtra"><span><b>الشفق القطبي</b></span><input type="checkbox" id="auroraToggle"></label>
       <label class="graphicsExtra"><span><b>ضبابية الحركة</b><small>تنعّم دوران الكاميرا</small></span><input type="checkbox" id="mbToggle"></label>
     </section>
     <section class="settingsGroup">
@@ -1178,7 +1179,7 @@ const IDLES={
   waist:()=>({L:A_WAIST,R:A_WAIST,h:['relax','relax'],sp:[-.04,0,0],hd:[-.04,0,0]}),
   watch:()=>({L:[[.22,-.9,.25],[-.45,-.1,.85],[0,-1,0]],R:REST,h:['fist','relax'],hd:[.24,.14,0]}),
   shift:t=>({...STAND,h:['fist','fist'],x:Math.sin(t*.4)*.035,sp:[0,Math.sin(t*.3)*.08,0]})}};
-function idlePose(rig,dt,t){const set=IDLES[rig.female?'female':'male'];let a=rig.idl;if(!a||!set[a.n])a=rig.idl={n:'breathe',u:0,d:rand(6,9),last:''};a.u+=dt;
+function idlePose(rig,dt,t){const set=IDLES[rig.female?'female':'male'];let a=rig.idl;if(!a||!set[a.n]||rig.prop)a=rig.idl={n:'breathe',u:0,d:rand(6,9),last:''};a.u+=dt;
   if(a.u>a.d){const list=Object.keys(set).filter(n=>n!=='breathe'&&n!==a.last);
     if(a.n!=='breathe')a.n='breathe';else a.n=a.last=list[Math.floor(Math.random()*list.length)];
     a.u=0;a.d=rand(8,13);}
@@ -1377,8 +1378,9 @@ class VRMRig{
         if(this._ex.blink===undefined)setE('blink',0);
         if(this._ex.blink&&!(F&&!M)){setE('blink',both*open);setE('blinkLeft',0);setE('blinkRight',0);}
         else{setE('blink',0);setE('blinkLeft',clamp(both+L,0,1)*open);setE('blinkRight',clamp(both+R,0,1)*open);}}}catch(e){}
-    this.vrm.update(Math.min(dt,1/30));}
-  applyFingers(dt){placeProp(this);const k=1-Math.exp(-dt*14),f=this.flip,h=this.hand||['relax','relax'],amp=this.handAmp||0;
+    this.vrm.update(Math.min(dt,1/30));
+    placeProp(this);}
+  applyFingers(dt){const k=1-Math.exp(-dt*14),f=this.flip,h=this.hand||['relax','relax'],amp=this.handAmp||0;
     this.fingers.forEach((hand,n)=>{const side=n?-1:1,want=handValues(h[n],amp,this.bt,n),v=this.hv[n];
       for(let i=0;i<7;i++)v[i]=(v[i]||0)+((want[i]||0)-(v[i]||0))*k;
       hand.forEach((joints,i)=>joints.forEach((b,j)=>{if(!b)return;const c=clamp(v[i],-.35,1.05);
@@ -2392,6 +2394,33 @@ function shootingStars(g){const geo=new THREE.BoxGeometry(14,.18,.18),mat=new TH
 const a=[0,1,2,3].map(()=>{const m=new THREE.Mesh(geo,mat);m.rotation.z=.5;reset(m);g.add(m);return m;});
 g.userData.anim=dt=>a.forEach(m=>{m.position.x-=dt*55;m.position.y-=dt*30;if(m.position.y<20)reset(m);});}
 const mapName=m=>m==='orbit'?'مدار النجوم':'الكلاسيكي';
+function buildAurora(){
+  const mat=new THREE.ShaderMaterial({side:THREE.BackSide,transparent:true,depthWrite:false,fog:false,blending:THREE.AdditiveBlending,
+    uniforms:{t:{value:0}},
+    vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:`uniform float t;varying vec3 d;
+    float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    float n(vec2 p){vec2 i=floor(p),f=fract(p);f*=f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+    void main(){vec3 v=normalize(d);if(v.y<.02)discard;
+      vec3 sum=vec3(0.);float jit=h(gl_FragCoord.xy);
+      for(int i=0;i<16;i++){float k=(float(i)+jit)/16.;
+        vec2 p=v.xz*(1.+k*.55)/(v.y+.22);
+        vec2 w=vec2(n(p*.7+t*.03),n(p*.7-t*.025+7.))*1.8;
+        float c=pow(max(0.,1.-abs(n(p*vec2(.55,1.25)+w)*2.-1.)),9.);
+        float rays=.55+.9*n((p+w*.4)*9.+t*.15);
+        float patchy=smoothstep(.3,.75,n(p*.35+t*.012+3.));
+        vec3 col=mix(vec3(.1,1.,.5),vec3(.1,.55,.85),smoothstep(.15,.6,k));col=mix(col,vec3(.55,.2,.8),smoothstep(.55,1.,k));
+        sum+=col*c*rays*patchy*(1.-k)*(1.-k*.4);}
+      float fade=smoothstep(.02,.22,v.y)*(1.-smoothstep(.75,1.,v.y)*.6);
+      vec3 halo=vec3(.05,.16,.2)*exp(-pow((v.y-.14)*6.,2.));
+      gl_FragColor=vec4(sum*fade*.23+halo,1.);
+      #include <colorspace_fragment>
+    }`});
+  const m=new THREE.Mesh(new THREE.SphereGeometry(270,32,24),mat);m.frustumCulled=false;m.renderOrder=-1;
+  m.onBeforeRender=(r,sc,cam)=>{m.matrixWorld.setPosition(cam.position);mat.uniforms.t.value=performance.now()/1000;mat.visible=true;};
+  m.visible=S.st.aurora!==false;return m;
+}
+let auroraMesh=null;
 function buildWorld(){obstacles=[];if(skyDome)skyDome.visible=true;
   if(worldGroup){scene.remove(worldGroup);worldGroup.traverse(o=>{if(o.geometry)o.geometry.dispose();});}
   worldGroup=new THREE.Group();scene.add(worldGroup);platforms=[];decorList=[];
@@ -2453,6 +2482,7 @@ function initGame(){
   
   skyDome=buildSkyDome();
   scene.add(skyDome);
+  auroraMesh=buildAurora();scene.add(auroraMesh);
   
   starField=buildStarField();
   scene.add(starField);
@@ -4358,9 +4388,10 @@ function openSettings(){
   $('#bloomToggle').checked=bloomEnabled;$('#cinemaToneToggle').checked=cinemaToneEnabled;$('#vignetteToggle').checked=vignetteEnabled;$('#bloomStrengthRange').value=bloomStrengthUser;$('#bloomValue').textContent=bloomStrengthUser.toFixed(2);$('#bloomStrengthRange').disabled=!bloomEnabled;$('#vignetteStrengthRange').value=vignetteStrengthUser;$('#vignetteValue').textContent=vignetteStrengthUser.toFixed(2);$('#vignetteStrengthRange').disabled=!vignetteEnabled;
   $('#sndBtn').textContent=S.st.snd?'تشغيل ✓':'إيقاف';
   document.querySelectorAll('#fpsRow [data-fps]').forEach(b=>b.classList.toggle('sel',+b.dataset.fps===(S.st.fps||120)));
-  $('#fpsToggle').checked=S.st.showFps!==false;$('#mbToggle').checked=S.st.mblur!==false;
+  $('#fpsToggle').checked=S.st.showFps!==false;$('#mbToggle').checked=S.st.mblur!==false;$('#auroraToggle').checked=S.st.aurora!==false;
   $('#modalSettings').classList.remove('hidden');}
 document.querySelectorAll('#fpsRow [data-fps]').forEach(b=>{b.onclick=()=>{S.st.fps=+b.dataset.fps;S.saveSt();AudioSys.click();openSettings();};});
+$('#auroraToggle').onchange=e=>{S.st.aurora=e.target.checked;S.saveSt();if(auroraMesh)auroraMesh.visible=e.target.checked;};
 $('#mbToggle').onchange=e=>{S.st.mblur=e.target.checked;S.saveSt();};
 $('#fpsToggle').onchange=e=>{S.st.showFps=e.target.checked;S.saveSt();drawPerf();};
 document.querySelectorAll('#modalSettings [data-q]').forEach(b=>{
