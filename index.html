@@ -1202,6 +1202,17 @@ function newTakeoff(r){const y=r.root.position.y,d=y-(r.lastY??y);r.lastY=y;
 function limitArm(a,d){if(!d)return a;const n=v=>{const l=Math.hypot(...v)||1;return v.map(c=>c/l);},U=n(a[0]),F=n(a[1]),m=-(.85*d.sw+d.u*U[0])/(1.5*d.f);
   if(F[0]<m){const k=Math.sqrt(Math.max(0,1-m*m)/(F[1]**2+F[2]**2||1));F[0]=m;F[1]*=k;F[2]*=k;}return[U,F,...a.slice(2)];}
 
+// طول الشخصية من عظام الرأس والقدمين، حتى ما تأثر القبعات والأجنحة والذيول على الحجم
+function bodySpan(vrm){
+  const sc=vrm.scene;sc.updateMatrixWorld(true);
+  sc.traverse(o=>{if(o.isSkinnedMesh){o.computeBoundingBox();o.computeBoundingSphere();}});
+  const box=new THREE.Box3().setFromObject(sc);
+  const y=n=>{const b=vrm.humanoid?.getRawBoneNode(n);return b?b.getWorldPosition(new THREE.Vector3()).y:null;};
+  const head=y('head'),feet=[y('leftFoot'),y('rightFoot')].filter(v=>v!==null);
+  if(head!==null&&feet.length){const foot=Math.min(...feet),b=head-foot;
+    if(b>0){const top=clamp(box.max.y,head+b*.1,head+b*.55),bottom=clamp(box.min.y,foot-b*.15,foot);return{bottom,h:top-bottom};}}
+  return{bottom:box.min.y,h:Math.max(box.max.y-box.min.y,.001)};
+}
 class VRMRig{
   constructor(vrm){this.vrm=vrm;this.root=new THREE.Group();
     const sc=vrm.scene;
@@ -1209,11 +1220,10 @@ class VRMRig{
     // in loadVRMFromBuffer via VRMUtils.rotateVRM0(). Keep this scene rotation
     // intact; the root yaw is reserved for the player's actual movement.
     this.pivot=new THREE.Group();this.pivot.add(sc);this.root.add(this.pivot);
-    const box=new THREE.Box3().setFromObject(sc);
-    const h0=Math.max(box.getSize(new THREE.Vector3()).y,0.001);
-    sc.scale.multiplyScalar(CHAR_H/h0);
-    const b2=new THREE.Box3().setFromObject(sc);sc.position.y-=b2.min.y;
-    try{const sm=vrm.springBoneManager,k=CHAR_H/h0;if(sm){this.root.updateMatrixWorld(true);
+    const {bottom,h}=bodySpan(vrm),k=CHAR_H/h;
+    sc.scale.multiplyScalar(k);sc.position.y=(sc.position.y-bottom)*k;
+    this.unit=sc.scale.y;
+    try{const sm=vrm.springBoneManager;if(sm){this.root.updateMatrixWorld(true);
       for(const j of sm.joints){j.settings.stiffness*=k;j.settings.gravityPower*=k;j.settings.hitRadius*=k;j.settings.dragForce=Math.max(j.settings.dragForce,.4);j.center=this.root;}
       for(const c of sm.colliders)if(c.shape.radius)c.shape.radius*=k;
       sm.setInitState();}}catch(e){console.warn('spring bones',e);}
@@ -1297,7 +1307,7 @@ class VRMRig{
       pose.armLZ=Sg.hangL*1.35;pose.armRZ=Sg.hangR*1.35;
       pose.elbowLX=Sg.fwdL*.12;pose.elbowRX=Sg.fwdR*.12;
       pose.footLX=Sg.footL*.02;pose.footRX=Sg.footR*.02;
-      pose.hipsY=this.hipsBaseY+breath*.01;}
+      pose.hipsY=this.hipsBaseY+breath*.01/this.unit;}
     else if(this.mode==='walk'){const fem=this.female;this.v=lerp(this.v||1.35,clamp(this.spd,.4,3.6),1-Math.exp(-dt*8));
       const r=this.run=clamp((this.v-1.8)/.8,0,1),amp=lerp(fem?.31:.44,fem?.64:.78,r)*clamp(this.v/1.35,.6,1),stride=4*this.legLen*Math.sin(amp)*(1+.15*r);
       this.wt+=dt*Math.PI*2*this.v/Math.max(stride,.3);
@@ -1314,7 +1324,7 @@ class VRMRig{
       pose.legLZ=(-close-roll)*f;pose.legRZ=(close-roll)*f;
       pose.footLZ=close*f;pose.footRZ=-close*f;
       pose.spineX=lean;pose.headX=-lean*.6;pose.headY=0;
-      pose.hipsY=this.hipsBaseY+this.legLen*lerp((Math.abs(c)-.8)*.035,(Math.abs(s)-.7)*.08,r);}
+      pose.hipsY=this.hipsBaseY+this.legLen*lerp((Math.abs(c)-.8)*.035,(Math.abs(s)-.7)*.08,r)/this.unit;}
     else if(this.mode==='jump'){this.jumpTime+=dt;this.land=.26;
       const u=clamp(this.jumpTime/.76,0,1),a=Math.sin(Math.PI*u),fem=this.female;
       if(fem){ // رشيقة: رجل شبه مفرودة والثانية مثنية للخلف
@@ -1332,7 +1342,7 @@ class VRMRig{
     if(this.mode!=='jump'&&this.land>0){this.land-=dt;
       if(this.mode==='idle'){const d=Math.sin(Math.PI*clamp(this.land/.26,0,1))*.35;
         pose.hipLX+=Sg.hipL*d;pose.hipRX+=Sg.hipR*d;pose.kneeLX+=Sg.kneeL*d*2;pose.kneeRX+=Sg.kneeR*d*2;
-        pose.footLX-=Sg.footL*d;pose.footRX-=Sg.footR*d;pose.hipsY-=this.legLen*(1-Math.cos(d));}}
+        pose.footLX-=Sg.footL*d;pose.footRX-=Sg.footR*d;pose.hipsY-=this.legLen*(1-Math.cos(d))/this.unit;}}
     pose.lowerRZ=0;
     A(B.hips,'y',pose.hipsRY);A(B.hips,'z',pose.hipsRZ);
     A(B.leftUpperLeg,'y',pose.legLY);A(B.rightUpperLeg,'y',pose.legRY);
