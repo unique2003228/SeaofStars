@@ -1976,6 +1976,9 @@ function applyPal(){
     w.material.uniforms.uSkyColor.value.copy(curPal.skyHor);
     w.material.uniforms.uHorizonColor.value.copy(curPal.skyMid);
     w.material.uniforms.uDeepColor.value.copy(curPal.fog);
+    // تنوير الأرضية بالليل فقط (كبّر الرقم 1 لو تبيها أفتح)
+    const night=1-clamp((curPal.fog.r-0.1)/0.4,0,1);
+    w.material.uniforms.uDeepColor.value.add(new THREE.Color(0x101c3c).multiplyScalar(1*night));
     w.material.uniforms.uHighlight.value.copy(curPal.spark);
   }
 }
@@ -2438,7 +2441,7 @@ function buildAurora(){
     vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:`uniform sampler2D map;varying vec3 d;
     void main(){vec3 v=normalize(d);if(v.y<.02)discard;
-      gl_FragColor=vec4(texture2D(map,vec2(atan(v.z,v.x)/6.2831853+.5,pow(v.y,.6667))).rgb,1.);
+      gl_FragColor=vec4(texture2D(map,vec2(atan(v.z,v.x)/6.2831853+.5,pow(v.y,.6667))).rgb*smoothstep(.02,.24,v.y),1.);
       #include <colorspace_fragment>
     }`});
   const m=new THREE.Mesh(new THREE.SphereGeometry(270,32,24),mat);m.frustumCulled=false;m.renderOrder=-1;
@@ -3986,7 +3989,7 @@ if(e.code==='KeyE'&&gameActive&&!e.repeat&&!['INPUT','TEXTAREA'].includes(e.targ
 addEventListener('keyup',e=>{delete keys[e.code];});
 addEventListener('blur',()=>{for(const k of Object.keys(keys))delete keys[k];});
 addEventListener('resize',()=>{
-  if(document.activeElement&&document.activeElement.tagName==='INPUT')return;
+  if(document.activeElement?.matches?.('textarea,input:not([type]),input[type=text],input[type=password],input[type=number],input[type=search]'))return;
   if(renderer){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();composer.setSize(innerWidth,innerHeight);}
   if(pvRenderer&&!$('#scr-profile').classList.contains('hidden'))sizePreview();});
 
@@ -4231,6 +4234,22 @@ function toggleFS(){const d=document,el=d.documentElement;
   if(navigator.standalone||matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches){toast('أنت تلعب بملء الشاشة');return;}
   if(/iPhone|iPad|iPod/.test(navigator.userAgent))showIOSGuide();else toast('ملء الشاشة غير مدعوم');}
 for(const ev of ['orientationchange','pageshow'])addEventListener(ev,()=>setTimeout(()=>dispatchEvent(new Event('resize')),350));
+
+// ملء الشاشة تلقائياً للتطبيق المثبت (المتصفح يشترط لمسة من اللاعب)
+const installedApp=navigator.standalone===true||['standalone','fullscreen','minimal-ui'].some(m=>matchMedia(`(display-mode: ${m})`).matches);
+let fsOptOut=false;
+function autoFS(e){
+  // زر ملء الشاشة اليدوي: لو خرج اللاعب بنفسه ما نرجعه غصب
+  if(e.target.closest?.('#btnFull,#fsBtn')){if(e.type==='click')fsOptOut=!!(document.fullscreenElement||document.webkitFullscreenElement);return;}
+  if(!installedApp||fsOptOut||document.fullscreenElement||document.webkitFullscreenElement)return;
+  // نتجاوز زر اختيار الملف عشان ما ينمنع فتحه
+  if(e.target.closest?.('#btnPickVrm,input[type=file]'))return;
+  const el=document.documentElement,req=el.requestFullscreen||el.webkitRequestFullscreen;
+  if(req)try{Promise.resolve(req.call(el,{navigationUI:'hide'})).catch(()=>{});}catch(_){}
+}
+addEventListener('click',autoFS,true);
+addEventListener('touchend',autoFS,true);
+for(const ev of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(ev,()=>setTimeout(()=>dispatchEvent(new Event('resize')),250));
 
 let selectedCap = 4;
 let useCustomCap = false;
