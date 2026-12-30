@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -568,7 +569,7 @@ button{transition:scale .15s,filter .15s}button:active{scale:.9;filter:brightnes
     <svg class="icon" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10z"/></svg>
   </button><button id="micBtn" title="المايك" class="hudIconBtn">
     <svg class="icon" viewBox="0 0 24 24"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5-3c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/></svg>
-  </button><button id="btnPhoto" class="hudIconBtn" title="وضع التصوير" aria-label="وضع التصوير"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button><button id="btnPlayers" class="hudIconBtn" title="اللاعبون" aria-label="قائمة اللاعبين"><svg class="icon" viewBox="0 0 24 24" style="width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.4-3.2 2.3-5 5.5-5s5.1 1.8 5.5 5M16 5.5a3 3 0 0 1 0 5.8M17 14c2.2.4 3.4 2 3.7 4.2"/></svg></button><button id="adminBtn" class="hidden" title="لوحة إدارة الخادم">إدارة</button></div>
+  </button><button id="btnPhone" class="hudIconBtn" title="الجوال (P)" aria-label="الجوال"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10.5 5h3"/></svg></button><button id="btnPhoto" class="hudIconBtn" title="وضع التصوير" aria-label="وضع التصوير"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button><button id="btnPlayers" class="hudIconBtn" title="اللاعبون" aria-label="قائمة اللاعبين"><svg class="icon" viewBox="0 0 24 24" style="width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.4-3.2 2.3-5 5.5-5s5.1 1.8 5.5 5M16 5.5a3 3 0 0 1 0 5.8M17 14c2.2.4 3.4 2 3.7 4.2"/></svg></button><button id="adminBtn" class="hidden" title="لوحة إدارة الخادم">إدارة</button></div>
 </div>
   <div id="serverCountdown" class="hidden">إيقاف الخادم بعد <b id="serverCountdownValue">10:00</b></div>
   <div id="vrmBadge">شخصية VRM محمّلة</div>
@@ -1538,6 +1539,20 @@ const ITEMS={
  rose:{name:'وردة',arm:[[.2,-1,.28],[-.2,.25,1],[-1,0,0]],ic:'<circle cx="12" cy="7" r="5"/><path d="M12 12v10M12 18c-4 0-5-3-5-3 4-1 5 3 5 3M9.5 7a2.5 2.5 0 0 1 5 0c0 2-3 2-3 0"/>'},
  bouquet:{name:'بوكيه',arm:[[.2,-1,.3],[-.35,.3,.9],[-1,0,0]],ic:'<circle cx="7" cy="7" r="3"/><circle cx="17" cy="7" r="3"/><circle cx="12" cy="5" r="3"/><path d="M5 11l7 11 7-11zM9 17h6"/>'},
  heart:{name:'قلب',two:true,arm:[[.35,-.9,.28],[-.2,.2,1],[-1,0,0]],ic:'<path d="M12 21C-4 11 5-1 12 7c7-8 16 4 0 14z"/>'}};
+Object.assign(ITEMS,{phone:{name:'جوال',phone:true,arm:[[.15,-.9,.42],[-.38,.55,.75],[-1,0,0]],ic:'<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10.5 5h3"/>'},
+ selfie:{name:'سيلفي',phone:true,arm:[[.5,-.2,.82],[.22,.2,.95],[-1,0,0]],ic:'<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10.5 5h3"/>'}});
+function makePhone(){const g=new THREE.Group(),W=.074,H=.154,r=.012,sh=new THREE.Shape(),x=-W/2,y=-H/2;
+ sh.moveTo(x+r,y);sh.lineTo(-x-r,y);sh.quadraticCurveTo(-x,y,-x,y+r);sh.lineTo(-x,-y-r);sh.quadraticCurveTo(-x,-y,-x-r,-y);sh.lineTo(x+r,-y);sh.quadraticCurveTo(x,-y,x,-y-r);sh.lineTo(x,y+r);sh.quadraticCurveTo(x,y,x+r,y);
+ const body=new THREE.ExtrudeGeometry(sh,{depth:.006,bevelThickness:.0015,bevelSize:.0012,bevelSegments:3});body.translate(0,0,-.003);
+ g.add(new THREE.Mesh(body,new THREE.MeshStandardMaterial({color:0x8d8f96,metalness:.85,roughness:.28})));
+ const c=document.createElement('canvas');c.width=256;c.height=540;const k=c.getContext('2d'),gr=k.createLinearGradient(0,0,256,540);
+ gr.addColorStop(0,'#1d3b8f');gr.addColorStop(.55,'#6c4bd1');gr.addColorStop(1,'#f08a9b');k.fillStyle='#000';rr(k,0,0,256,540,38);k.fill();k.fillStyle=gr;rr(k,8,8,240,524,31);k.fill();
+ k.fillStyle='#fff';k.textAlign='center';k.font='300 70px sans-serif';k.fillText(new Date().toTimeString().slice(0,5),128,140);k.fillStyle='#000';k.beginPath();k.arc(128,30,8,0,7);k.fill();
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
+ const scr=new THREE.Mesh(new THREE.PlaneGeometry(W,H),new THREE.MeshBasicMaterial({map:t,transparent:true}));scr.position.z=.0048;g.add(scr);
+ const dark=new THREE.MeshStandardMaterial({color:0x0b0d14,metalness:.6,roughness:.12}),ring=new THREE.MeshStandardMaterial({color:0xc9cbd1,metalness:1,roughness:.25});
+ for(const [rad,z,m] of [[.017,-.0055,ring],[.013,-.0062,dark],[.005,-.0068,ring],[.0036,-.0072,dark]]){const d=new THREE.Mesh(new THREE.CylinderGeometry(rad,rad,.002,32),m);d.rotation.x=Math.PI/2;d.position.set(0,.043,z);g.add(d);}
+ g.scale.setScalar(1.12);return g;}
 const texCache={};
 function paint(key,fn){if(!texCache[key]){const c=document.createElement('canvas');c.width=c.height=256;fn(c.getContext('2d'));
   const t=texCache[key]=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;}return texCache[key];}
@@ -1583,7 +1598,7 @@ function roseHead(p,m,scale){const h=new THREE.Group();p.add(h);h.scale.setScala
 function sprig(p,m,y,ang,size){const g=new THREE.Group();g.position.y=y;g.rotation.y=ang;p.add(g);g.scale.setScalar(size);
   tube(g,[[0,0,0],[0,.018,.035],[0,.022,.075]],.0018,m.green);
   for(const [z,x,r,k] of[[.07,0,0,1],[.035,.006,1.1,.72],[.035,-.006,-1.1,.72]]){const l=mesh(g,leafGeo,m.leaf,x,.018,z);l.rotation.y=r;l.scale.setScalar(k);}}
-function makeProp(id){const g=new THREE.Group();roseGeos();const m=mats();m.leaf.vertexColors=true;
+function makeProp(id){if(ITEMS[id].phone)return makePhone();const g=new THREE.Group();roseGeos();const m=mats();m.leaf.vertexColors=true;
   if(id==='rose'){tube(g,[[0,-.16,0],[.012,-.06,.002],[-.008,.06,.006],[0,.21,0]],.0062,m.green);
     const thorn=std(0x6a3b20);for(let i=0;i<7;i++){const a=i*2.4,t=mesh(g,new THREE.ConeGeometry(.0034,.017,7),thorn,Math.cos(a)*.009,-.12+i*.042,Math.sin(a)*.009);t.rotation.set(Math.sin(a)*1.15,0,-Math.cos(a)*1.15);}
     sprig(g,m,.01,1.2,1.05);sprig(g,m,.085,-1.9,.9);
@@ -4545,7 +4560,7 @@ const head=el('header',''),close=el('button','epClose','<svg viewBox="0 0 24 24"
 head.append(close);panel.append(head,nav,grid);close.onclick=()=>panel.classList.add('hidden');
 const tabs=secs.map(([title,has],i)=>{const t=el('button','',title);nav.append(t);t.onclick=()=>show(i);return t;});
 function show(i){tabs.forEach((t,j)=>t.classList.toggle('sel',i===j));grid.replaceChildren();grid.scrollTop=0;
-  if(i===3)for(const [k,v] of [...Object.entries(ITEMS),['',{name:'بدون',ic:'<circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/>'}]]){
+  if(i===3)for(const [k,v] of [...Object.entries(ITEMS).filter(e=>!e[1].phone),['',{name:'بدون',ic:'<circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/>'}]]){
      const b=el('button','','<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+v.ic+'</svg><small>'+v.name+'</small>');
      b.onclick=()=>{chooseProp(k||null);panel.classList.add('hidden');};grid.append(b);}
    for(const m in EM)if(secs[i][1](m)){const b=el('button','',icon(m)+'<small>'+EM[m][0]+'</small>');b.onclick=()=>{sendEmote(m);panel.classList.add('hidden');};grid.append(b);}}
@@ -4919,6 +4934,165 @@ updateGame=function(dt){
 
 initMQTT();
 updateProfChips();
+
+/* ===== الجوال ===== */
+const Ph={open:false,selfie:false,view:'home',peer:null,prev:null,threads:new Map(),unread:new Map(),lights:[],shots:[],cur:'',yaw:0,pitch:0,zoom:1,flash:true,timer:0,busy:false,rear:false,filter:0};
+const isPh=p=>!!ITEMS[p]?.phone,show=(id,on)=>$('#'+id).classList.toggle('hidden',!on);
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
+const phClock=t=>new Date(t).toLocaleTimeString('ar-SA-u-ca-gregory-nu-latn',{hour:'numeric',minute:'2-digit'});
+function badge(){let n=0;Ph.unread.forEach(v=>n+=v);for(const id of ['btnPhone','phAppMsg'])$('#'+id).dataset.n=n||'';}
+function phTime(){$('#phRoom').textContent=Avatars.size?'معك في الروم: '+Avatars.size:'ما فيه أحد معك في الروم';const t=phClock(Date.now());$('#phTime').textContent=$('#phClock').textContent=t.replace(/\s*[صم]$/,'');$('#phDate').textContent=new Date().toLocaleDateString('ar-SA-u-ca-gregory',{weekday:'long',day:'numeric',month:'long'});}
+setInterval(()=>{if(Ph.open)phTime();},10000);
+function phAvatar(id){const name=resolveChatName(id),a=el('span','av',name.trim().charAt(0)),u=Ph.avas.get(id);if(u){a.textContent='';a.style.background=`url(${u}) center/cover`;return a;}let n=0;for(const c of name)n=(n+c.charCodeAt(0)*47)%360;a.style.background=`hsl(${n} 55% 48%)`;return a;}
+function phRow(id,sub){const t=el('span','tx');t.append(el('b','',resolveChatName(id)),el('small','',sub));return[phAvatar(id),t];}
+function phRender(){
+ if(Ph.view==='list'){const box=$('#phPeople');box.textContent='';Avatars.forEach((a,id)=>{const b=el('button','row');b.append(...phRow(id,(Ph.threads.get(id)||[]).at(-1)?.text||'ابدأ المحادثة'));const n=Ph.unread.get(id);if(n)b.append(el('em','',n));b.onclick=()=>phGo('chat',id);box.append(b);});
+  if(!Avatars.size)box.append(el('p','empty','ما فيه أحد معك في الروم. ادعُ صاحبك وبيظهر هنا.'));}
+ if(Ph.view==='chat')phChat();
+ if(Ph.view==='gal'){const box=$('#phGrid');box.textContent='';for(const u of Ph.shots){const b=el('button');b.style.backgroundImage=`url(${u})`;b.onclick=()=>phView(u);box.append(b);}if(!Ph.shots.length)box.append(el('p','empty','صورك بتظهر هنا بعد أول سيلفي.'));}}
+function phGo(view,peer=null){show('phPick',false);Ph.view=view;Ph.peer=peer;for(const v of ['home','list','chat','gal','set','notes'])show('phV_'+v,v===view);if(view==='chat'){Ph.unread.delete(peer);$('#phBlock').textContent=localMutedChat.has(peer)?'إلغاء الحظر':'حظر';}phRender();badge();}
+function phOpen(){if(!Ph.open){Ph.open=true;Ph.prev=isPh(myProp)?null:myProp;chooseProp('phone');}show('phone',true);phTime();if(Ph.view==='chat'&&Avatars.has(Ph.peer))phGo('chat',Ph.peer);else phGo('home');}
+function phClose(restore=true){if(Ph.selfie)phSelfie(false);show('phone',false);show('phShot',false);if(!Ph.open)return;Ph.open=false;if(restore&&isPh(myProp))chooseProp(Ph.prev);}
+function phZoom(z){Ph.zoom=clamp(z,.7,2.5);document.querySelectorAll('[data-z]').forEach(b=>b.classList.toggle('on',Math.abs(b.dataset.z-Ph.zoom)<.05));}
+function phSelfie(on){Ph.selfie=on;document.body.classList.toggle('selfie',on);show('phCam',on);
+ if(on){$('#phLight').textContent='الإضاءة';Object.assign(Ph,{yaw:0,pitch:0,busy:false,rear:false,lent:false});phFilter(Ph.filter);phZoom(1);show('phone',false);camera.layers.disable(1);chooseProp('selfie');}
+ else{show('phTint',false);camera.layers.enable(1);camera.zoom=1;camera.updateProjectionMatrix();show('phShot',false);$('#phCount').textContent='';if(isPh(myProp)||Ph.lent){Ph.lent=false;clearTimeout(Ph.back);chooseProp('phone');show('phone',true);phGo('home');}}}
+function phPush(id,me,text,img,mid){const t=Ph.threads.get(id)||[],m={id:mid||Math.random().toString(36).slice(2,10),me,text,img,at:Date.now()};t.push(m);Ph.threads.set(id,t.slice(-50));return m;}
+const phOk=u=>typeof u==='string'&&u.length<300000&&/^data:image\/jpeg;base64,[\w+\/=]+$/.test(u)?u:undefined;
+function phRecv(from,msg,img,mid){img=phOk(img);if(!Avatars.has(from))return;if(localMutedChat.has(from)){if(mid)phTx(from,{k:'blk',id:mid});return;}const text=img?'صورة':String(msg||'').slice(0,200);if(!text)return;phPush(from,false,text,img,mid);
+ if(!(Ph.view==='chat'&&Ph.peer===from&&!$('#phone').classList.contains('hidden'))){Ph.unread.set(from,(Ph.unread.get(from)||0)+1);const n=$('#phNote');n.textContent='';show('phNote',false);n.append(...phRow(from,text));
+  n.onclick=()=>{if(Ph.selfie)phSelfie(false);phOpen();phGo('chat',from);show('phNote',false);};if(PS.noti!=='off'){void n.offsetWidth;show('phNote',true);phStar();}clearTimeout(n._t);n._t=setTimeout(()=>show('phNote',false),4500);}
+ phRender();badge();}
+function phSend(raw,img){const msg=img?'صورة':raw.trim().slice(0,200),to=Ph.peer;if(!msg||!to)return false;
+ if(localMutedChat.has(to)){phPush(to,true,msg,img).fail=true;phRender();return true;}
+ if(chatBlocked){toast('تم منعك من الكتابة في هذا الخادم');return false;}
+ const conn=Net.mode==='host'?Net.conns.find(c=>c&&c.open&&c.pid===to):Net.hostConn;
+ if(!Avatars.has(to)||!conn?.open){toast('ما وصلت الرسالة، اللاعب غير متصل');return false;}
+ const m=phPush(to,true,msg,img);safeSend(conn,{t:'pm',from:Net.myId,to,msg,img,id:m.id});phRender();return true;}
+Ph.avas=new Map();Ph.avT=new Map();Ph.my='';try{Ph.my=localStorage.getItem('phAva')||'';}catch(_){}
+function phTx(to,o){const c=Net.mode==='host'?Net.conns.find(c=>c&&c.open&&c.pid===to):Net.hostConn;if(!c?.open)return false;safeSend(c,{t:'pm',from:Net.myId,to,...o});return true;}
+function phIn(from,d){
+ if(d.k==='av'){const u=phOk(d.img);if(u&&u.length<40000)Ph.avas.set(from,u);else Ph.avas.delete(from);return phRender();}
+ if(!d.k)return phRecv(from,d.msg,d.img,typeof d.id==='string'?d.id.slice(0,20):'');
+ let t=Ph.threads.get(from);if(!t||!Avatars.has(from))return;
+ if(d.k==='read'&&Array.isArray(d.ids))t.forEach(m=>{if(m.me&&d.ids.includes(m.id))m.read=true;});
+ if(d.k==='blk')t.forEach(m=>{if(m.me&&m.id===d.id)m.fail=true;});
+ if(d.k==='del'){const i=t.findIndex(m=>!m.me&&m.id===d.id);if(i>=0){t.splice(i,1);const n=Ph.unread.get(from)||0;if(n)Ph.unread.set(from,n-1);}}
+ phRender();badge();}
+const _phHost=hostData;hostData=function(conn,d){if(d?.t!=='pm')return _phHost(conn,d);
+ if(!conn.pid||!Net.conns.includes(conn)||(!d.k&&Net.mutedChat.has(conn.deviceId)))return;
+ const o={k:['av','read','blk','del'].includes(d.k)?d.k:'',msg:String(d.msg||'').slice(0,200),img:phOk(d.img),id:String(d.id||'').slice(0,20),ids:Array.isArray(d.ids)?d.ids.slice(0,50):[]};
+ if(d.to==='host')return phIn(conn.pid,o);const to=Net.conns.find(c=>c&&c.open&&c.pid===d.to);if(to)safeSend(to,{t:'pm',from:conn.pid,to:d.to,...o});};
+const _phGuest=guestData;guestData=function(d){if(d?.t!=='pm')return _phGuest(d);if(d.to===Net.myId)phIn(d.from,d);};
+function phChat(){const box=$('#phBubbles'),peer=Ph.peer,list=Ph.threads.get(peer)||[],top=box.scrollTop,key=peer+':'+list.length;box.textContent='';$('#phName').textContent=resolveChatName(peer);
+ $('#phHAv')?.remove();const av=phAvatar(peer);av.id='phHAv';$('#phName').before(av);
+ const seen=!$('#phone').classList.contains('hidden')&&!Ph.selfie&&!localMutedChat.has(peer),ids=[],lastRead=list.findLast(m=>m.me&&m.read);
+ for(const m of list){const side=m.me?'me':'them',hide=m.img&&!m.me&&!m.seen,p=el('p',side+(m.img?' pic':''),m.img?'':m.text);
+  if(m.img){const im=el('img',hide?'blur':'');im.src=m.img;p.append(im);if(hide)p.append(el('span','','اضغط لعرض الصورة'));}
+  p.append(el('time','',phClock(m.at)));p.onclick=()=>{if(hide)m.seen=true;else Ph.sel=Ph.sel===m?null:m;phChat();};box.append(p);
+  if(Ph.sel===m){const a=el('div','phAct '+side);const btn=(t,f)=>{const b=el('button','',t);b.onclick=f;a.append(b);};
+   if(m.img&&!hide)btn('عرض',()=>phView(m.img));
+   btn(m.me?'حذف للجميع':'حذف',()=>{list.splice(list.indexOf(m),1);if(m.me&&!m.fail)phTx(peer,{k:'del',id:m.id});Ph.sel=null;phChat();});box.append(a);}
+  if(m.fail)box.append(el('small','phSt fail','لم يتم استلام الرسالة'));else if(m===lastRead)box.append(el('small','phSt me','مقروء'));
+  if(seen&&!m.me&&!m.ack&&m.id&&!hide){m.ack=true;ids.push(m.id);}}
+ box.scrollTop=box._k===key?top:1e6;box._k=key;box.querySelector('.phAct')?.scrollIntoView({block:'nearest'});if(ids.length)phTx(peer,{k:'read',ids});}
+function phAvaSync(){if(!Ph.my)return;const now=performance.now();Avatars.forEach((a,id)=>{if(now-(Ph.avT.get(id)??-1e9)>15000){Ph.avT.set(id,now);phTx(id,{k:'av',img:Ph.my});}});}
+function phMyAva(){const a=$('#phMyAva');a.style.background=Ph.my?`url(${Ph.my}) center/cover`:'#ffffff22';a.textContent=Ph.my?'':'✦';}
+function phSetAva(u){const im=new Image();im.onload=()=>{const s=Math.min(im.width,im.height)*.7,c=el('canvas');c.width=c.height=160;c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)*.35,s,s,0,0,160,160);Ph.my=c.toDataURL('image/jpeg',.82);try{localStorage.setItem('phAva',Ph.my);}catch(_){}Ph.avT.clear();phMyAva();toast('صارت صورتك الشخصية');};im.src=u;}
+$('#phSetAva').onclick=()=>phSetAva(Ph.cur);$('#phAvaPick').onclick=()=>phGo('gal');
+$('#phAvaDel').onclick=()=>{Ph.my='';try{localStorage.removeItem('phAva');}catch(_){}Avatars.forEach((a,id)=>phTx(id,{k:'av'}));phMyAva();};
+phMyAva();
+const phH=new THREE.Vector3(),phP=new THREE.Vector3();
+function phHead(m){const b=m.current.vrm?.humanoid?.getRawBoneNode('head');if(b){b.getWorldPosition(phH);phH.y+=.07;}else{phH.copy(m.root.position);phH.y+=m.height*.82;}return phH;}
+function phTick(){if(!Ph.lights.length)for(let i=0;i<4;i++){const l=new THREE.PointLight(0xbcd6ff,0,1.4,2);scene.add(l);Ph.lights.push(l);}
+ phAvaSync();if(Ph.open&&!isPh(myProp)&&!Ph.selfie)phClose(false);let n=0;
+ const each=(m,mine)=>{const rig=m?.current,o=rig?.propObj;if(!o||!isPh(rig.prop)||!m.root.visible)return;
+  const h=phHead(m);o.position.y+=.035;o.lookAt(h);o.visible=!(mine&&Ph.selfie);o.getWorldPosition(phP);
+  const l=n<3?Ph.lights[n++]:null;if(l){l.position.copy(phP).lerp(h,.3);l.intensity=(S.st.time==='night'?1.8:1)*(mine&&Ph.selfie&&Ph.flash?2.6:1)*l.position.distanceToSquared(h);}};
+ each(localMgr,true);Avatars.forEach(a=>each(a.mgr,false));for(;n<3;n++)Ph.lights[n].intensity=0;
+ if(Ph.selfie&&localMgr){const h=phHead(localMgr),y=player.yaw+Ph.yaw,k=localMgr.height/1.6,up=Ph.pitch;camera.zoom=Ph.zoom;camera.updateProjectionMatrix();
+  Ph.far=(Ph.far||0)+((performance.now()<(localMgr.emoteUntil||0)?1:0)-(Ph.far||0))*.1;phP.copy(localMgr.root.position);phP.y+=localMgr.height*.82;h.lerp(phP,Ph.far);h.y-=.25*Ph.far*k;const D=1.05+1.35*Ph.far;camera.position.set(h.x+(Math.sin(y)*D-Math.cos(y)*.14)*k,h.y+(.08+up)*k,h.z+(Math.cos(y)*D+Math.sin(y)*.14)*k);camera.lookAt(h.x,h.y-.1*k,h.z);if(Ph.rear){const fx=Math.sin(y),fz=Math.cos(y);camera.position.set(h.x+fx*.25,h.y+.05,h.z+fz*.25);camera.lookAt(h.x+fx*3,h.y-.3-up*4,h.z+fz*3);}}}
+const _phEmote=sendEmote;sendEmote=function(m){
+ if(Object.hasOwn(EM,m)&&(isPh(myProp)||Ph.lent)){
+  if(Ph.selfie){Ph.lent=true;chooseProp(null);clearTimeout(Ph.back);Ph.back=setTimeout(()=>{if(Ph.selfie&&Ph.lent){Ph.lent=false;chooseProp('selfie');}},EM[m][1]*1000);}
+  else{phClose();if(isPh(myProp))chooseProp(null);}}
+ _phEmote(m);};
+const _phUpdate=updateGame;updateGame=function(dt){_phUpdate(dt);phTick();};
+const _phLeave=_finishLeave;_finishLeave=function(...a){phClose();Ph.threads.clear();Ph.avas.clear();Ph.avT.clear();Ph.unread.clear();Ph.shots.length=0;Ph.view='home';$('#phThumb').style.backgroundImage='';show('phNote',false);badge();return _phLeave(...a);};
+function phFlashOn(){let best=null,bd=1.5;camera.updateMatrixWorld();
+ Avatars.forEach(a=>{const m=a.mgr;if(!m?.root.visible)return;const p=phHead(m).clone();p.y-=m.height*.25;const s=p.clone().project(camera),d=camera.position.distanceTo(p),r=Math.hypot(s.x,s.y);
+  if(s.z<1&&Math.abs(s.x)<1&&Math.abs(s.y)<1&&d<9&&r<bd){bd=r;best={p,s,d,h:m.height};}});
+ const p=best?best.p:camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(2).add(camera.position),l=Ph.lights[3];
+ if(l){l.color.set(0xfff4e6);l.distance=5;l.position.copy(camera.position).sub(p).setLength(.9).add(p);l.position.y+=.2;l.intensity=1.6;}
+ return best;}
+function phView(url){Ph.cur=url;$('#phImg').src=url;show('phDelPic',Ph.shots.includes(url));show('phSetAva',Ph.shots.includes(url));show('phShot',true);}
+function phShoot(){if(Ph.busy)return;Ph.busy=true;let left=Ph.timer;
+ const step=()=>{if(!Ph.selfie){Ph.busy=false;return;}$('#phCount').textContent=left||'';if(left){left--;setTimeout(step,1000);return;}
+  const fx=Ph.rear&&Ph.flash,hit=fx?phFlashOn():null;composer.render();const c=el('canvas'),g=c.getContext('2d'),F=PH_FX[Ph.filter];c.width=renderer.domElement.width;c.height=renderer.domElement.height;g.drawImage(renderer.domElement,0,0);if(F[1]){g.globalCompositeOperation=F[2];g.fillStyle=F[1];g.fillRect(0,0,c.width,c.height);}
+  if(fx){const x=hit?(hit.s.x+1)/2*c.width:c.width/2,y=hit?(1-hit.s.y)/2*c.height:c.height/2,G=g.createRadialGradient(x,y,c.height*.12,x,y,Math.max(c.width,c.height)*.75);G.addColorStop(0,'#fff');G.addColorStop(1,'#596083');g.globalCompositeOperation='soft-light';g.fillStyle='rgba(255,255,255,.45)';g.fillRect(0,0,c.width,c.height);g.globalCompositeOperation='multiply';g.fillStyle=G;g.fillRect(0,0,c.width,c.height);g.globalCompositeOperation='source-over';}
+  if(Ph.lights[3])Ph.lights[3].intensity=0;const url=c.toDataURL('image/jpeg',.92);Ph.shots=[url,...Ph.shots].slice(0,12);$('#phThumb').style.backgroundImage=`url(${url})`;
+  const f=$('#phFlash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');AudioSys.click();Ph.busy=false;phView(url);};step();}
+async function phSave(){const bin=atob(Ph.cur.split(',')[1]),file=new File([Uint8Array.from(bin,c=>c.charCodeAt(0))],'selfie-'+Date.now()+'.jpg',{type:'image/jpeg'});
+ if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});return;}catch(e){if(e.name==='AbortError')return;}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('تم تنزيل الصورة');}
+const phToggle=()=>{if(Ph.open)phClose();else phOpen();};
+for(const [id,fn] of Object.entries({btnPhone:phToggle,phHome:()=>phGo('home'),phBack:()=>phGo('list'),phAppCam:()=>phSelfie(true),phAppMsg:()=>phGo('list'),phAppGal:()=>phGo('gal'),
+ phCamX:()=>phSelfie(false),phShutter:phShoot,phSaveBtn:phSave,phAgain:()=>show('phShot',false),phReset:()=>{Ph.yaw=Ph.pitch=0;phZoom(1);},phThumb:()=>{if(Ph.shots[0])phView(Ph.shots[0]);},
+ phTimer:()=>{Ph.timer={0:3,3:10,10:0}[Ph.timer];$('#phTimer').textContent='المؤقت: '+(Ph.timer?Ph.timer+' ث':'بدون');},phLight:()=>{Ph.flash=!Ph.flash;$('#phLight').classList.toggle('on',Ph.flash);}}))$('#'+id).onclick=fn;
+document.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>phZoom(+b.dataset.z));
+$('#phForm').onsubmit=e=>{e.preventDefault();if(phSend($('#phInput').value))$('#phInput').value='';};
+$('#phInput').onkeydown=e=>e.stopPropagation();
+$('#phone').addEventListener('touchmove',e=>e.stopPropagation(),{passive:true});
+addEventListener('keydown',e=>{if(e.code==='KeyP'&&!e.repeat&&gameActive&&!/INPUT|TEXTAREA/.test(e.target.tagName))Ph.selfie?phSelfie(false):phToggle();});
+visualViewport?.addEventListener('resize',()=>phFit());
+const PH_FX=[['عادي'],['أبيض وأسود','#808080','saturation'],['دافي','#ff9a3c','soft-light'],['بارد','#2f7dff','soft-light'],['وردي','#ff4fa3','soft-light']];
+function phFilter(i){Ph.filter=i;const F=PH_FX[i],t=$('#phTint');t.style.background=F[1]||'none';t.style.mixBlendMode=F[2]||'normal';show('phTint',Ph.selfie);[...$('#phFilters').children].forEach((b,j)=>b.classList.toggle('on',i===j));}
+PH_FX.forEach((F,i)=>{const b=el('button','',F[0]);b.onclick=()=>phFilter(i);$('#phFilters').append(b);});
+for(const k of Object.keys(EM).slice(0,10)){const b=el('button','',EM[k][0]);b.onclick=()=>sendEmote(k);$('#phPoses').append(b);}
+$('#phFlip').onclick=()=>{Ph.rear=!Ph.rear;Ph.yaw=Ph.pitch=0;$('#phFlip').textContent=Ph.rear?'كاميرا أمامية':'كاميرا خلفية';$('#phPoses').style.visibility=Ph.rear?'hidden':'';$('#phLight').textContent=Ph.rear?'الفلاش':'الإضاءة';};
+const PH_WALL=[['#7ad7ff','#b78bff','#ff9ec4','#2846b8'],['#5ef2d0','#1fa2ff','#0b4f8a','#04182f'],['#ffd27a','#ff6b6b','#a83279','#2a0f3d'],['#8dffb0','#2bc0a4','#6a4cff','#050a1f'],['#ffd9e8','#f58ab8','#9d7bff','#3b2a6b'],['#4a5578','#232a44','#11162a','#000004']].map(([a,b,c,d])=>`radial-gradient(120% 60% at 10% 8%,${a},transparent 60%),radial-gradient(100% 55% at 100% 42%,${b},transparent 65%),radial-gradient(130% 60% at 20% 100%,${c},transparent 65%),${d}`);
+const PS={noti:'on',w:0,bg:'',size:'m',glass:'clear',icons:'color',font:'thin'};
+try{Object.assign(PS,JSON.parse(localStorage.getItem('phSet')||'{}'));}catch(_){}
+function phPaint(){const P=$('#phone');Object.assign(P.dataset,{glass:PS.glass,icons:PS.icons,font:PS.font});phFit();
+ $('#phone .scr').style.background=PS.bg?`url(${PS.bg}) center/cover`:PH_WALL[PS.w]||PH_WALL[0];
+ document.querySelectorAll('#phone [data-k]').forEach(b=>b.classList.toggle('on',PS[b.dataset.k]===b.dataset.v));
+ [...$('#phWalls').children].forEach((b,i)=>b.classList.toggle('on',!PS.bg&&i===PS.w));}
+function phFit(){const P=$('#phone'),v=window.visualViewport,H=v?v.height:innerHeight,kb=v?Math.max(0,innerHeight-v.height-v.offsetTop):0,up=kb>80,land=innerWidth>innerHeight;
+ const k=Math.max(.5,Math.min({s:.66,m:.74,l:.84}[PS.size]||.74,((up?innerHeight:H)-(land?54:150))/470,(innerWidth-(land?240:204))/230));
+ P.style.setProperty('--k',k);P.style.bottom=up?kb+4+'px':'';P.style.height=up?Math.min(470,(H-10)/k)+'px':'';}
+addEventListener('resize',()=>phFit());
+function phKeep(){phPaint();try{localStorage.setItem('phSet',JSON.stringify(PS));}catch(_){}}
+function phBg(src){const im=new Image();im.onload=()=>{const k=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);PS.bg=c.toDataURL('image/jpeg',.75);phKeep();};im.src=src;}
+PH_WALL.forEach((w,i)=>{const b=document.createElement('button');b.style.background=w;b.setAttribute('aria-label','خلفية '+(i+1));b.onclick=()=>{PS.w=i;PS.bg='';phKeep();};$('#phWalls').append(b);});
+document.querySelectorAll('#phone [data-k]').forEach(b=>b.onclick=()=>{PS[b.dataset.k]=b.dataset.v;phKeep();});
+$('#phBgFile').onclick=()=>$('#phBgIn').click();
+$('#phBgIn').onchange=e=>{const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f);phBg(u);e.target.value='';};
+$('#phBgShot').onclick=()=>{if(Ph.shots[0])phBg(Ph.shots[0]);else $('#phBgShot').textContent='صوّر سيلفي أول';};
+$('#phAppSet').onclick=()=>phGo('set');let notes=[],note=null;
+try{notes=JSON.parse(localStorage.getItem('phNoteList'))||[];const o=localStorage.getItem('phNotes');if(o){notes.unshift({t:o,at:Date.now()});localStorage.removeItem('phNotes');localStorage.setItem('phNoteList',JSON.stringify(notes));}}catch(_){}
+const noteSave=()=>{try{localStorage.setItem('phNoteList',JSON.stringify(notes));}catch(_){}};
+function noteShow(n){note=n;show('phNList',!n);show('phNText',!!n);show('phNBack',!!n);show('phNDel',!!n);$('#phNText').value=n?n.t:'';const L=$('#phNList');L.textContent='';
+ for(const x of notes){const b=el('button','row'),t=el('span','tx');t.append(el('b','',x.t.split('\n')[0].slice(0,30)||'ملاحظة فاضية'),el('small','',new Date(x.at).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn',{day:'numeric',month:'long'})));b.append(t);b.onclick=()=>noteShow(x);L.append(b);}
+ if(!notes.length)L.append(el('p','empty','اضغط «+ جديدة» واكتب أول ملاحظة.'));}
+function phSure(b,fn){if(b.dataset.s){clearTimeout(b._t);b.textContent=b.dataset.s;delete b.dataset.s;return fn();}b.dataset.s=b.textContent;b.textContent='متأكد؟';b._t=setTimeout(()=>{b.textContent=b.dataset.s;delete b.dataset.s;},2500);}
+$('#phAppNote').onclick=()=>{phGo('notes');noteShow(null);};$('#phNBack').onclick=()=>noteShow(null);
+$('#phNNew').onclick=()=>{const n={t:'',at:Date.now()};notes.unshift(n);noteSave();noteShow(n);$('#phNText').focus();};
+$('#phNText').oninput=e=>{if(!note)return;note.t=e.target.value;note.at=Date.now();noteSave();};
+$('#phNDel').onclick=e=>phSure(e.currentTarget,()=>{notes=notes.filter(x=>x!==note);noteSave();noteShow(null);});
+$('#phDelPic').onclick=e=>phSure(e.currentTarget,()=>{Ph.shots=Ph.shots.filter(u=>u!==Ph.cur);$('#phThumb').style.backgroundImage=Ph.shots[0]?`url(${Ph.shots[0]})`:'';show('phShot',false);phRender();});
+$('#phDel').onclick=e=>phSure(e.currentTarget,()=>{Ph.threads.delete(Ph.peer);Ph.unread.delete(Ph.peer);phGo('list');});
+$('#phBlock').onclick=e=>{const b=e.currentTarget,id=Ph.peer;if(localMutedChat.has(id)){localMutedChat.delete(id);b.textContent='حظر';}else phSure(b,()=>{localMutedChat.add(id);b.textContent='إلغاء الحظر';});};
+function phStar(){const c=AudioSys.ctx;if(!c)return;[1319,1661,1976,2637].forEach((f,i)=>{const t=c.currentTime+i*.075,o=c.createOscillator(),g=c.createGain();o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.08,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+.55);o.connect(g);g.connect(AudioSys.masterGain);o.start(t);o.stop(t+.6);});}
+phPaint();
+function phShrink(u){return new Promise(ok=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1080/Math.max(im.width,im.height)),c=el('canvas');c.width=im.width*k;c.height=im.height*k;const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(im,0,0,c.width,c.height);let q=.9,r=c.toDataURL('image/jpeg',q);while(r.length>=240000&&q>.45)r=c.toDataURL('image/jpeg',q-=.08);ok(r);};im.src=u;});}
+$('#phAttach').onclick=()=>{const box=$('#phPick');if(!Ph.shots.length){toast('التقط سيلفي أول');return;}box.textContent='';for(const u of Ph.shots){const b=el('button');b.type='button';b.style.backgroundImage=`url(${u})`;b.onclick=async()=>{show('phPick',false);phSend('',await phShrink(u));};box.append(b);}box.classList.toggle('hidden');};
+const phPts=new Map(),phC=$('#phCam');let phGap=0;
+phC.onpointerdown=e=>{if(e.target!==phC)return;phC.setPointerCapture(e.pointerId);phPts.set(e.pointerId,e);phGap=0;};
+phC.onpointermove=e=>{const p=phPts.get(e.pointerId);if(!p)return;phPts.set(e.pointerId,e);
+ if(phPts.size===1){Ph.yaw=clamp(Ph.yaw-(e.clientX-p.clientX)*.005,Ph.rear?-3.14:-1.1,Ph.rear?3.14:1.1);Ph.pitch=clamp(Ph.pitch+(e.clientY-p.clientY)*.003,-.35,.55);}
+ else{const [m,n]=[...phPts.values()],d=Math.hypot(m.clientX-n.clientX,m.clientY-n.clientY);if(phGap)phZoom(Ph.zoom*d/phGap);phGap=d;}};
+phC.onpointerup=phC.onpointercancel=e=>{phPts.delete(e.pointerId);phGap=0;};
+phC.onwheel=e=>phZoom(Ph.zoom-e.deltaY*.001);
 </script>
 
 <script>
@@ -5107,6 +5281,127 @@ html body #hud:has(#emotePanel:not(.hidden)) :is(#joyZone,#joyBase,#jumpBtn,#run
 @media (hover:hover) and (pointer:fine){html body #hud #runBtn{display:none!important}}
 #vrmProg{position:fixed;z-index:55;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));width:min(230px,52vw);pointer-events:none;display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:16px;background:rgba(14,19,52,.75);border:1px solid rgba(255,255,255,.2);color:#fff;font-size:11.5px;text-align:center;direction:rtl}
 #vrmProg i{display:block;height:5px;margin-top:4px;border-radius:9px;background:linear-gradient(to left,#8fd0ff var(--p),rgba(255,255,255,.15) var(--p))}
+</style>
+<div id="phone" class="hidden"><div class="scr">
+<div class="bar"><span id="phTime"></span><i></i><span class="st"><svg viewBox="0 0 18 14"><path d="M2 12v-2M7 12V8M12 12V5M17 12V2"/></svg><svg viewBox="0 0 24 18"><path d="M3 7q9-8 18 0M7 11q5-4.500 10 0M12 15h.1"/></svg><svg viewBox="0 0 28 14"><rect x="1" y="1" width="23" height="12" rx="3"/><path d="M4 7h15M26 5v4" stroke-width="5"/></svg></span></div>
+<section id="phV_home"><div class="wg"><div><div id="phClock"></div><div id="phDate"></div></div><div><div id="phRoom"></div></div></div><div class="apps"><button id="phAppSet"><span style="--c:#aab2c5,#495066"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="7.5" stroke-dasharray="3 2.9" stroke-width="3"/></svg></span>الإعدادات</button><button id="phAppNote"><span style="--c:#ffe27a,#f0a020"><svg viewBox="0 0 24 24"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h3"/></svg></span>الملاحظات</button></div><div class="apps dock"><button id="phAppCam"><span style="--c:#8b93a8,#232838"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>الكاميرا</button><button id="phAppMsg"><span style="--c:#6cf09a,#12a857"><svg viewBox="0 0 24 24"><path d="M12 4c5 0 9 3 9 7s-4 7-9 7c-1 0-2 0-3-.4L4 20l1.500-4C4 15 3 13 3 11c0-4 4-7 9-7z"/></svg></span>الرسائل</button><button id="phAppGal"><span style="--c:#ff9a8b,#8b5cf6"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M4 18l6-5 4 3 3-3 4 4"/></svg></span>الصور</button></div></section>
+<section id="phV_set" class="app hidden"><header><b>الإعدادات</b></header><div class="body"><div class="grp"><b>الخلفية</b><div id="phWalls"></div><div class="sg"><button id="phBgFile">صورة من جهازك</button><button id="phBgShot">آخر سيلفي</button></div><input type="file" id="phBgIn" accept="image/*" hidden></div><div class="grp"><b>صورتي الشخصية</b><div class="me"><span id="phMyAva" class="av"></span><button id="phAvaPick">من صوري</button><button id="phAvaDel">إزالة</button></div></div><div class="grp"><b>الإشعارات</b><div class="sg"><button data-k="noti" data-v="on">تشغيل</button><button data-k="noti" data-v="off">إيقاف</button></div></div><div class="grp"><b>حجم الجوال</b><div class="sg"><button data-k="size" data-v="s">صغير</button><button data-k="size" data-v="m">وسط</button><button data-k="size" data-v="l">كبير</button></div></div><div class="grp"><b>الزجاج</b><div class="sg"><button data-k="glass" data-v="clear">شفاف</button><button data-k="glass" data-v="tint">مظلل</button></div></div><div class="grp"><b>الأيقونات</b><div class="sg"><button data-k="icons" data-v="color">ملونة</button><button data-k="icons" data-v="glass">زجاجية</button></div></div><div class="grp"><b>خط الساعة</b><div class="sg"><button data-k="font" data-v="thin">رفيع</button><button data-k="font" data-v="bold">عريض</button></div></div></div></section>
+<section id="phV_notes" class="app hidden"><header><button id="phNBack">‹</button><b>الملاحظات</b><i></i><button id="phNDel">حذف</button><button id="phNNew">+ جديدة</button></header><div id="phNList" class="body"></div><textarea id="phNText" class="hidden" placeholder="اكتب ملاحظتك.."></textarea></section>
+<section id="phV_list" class="app hidden"><header><b>الرسائل الخاصة</b></header><div id="phPeople" class="body"></div></section>
+<section id="phV_chat" class="app hidden"><header><button id="phBack" aria-label="رجوع"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><b id="phName"></b><i></i><button id="phDel">حذف</button><button id="phBlock">حظر</button></header><div id="phBubbles" class="body"></div><div id="phPick" class="hidden"></div><form id="phForm"><button type="button" id="phAttach" aria-label="إرسال صورة"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button><input id="phInput" maxlength="200" placeholder="رسالة" autocomplete="off" enterkeyhint="send"><button aria-label="إرسال"><svg viewBox="0 0 24 24"><path d="M20 4L3 11l7 3 3 7zM10 14l10-10"/></svg></button></form></section>
+<section id="phV_gal" class="app hidden"><header><b>الصور</b></header><div id="phGrid" class="body"></div></section>
+<button id="phHome" aria-label="الشاشة الرئيسية"></button></div></div>
+<div id="phCam" class="hidden"><div class="top"><button id="phCamX">رجوع</button><span><button id="phTimer">المؤقت: بدون</button> <button id="phLight" class="on">الإضاءة</button> <button id="phFlip">كاميرا خلفية</button></span></div><div id="phCount"></div><div id="phFlash"></div>
+<div class="bot"><div class="strips"><div id="phFilters" class="strip"></div><div id="phPoses" class="strip"></div><div class="zoom" dir="ltr"><button data-z="0.7">0.7×</button><button data-z="1">1×</button><button data-z="2">2×</button></div></div><div class="row"><button id="phThumb" aria-label="آخر صورة"></button><button id="phShutter" aria-label="التقاط"></button><button id="phReset" aria-label="إعادة ضبط الزاوية"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6M4 3v5h5"/></svg></button></div></div></div>
+<div id="phShot" class="hidden"><img id="phImg" alt="صورة السيلفي"><div><button id="phSaveBtn">حفظ في الجهاز</button><button id="phSetAva">صورتي الشخصية</button><button id="phDelPic">حذف</button><button id="phAgain">رجوع</button></div></div>
+<div id="phTint" class="hidden"></div>
+<button id="phNote" class="hidden"></button>
+<style>
+#phone,#phCam,#phShot,#phNote{position:fixed;z-index:30;direction:rtl;color:#fff;font-family:Tajawal,sans-serif;user-select:none;-webkit-user-select:none}
+:is(#phone,#phCam,#phShot,#phNote) button{font:700 13px Tajawal,sans-serif;color:#fff;border:0;background:none;padding:0;cursor:pointer}
+:is(#phone,#phCam) svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#phone{left:50%;translate:-50% 0;bottom:calc(8px + env(safe-area-inset-bottom));width:min(300px,86vw);height:min(590px,calc(100dvh - 70px));padding:5px;box-sizing:border-box;border-radius:48px;background:linear-gradient(145deg,#e4e6ea,#62656e 30%,#babdc5 68%,#4d5058);box-shadow:0 24px 60px #000b,0 0 50px #7f9cff44;animation:phUp .35s cubic-bezier(.2,1.2,.4,1)}
+@keyframes phUp{from{transform:translateY(100%)}}
+#phone .tools{position:absolute;bottom:100%;left:0;right:0;display:flex;justify-content:center;gap:8px;padding-bottom:8px}#phone .tools button{background:#0c0d14d9;padding:9px 16px;border-radius:99px}
+#phone .scr{height:100%;display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;border:5px solid #000;border-radius:43px;background:linear-gradient(165deg,#14245e,#5a3fb8 58%,#e07f9c)}
+#phone .bar{direction:ltr;display:flex;justify-content:space-between;align-items:center;padding:8px 20px 6px;font-size:12px;font-weight:800}#phone .bar i{width:13px;height:13px;border-radius:50%;background:#000}#phone .bar svg{height:13px;stroke-width:1.5}
+#phone section{flex:1;min-height:0;display:flex;flex-direction:column;padding:0 12px}#phone section.app{background:#0e0f17}
+#phClock{font-size:54px;font-weight:300;text-align:center;margin-top:24px;direction:ltr}#phDate{text-align:center;opacity:.85}
+#phone .apps{margin:auto 0 14px;display:flex;justify-content:space-around;background:#ffffff22;border-radius:28px;padding:14px 4px}#phone .apps button{display:flex;flex-direction:column;align-items:center;gap:6px;position:relative}
+.apps span{width:58px;height:58px;border-radius:18px;display:grid;place-items:center;box-shadow:0 6px 14px #0006}.apps span svg{width:32px!important;height:32px!important}
+#phone header{display:flex;align-items:center;gap:8px;padding:8px 0;font-size:17px;border-bottom:1px solid #ffffff1c}#phone header button{width:34px;height:34px}
+#phone .body{flex:1;min-height:0;overflow-y:auto;touch-action:pan-y;display:flex;flex-direction:column;gap:6px;padding:8px 0}
+#phone .row,#phNote{display:flex;align-items:center;gap:10px;text-align:start;flex-shrink:0}#phone .row{padding:8px;border-radius:16px;background:#ffffff0f}
+.av{width:40px;height:40px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:18px}.tx{flex:1;min-width:0;display:flex;flex-direction:column}.tx small{opacity:.65;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row em,#btnPhone[data-n]:not([data-n=""])::after,#phAppMsg[data-n]:not([data-n=""])::after{background:#ff3b50;border-radius:99px;min-width:20px;line-height:20px;text-align:center;font:800 12px Tajawal}#btnPhone::after,#phAppMsg::after{content:attr(data-n);position:absolute;top:-4px;right:-2px}
+#phone p{margin:0;max-width:80%;padding:8px 12px;border-radius:18px;overflow-wrap:anywhere;font-size:14px}#phone p.me{align-self:flex-end;background:#3b6cff}#phone p.them{align-self:flex-start;background:#272a38}#phone p.empty{align-self:center;text-align:center;opacity:.65;grid-column:1/-1}#phone p time{display:block;font-size:10px;opacity:.6}
+#phQuick{display:flex;gap:6px;overflow-x:auto;flex-shrink:0;padding-bottom:6px}#phQuick button{white-space:nowrap;background:#ffffff18;border-radius:99px;padding:6px 12px}
+#phForm{display:flex;gap:6px}#phInput{flex:1;min-width:0;border:0;border-radius:99px;padding:10px 14px;background:#232533;color:#fff;font:16px Tajawal,sans-serif;user-select:text;-webkit-user-select:text}#phForm button{width:42px;height:42px;flex:none;border-radius:50%;background:#3b6cff;display:grid;place-items:center}
+#phGrid{display:grid!important;grid-template-columns:repeat(3,1fr);align-content:start}#phGrid button{aspect-ratio:3/4;background-size:cover;background-position:center;border-radius:10px}
+#phone #phHome{flex:none;align-self:stretch;height:24px;background:#0003}#phHome::after{content:'';display:block;width:14px;height:14px;margin:auto;border:2px solid #fffc;border-radius:50%}
+#phCam{inset:0;touch-action:none;display:flex;flex-direction:column;justify-content:space-between}#phCam .top,#phCam .bot{pointer-events:none}#phCam button{pointer-events:auto}
+#phCam .top{display:flex;justify-content:space-between;padding:calc(14px + env(safe-area-inset-top)) 14px 30px;background:linear-gradient(#000a,#0000)}#phCam .top button,#phCam .zoom button{background:#0008;border-radius:99px;padding:9px 14px}#phCam button.on{background:#ffd23f;color:#111}
+#phCam .bot{padding:40px 24px calc(22px + env(safe-area-inset-bottom));background:linear-gradient(#0000,#000c);text-align:center}#phCam p{margin:0 0 10px;font-size:12px;opacity:.8}#phCam .zoom{display:flex;justify-content:center;gap:8px;margin-bottom:14px}
+#phCam .row{display:flex;justify-content:space-between;align-items:center}#phThumb,#phReset{width:52px;height:52px;border-radius:14px}#phCam #phThumb{background:#fff3 center/cover}#phCam #phReset{background:#fff3;display:grid;place-items:center}
+#phCam #phShutter{width:76px;height:76px;border-radius:50%;background:#fff;border:5px solid #111;box-shadow:0 0 0 4px #fff}
+#phCount{position:absolute;inset:0;display:grid;place-items:center;font-size:120px;font-weight:900;pointer-events:none;text-shadow:0 4px 30px #000}#phFlash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}#phFlash.go{animation:phFl .5s}@keyframes phFl{0%{opacity:1}}
+#phShot{inset:0;z-index:41;background:#05060cf2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}#phShot img{max-width:86vw;max-height:70dvh;border-radius:20px}#phShot div{display:flex;gap:10px}#phShot button{padding:13px 22px;border-radius:99px;background:#2b2e3d}#phShot #phSaveBtn{background:#3b6cff}
+#phNote{border:0;z-index:45;top:calc(10px + env(safe-area-inset-top));left:50%;translate:-50% 0;width:min(340px,92vw);padding:10px 14px!important;border-radius:22px;background:#181a26f5!important;box-shadow:0 12px 30px #0009}
+body.selfie #hud{display:none!important}
+html body #hudBtns>button:not(.hidden){position:relative!important;inset:auto!important}#btnPhone[data-n]:not([data-n=""])::after{position:absolute}
+#phTint{position:fixed;inset:0;z-index:28;pointer-events:none}#phRoom{align-self:center;margin-top:12px;padding:8px 16px;border-radius:99px;background:#ffffff22;font-size:13px}
+#phone{height:min(590px,calc(100dvh - 116px))}#phone .apps span{width:50px;height:50px;border-radius:16px}
+#phone p img{display:block;width:150px;max-height:200px;object-fit:cover;border-radius:12px;cursor:pointer}#phone p img.blur{filter:blur(14px)}
+#phPick{display:flex;gap:6px;overflow-x:auto;padding:6px 0;flex-shrink:0}#phone #phPick button{flex:none;width:52px;height:70px;border-radius:10px;background-size:cover}
+#phone #phAttach{background:#ffffff1c}
+#phCam .bot{padding:30px 14px calc(16px + env(safe-area-inset-bottom))}#phCam .strip{justify-content:safe center;display:flex;gap:6px;overflow-x:auto;margin-bottom:8px;pointer-events:auto;scrollbar-width:none;touch-action:pan-x}#phCam .strip button{flex:none;background:#0008;border-radius:99px;padding:6px 12px;font-size:12px}#phCam .strip button.on{background:#ffd23f;color:#111}#phCam .zoom{margin-bottom:12px}#phCam .top span{display:flex;gap:6px}#phCam .top button{padding:9px 11px}#phCam .row{padding:0 10px}
+@media (orientation:landscape) and (max-height:560px){
+#phone{width:min(600px,calc(100vw - 240px));height:calc(100dvh - 16px);bottom:8px}
+#phone .tools{bottom:auto;top:50%;translate:0 -50%;left:auto;right:100%;flex-direction:column;padding:0 8px 0 0;white-space:nowrap}#phone .tools button{padding:9px 12px}
+#phone .bar{padding:4px 20px 2px}#phClock{font-size:34px;margin-top:0;line-height:1.1}#phDate{font-size:12px}#phRoom{margin-top:6px;padding:4px 12px}#phone .apps{margin:auto 0 6px;padding:8px}#phone .apps span{width:42px;height:42px}#phone header{padding:3px 0}#phQuick{display:none}
+#phCam .top{padding-right:calc(120px + env(safe-area-inset-right));padding-left:calc(14px + env(safe-area-inset-left))}
+#phCam .bot{position:absolute;inset:0;padding:0;background:none}
+#phCam .strips{position:absolute;left:calc(14px + env(safe-area-inset-left));right:calc(120px + env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom))}
+#phCam .row{position:absolute;top:0;bottom:0;right:env(safe-area-inset-right);width:108px;padding:0;flex-direction:column;justify-content:center;gap:28px;background:#0008}}
+</style>
+<style>
+/* الجوال: التصميم الجديد */
+#phone{--k:.74;width:230px;height:470px;left:auto;translate:none;right:calc(112px + env(safe-area-inset-right));scale:var(--k);transform-origin:100% 100%;padding:3px;border-radius:44px;background:linear-gradient(145deg,#d9dce6,#3a3f52 25%,#80869a 60%,#2a2e3d);box-shadow:0 24px 60px #000b,0 0 0 1px #ffffff40}
+#phone .scr{border-width:3px;border-radius:41px}
+#phone .bar{padding:7px 14px 3px;font-size:11px}#phone .bar>span:first-child,#phone .bar .st{width:52px;text-align:center}
+#phone .bar i{width:70px;height:20px;border-radius:99px}
+#phone .bar .st{display:flex;gap:3px;justify-content:center;align-items:center}#phone .bar .st svg{width:12px;height:10px;stroke-width:2.4}#phone .bar .st svg:last-child{width:20px;stroke-width:1.5}
+#phone .wg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+#phone .wg>div{height:96px;border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 6px;background:linear-gradient(135deg,#ffffff40,#ffffff12 45%,#ffffff24);border:1px solid #ffffff38;box-shadow:inset 1px 1px 1px #ffffff70,inset -1px -1px 1px #ffffff30,0 6px 18px #0003;backdrop-filter:blur(14px) saturate(180%);-webkit-backdrop-filter:blur(14px) saturate(180%)}
+#phClock{font-size:38px;font-weight:200;line-height:1.1;margin:0;font-variant-numeric:tabular-nums}#phone[data-font=bold] #phClock{font-weight:900}
+#phDate{font-size:10.5px;margin:0;font-weight:700}#phRoom{margin:0;padding:0;background:none;border:0;font-size:12px;font-weight:800;line-height:1.6}
+#phone .apps{display:grid;grid-template-columns:repeat(4,1fr);margin:16px 0 0;padding:0;background:none;border:0;border-radius:0;backdrop-filter:none;-webkit-backdrop-filter:none}
+#phone .apps.dock{grid-template-columns:repeat(3,1fr);margin:auto -4px 2px;padding:10px 4px;border-radius:30px;background:linear-gradient(135deg,#ffffff40,#ffffff12 45%,#ffffff24);border:1px solid #ffffff38;box-shadow:inset 1px 1px 1px #ffffff70,inset -1px -1px 1px #ffffff30,0 6px 18px #0003;backdrop-filter:blur(14px) saturate(180%);-webkit-backdrop-filter:blur(14px) saturate(180%)}
+#phone .apps button{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10.5px;min-width:0;text-shadow:0 1px 3px #0008}#phone .apps button:active{transform:scale(.88)}
+#phone .dock button{font-size:0;gap:0}
+#phone .apps span{width:46px;height:46px;border-radius:14px;background:linear-gradient(160deg,var(--c));box-shadow:inset 1px 1px 1px #ffffffb0,inset -1px -1px 1px #ffffff50,0 5px 12px #0004}
+#phone .apps span svg{width:27px!important;height:27px!important}
+#phone[data-icons=glass] .apps span{background:#ffffff2e;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#phone[data-glass=tint] :is(.wg>div,.apps.dock,.grp){background:#0a0f24a6}
+#phone section{padding:0 12px}#phone section.app{background:#0b0e18e0;backdrop-filter:blur(26px);-webkit-backdrop-filter:blur(26px)}
+#phone section.app:not(.hidden){animation:phApp .2s ease-out}@keyframes phApp{from{opacity:0;transform:scale(.9)}}
+#phone header{min-height:34px;font-size:17px;padding:4px 0;border:0}#phone header button{border-radius:50%;background:#ffffff1f;display:grid;place-items:center}
+#phone .grp{flex-shrink:0;padding:10px;border-radius:20px;background:#ffffff14;border:1px solid #ffffff1f}#phone .grp>b{display:block;font-size:12px;margin-bottom:7px}
+#phWalls{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:8px}#phone #phWalls button{aspect-ratio:3/4;border-radius:13px;border:2px solid transparent}#phone #phWalls button.on{border-color:#fff;box-shadow:0 0 0 2px #3b82ff}
+#phone .sg{display:flex;gap:3px;padding:3px;border-radius:99px;background:#0006}#phone .sg button{flex:1;padding:7px 2px;border-radius:99px;font-size:11px}#phone .sg button.on{background:#ffffff38;box-shadow:inset 0 1px 0 #ffffff70}
+#phNotes{flex:1;resize:none;border:0;border-radius:18px;padding:12px;background:#ffffff12;color:#fff;font:15px/1.8 Tajawal,sans-serif;font-size:16px;user-select:text;-webkit-user-select:text}
+#phone .row{padding:9px;border-radius:18px}#phone p{font-size:13.5px}#phone p.me{background:#0a84ff;border-end-end-radius:5px}#phone p.them{border-end-start-radius:5px}
+#phone #phHome{height:20px;background:none}#phHome::after{width:96px;height:4px;border:0;border-radius:9px;background:#fffd}
+#phone .tools button{font-size:11.5px;padding:8px 13px}
+#phone .tools button,#phCam .top button,#phCam .zoom button,#phCam .strip button,#phShot button{background:linear-gradient(135deg,#ffffff40,#ffffff12 45%,#ffffff24);border:1px solid #ffffff38;box-shadow:inset 1px 1px 1px #ffffff70,inset -1px -1px 1px #ffffff30,0 6px 18px #0003;backdrop-filter:blur(14px) saturate(180%);-webkit-backdrop-filter:blur(14px) saturate(180%)}
+#phCam button.on,#phCam .strip button.on{background:#ffd23f}#phShot #phSaveBtn{background:#0a84ff}
+body:has(#phone:not(.hidden)) #hud :is(#chatLog,#chatVisibilityBtn){visibility:hidden!important}
+#phone .wg{gap:8px;margin-top:10px}#phone .wg>div{height:86px;border-radius:20px}#phClock{font-size:34px}#phone section{padding:0 9px}
+#phone .apps button{font-size:10px;white-space:nowrap}#phone .dock button{font-size:0}#phone .apps:not(.dock){column-gap:6px}#phone .apps span{width:44px;height:44px}
+#phone .tools{white-space:nowrap;scale:calc(1 / var(--k));transform-origin:50% 100%}
+@media (orientation:landscape) and (max-height:560px){#phone .tools{transform-origin:100% 50%}}
+@media (prefers-reduced-motion:reduce){#phone,#phone section.app{animation:none!important}}
+</style>
+<style>
+#phone header{gap:4px}#phone header b{font-size:14px}#phone header i{flex:1}#phone header button{width:auto;min-width:30px;height:30px;padding:0 7px;border-radius:99px;font-size:12px}#phone header b{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#phNText{flex:1;resize:none;border:0;border-radius:18px;margin:8px 0;padding:12px;background:#ffffff12;color:#fff;font:16px/1.8 Tajawal,sans-serif;user-select:text;-webkit-user-select:text}#phNText.hidden{display:none}
+#phNote:not(.hidden){animation:phDrop .6s cubic-bezier(.2,1.35,.4,1)}@keyframes phDrop{from{transform:translateY(-180%);opacity:0}}
+#phNote::after{content:'✦';color:#ffe28a;font-size:22px;text-shadow:0 0 10px #ffd23f;animation:phTw 1s ease-in-out 3}@keyframes phTw{50%{scale:1.5;rotate:90deg}}
+@media (prefers-reduced-motion:reduce){#phNote,#phNote::after{animation:none!important}}
+</style>
+<style>
+#phone .body{overflow-x:hidden;scrollbar-width:none}#phone .body::-webkit-scrollbar{display:none}
+#phone p{flex-shrink:0;max-width:82%}
+#phone p.pic{position:relative;box-sizing:border-box;width:156px;padding:3px;border-radius:20px}
+#phone p.pic img{display:block;width:100%;height:auto;max-height:none;aspect-ratio:3/4;object-fit:cover;border-radius:17px}
+#phone p.pic time{position:absolute;bottom:8px;left:8px;padding:1px 8px;border-radius:99px;background:#0009;opacity:1}
+#phone p.pic span{position:absolute;inset:0;display:grid;place-items:center;font-weight:800;text-shadow:0 1px 6px #000}
+.phAct,.phSt{flex-shrink:0;align-self:flex-start}.phAct.me,.phSt.me,.phSt.fail{align-self:flex-end}.phAct{display:flex;gap:6px}
+#phone .phAct button{padding:6px 14px;border-radius:99px;background:#ffffff24;font-size:12px}
+.phSt{font-size:10.5px;opacity:.75;margin-top:-3px}.phSt.fail{color:#ff6b7d;opacity:1;font-weight:800}
+#phone header{gap:3px}#phone header #phHAv{width:24px;height:24px;font-size:11px}#phone header b{font-size:13px}#phone header button{font-size:11px;padding:0 5px;min-width:28px;height:28px}
+#phone .grp .me{display:flex;align-items:center;gap:8px}#phone .grp .me button{padding:7px 12px;border-radius:99px;background:#ffffff24;font-size:11px}
+#phShot div{flex-wrap:wrap;justify-content:center;max-width:92vw}
 </style>
 </body>
 </html>
