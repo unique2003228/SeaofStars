@@ -5459,6 +5459,10 @@ body:has(#phone:not(.hidden)) #hud :is(#chatLog,#chatVisibilityBtn){visibility:h
 .frAv{position:relative;width:44px;height:44px;flex-shrink:0;border-radius:50%;display:grid;place-items:center;font-weight:800;background:rgba(140,165,255,.3)}.frAv.on::after{content:'';position:absolute;bottom:0;left:0;width:12px;height:12px;border-radius:50%;background:#62e3ab;border:2px solid #141a48}
 .frNum{min-width:22px;border-radius:11px;background:#ff5c7a;font:800 12px/22px sans-serif;text-align:center}
 .frMsg{max-width:80%;padding:9px 14px;border-radius:18px;background:rgba(255,255,255,.11);align-self:flex-end;overflow-wrap:anywhere}.frMsg.me{align-self:flex-start;background:#5b6fd6}
+.frF{display:flex;flex-direction:column;gap:12px}.frActs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#frPage .frActs button{min-height:44px;padding:8px 4px;font-size:14px;white-space:nowrap}
+@media (orientation:landscape) and (max-height:600px){
+#frPage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"head tabs" "add body" "form form";column-gap:14px;padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+#frPage>*{max-width:none;min-height:0}.frHead{grid-area:head}.frHead:has(+#frTabs[hidden]){grid-column:1/-1}#frTabs{grid-area:tabs}#frAdd{grid-area:add;overflow-y:auto}#frBody{grid-area:body}#frAdd[hidden]+#frBody{grid-column:1/-1}#frPage>form{grid-area:form}}
 </style>
 <script>
 (()=>{
@@ -5466,7 +5470,7 @@ const L=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){retur
 const E=(t,x,c,f)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;if(f)e.onclick=f;return e},row=(c,...k)=>{const e=E('div',null,c);e.append(...k);return e};
 let me=L('cg_fid');if(!me){me=Math.random().toString(36).slice(2,10);W('cg_fid',me)}
 const WAIT=300000,H=L('cg_fhide',{}),Rj=L('cg_frej',{}),D=L('cg_fdeny',{});
-const F=L('cg_friends',{}),M=L('cg_fmsg',{}),U=L('cg_funread',{}),log=L('cg_flog',[]).map(x=>typeof x==='string'?{x,at:0}:x),st={},req={},P='mojtama_ghoom_friends_v1/',name=()=>L('cg_pf')?.name||'لاعب',ok=i=>/^[a-z0-9]{6,12}$/.test(i);
+const F=L('cg_friends',{}),M=L('cg_fmsg',{}),U=L('cg_funread',{}),log=L('cg_flog',[]).map(x=>typeof x==='string'?{x,at:0}:x).slice(0,30),st={},req={},P='mojtama_ghoom_friends_v1/',name=()=>L('cg_pf')?.name||'لاعب',ok=i=>/^[a-z0-9]{6,12}$/.test(i);
 const home=document.querySelector('#scr-title');if(!home||!window.mqtt)return;
 let tab='friends',cur='',seen=L('cg_fseen',0);
 const btn=E('button',null,null,()=>{page.hidden=false;cur='';draw()}),page=row(''),title=E('span',null,'frT'),sub=E('small'),tabs=row(''),addBar=row(''),body=row(''),inp=E('input'),form=E('form',null,'frL'),mi=E('input'),go=E('button','إرسال','pri');
@@ -5477,7 +5481,7 @@ for(const k in TABS){tb[k]=E('button',null,null,()=>{tab=k;draw()});tabs.append(
 inp.placeholder='أدخل كود صديقك';mi.placeholder='اكتب رسالة';mi.maxLength=200;form.append(mi,go);
 addBar.append(row('frL frC',row('frG',E('small','كودك، أرسله لصاحبك'),E('b',me)),E('button','نسخ',null,()=>navigator.clipboard?.writeText(me).then(()=>note('انتسخ الكود',1)))),
  row('frL',inp,E('button','إضافة','pri',()=>{add(inp.value.trim().toLowerCase());inp.value=''})));
-page.append(row('frL',row('frG',title,sub),E('button','رجوع',null,()=>{if(cur){cur='';draw()}else page.hidden=true})),tabs,addBar,body,form);
+page.append(row('frL frHead',row('frG',title,sub),E('button','رجوع',null,()=>{if(cur){cur='';draw()}else page.hidden=true})),tabs,addBar,body,form);
 home.append(btn);document.body.append(page);
 for(const i of [inp,mi])i.onkeydown=i.onkeyup=e=>e.stopPropagation();
 const av=id=>E('span',(F[id]?.name||req[id]).charAt(0),st[id]?.on?'frAv on':'frAv'),status=id=>st[id]?.on?'متصل الآن':'غير متصل';
@@ -5496,7 +5500,7 @@ function draw(){
   for(const id of Object.keys(F).sort((a,b)=>!!st[b]?.on-!!st[a]?.on)){
    const del=E('button','حذف',null,()=>{if(del.textContent==='حذف'){del.textContent='تأكيد الحذف؟';return}drop(id)});
    const hide=E('button',H[id]?'إظهار اتصالي':'إخفاء اتصالي',null,()=>{if(H[id]){delete H[id];hi(id)}else{H[id]=1;send(id,'bye')}W('cg_fhide',H);draw()});
-   body.append(row('frC',row('frL',av(id),row('frG',E('b',F[id].name),E('small',status(id)+(H[id]?' • مخفي عنه':'')))),row('frL',E('button','مراسلة','pri',()=>open(id)),hide,del)))}
+   body.append(row('frC frF',row('frL',av(id),row('frG',E('b',F[id].name),E('small',status(id)+(H[id]?' • مخفي عنه':'')))),row('frActs',E('button','مراسلة','pri',()=>open(id)),hide,del)))}
   empty('ما عندك أصدقاء للحين. أرسل كودك أو أضف كود صاحبك.')}
  else if(tab==='msgs'){
   const last=id=>M[id].at(-1);
@@ -5509,7 +5513,7 @@ const c=mqtt.connect('wss://broker.emqx.io:8084/mqtt',{keepalive:30});
 const send=(id,k,t)=>c.connected&&c.publish(P+'m/'+id,JSON.stringify({from:me,n:name(),k,t,g:F[id]?.at&&Date.now()-F[id].at}),{qos:k==='hi'?0:1});
 const hi=id=>{if(!H[id])send(id,'hi')},beat=()=>Object.keys(F).forEach(hi);
 function drop(id){delete F[id];delete U[id];W('cg_friends',F);W('cg_funread',U);draw()}
-function note(x,tmp){const t=E('div',x,'toast');document.querySelector('#toasts').append(t);setTimeout(()=>t.remove(),3500);if(!tmp){log.unshift({x,at:Date.now()});log.length=Math.min(log.length,50);W('cg_flog',log);draw()}}
+function note(x,tmp){const t=E('div',x,'toast');document.querySelector('#toasts').append(t);setTimeout(()=>t.remove(),3500);if(!tmp){log.unshift({x,at:Date.now()});log.length=Math.min(log.length,30);W('cg_flog',log);draw()}}
 function add(id,n){if(!ok(id)||id===me)return note('الكود غير صحيح',1);const w=WAIT-(Date.now()-(D[id]||0));if(w>0)return note('رفض طلبك، جرّب بعد '+Math.ceil(w/60000)+' دقيقة',1);delete D[id];delete Rj[id];W('cg_frej',Rj);F[id]=F[id]||{name:n||id,at:Date.now()};delete req[id];W('cg_friends',F);hi(id);draw()}
 function rename(id,n){const f=F[id];n=String(n||'').slice(0,20);if(!n||n===f.name)return;const old=f.name;f.name=n;W('cg_friends',F);if(old!==id)note(`صديقك "${old}" غيّر اسمه إلى "${n}"`)}
 function keep(id,m){(M[id]=M[id]||[]).push(m);M[id]=M[id].slice(-100);W('cg_fmsg',M);if(!m.me&&(page.hidden||cur!==id)){U[id]=(U[id]||0)+1;W('cg_funread',U);note('رسالة من '+F[id].name,1)}draw()}
