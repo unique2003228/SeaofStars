@@ -484,13 +484,13 @@ button{transition:scale .15s,filter .15s}button:active{scale:.9;filter:brightnes
 <style>
 #holdBtn{position:absolute;right:calc(max(23px,env(safe-area-inset-right)) + 14px);bottom:calc(214px + env(safe-area-inset-bottom));width:48px;height:48px;padding:11px;box-sizing:border-box;border-radius:50%;border:0;color:#fff;background:radial-gradient(circle at 30% 25%,#7886f2,#4a45c0 60%,#2b2178);box-shadow:0 4px 0 rgba(20,20,70,.75),0 8px 18px rgba(0,0,0,.35);pointer-events:auto;cursor:pointer;z-index:31}
 #holdBtn svg{width:100%;height:100%;display:block}#holdBtn:active{transform:scale(.92)}#holdBtn.cool{opacity:.45}
-#holdAsk{position:absolute;left:50%;top:calc(104px + env(safe-area-inset-top));transform:translateX(-50%);width:max-content;max-width:min(250px,80vw);padding:10px 16px 12px;border-radius:18px;border:1px solid #5a93ff;background:#07103ff2;box-shadow:0 10px 26px rgba(0,0,0,.4);color:#fff;text-align:center;font:700 13px Tajawal,sans-serif;pointer-events:auto;z-index:60}
-#holdAsk p{margin:0 0 9px;overflow-wrap:anywhere}#holdAsk div{display:flex;justify-content:center;gap:22px}
-#holdAsk button{width:42px;height:42px;padding:10px;box-sizing:border-box;border-radius:50%;border:0;color:#fff;cursor:pointer}
-#holdAsk svg{width:100%;height:100%;display:block;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
-#holdYes{background:#1f9d68}#holdNo{background:#c2425a}
-@media(orientation:landscape){#holdAsk{top:calc(56px + env(safe-area-inset-top))}}
-#holdBtn.hidden,#holdAsk.hidden{display:none!important}
+:is(#holdAsk,#frAsk){position:absolute;left:50%;top:calc(104px + env(safe-area-inset-top));transform:translateX(-50%);width:max-content;max-width:min(250px,80vw);padding:10px 16px 12px;border-radius:18px;border:1px solid #5a93ff;background:#07103ff2;box-shadow:0 10px 26px rgba(0,0,0,.4);color:#fff;text-align:center;font:700 13px Tajawal,sans-serif;pointer-events:auto;z-index:60}
+:is(#holdAsk,#frAsk) p{margin:0 0 9px;overflow-wrap:anywhere}:is(#holdAsk,#frAsk) div{display:flex;justify-content:center;gap:22px}
+:is(#holdAsk,#frAsk) button{width:42px;height:42px;padding:10px;box-sizing:border-box;border-radius:50%;border:0;color:#fff;cursor:pointer}
+:is(#holdAsk,#frAsk) svg{width:100%;height:100%;display:block;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+#holdYes,#frYes{background:#1f9d68}#holdNo,#frNo{background:#c2425a}
+@media(orientation:landscape){:is(#holdAsk,#frAsk){top:calc(56px + env(safe-area-inset-top))}}
+#holdBtn.hidden,:is(#holdAsk,#frAsk).hidden{display:none!important}
 </style>
 </head>
 <body>
@@ -3257,6 +3257,9 @@ function hostData(conn,d){
     if(!Avatars.has(conn.pid))addAvatar(conn.pid,conn.pf,conn.deviceId);
     applyState(conn.pid,d.x,d.y,d.z,d.ry,d.m,d.h||null,d.q,d.hp,d.hr,d.hx);
     broadcast({...d,id:conn.pid},conn);
+  }else if(d.t==='fr'){
+    if(!conn.pid||!Net.conns.includes(conn))return;
+    if(d.to==='host')frGame(conn.pid,d);else safeSend(Net.conns.find(c=>c&&c.open&&c.pid===d.to),{...d,from:conn.pid});
   }else if(d.t==='hold'){
     if(!conn.pid||!Net.conns.includes(conn))return;
     if(d.to==='host'){onHold(conn.pid,d.a,d.s);return;}
@@ -3420,6 +3423,7 @@ function handleUnexpectedHostLoss(){
 }
 
 function guestData(d){
+  if(d?.t==='fr'){if(d.to===Net.myId)frGame(d.from,d);return;}
   if(d?.t==='hold'){if(d.to===Net.myId)onHold(d.from,d.a,d.s);return;}
   if(handleVrmPacket(Net.hostConn,d,false))return;
   // The host relays another guest's character request over this main connection.
@@ -3742,6 +3746,11 @@ function holdSetBlocked(v){
 }
 const holdAv=id=>Avatars.get(id);
 const holdName=id=>holdAv(id)?.pf?.name||'لاعب';
+const frPend=new Set(),frSent=new Map();
+function frSend(to,o){safeSend(Net.mode==='host'?Net.conns.find(c=>c.pid===to):Net.hostConn,{t:'fr',...o,from:Net.myId,to});}
+function frGame(from,d){const R=window.FR;if(!R||!/^[a-z0-9]{6,12}$/.test(d.code))return;const n=String(Avatars.get(from)?.pf?.name||'لاعب').slice(0,20);
+ if(d.a==='req')R.request(d.code,n,y=>frSend(from,{a:y?'yes':'no',code:R.me}));
+ else if(frPend.delete(from)){if(d.a==='yes'){R.add(d.code,n);R.say(n+' قبل إضافتك');}else{R.deny(d.code);R.say(n+' رفض طلبك');}}}
 function holdSend(to,a,s=0){
   const p={t:'hold',a,from:Net.myId,to,s};
   if(Net.mode==='host')safeSend(Net.conns.find(c=>c.pid===to),p);
@@ -4239,6 +4248,7 @@ function renderPlayersList(){
       }
       const voiceBtn=document.createElement('button');voiceBtn.classList.toggle('active',localMutedVoice.has(r.id));voiceBtn.textContent=localMutedVoice.has(r.id)?'إلغاء كتم الصوت':'كتم الصوت';voiceBtn.onclick=()=>{if(localMutedVoice.has(r.id))localMutedVoice.delete(r.id);else localMutedVoice.add(r.id);updateSpatialVoice();renderPlayersList();};actions.append(voiceBtn);
       const chatBtn=document.createElement('button');chatBtn.classList.toggle('active',localMutedChat.has(r.id));chatBtn.textContent=localMutedChat.has(r.id)?'إظهار الدردشة':'كتم الدردشة';chatBtn.onclick=()=>{if(localMutedChat.has(r.id))localMutedChat.delete(r.id);else localMutedChat.add(r.id);renderPlayersList();};actions.append(chatBtn);
+      const fb=document.createElement('button');const left=300000-(Date.now()-(frSent.get(r.id)||0));fb.disabled=left>0;fb.textContent=left>0?'أعد بعد '+Math.ceil(left/60000)+' د':'إضافة';fb.onclick=()=>{if(!window.FR)return;frPend.add(r.id);frSend(r.id,{a:'req',code:window.FR.me});frSent.set(r.id,Date.now());renderPlayersList();};actions.prepend(fb);
       row.append(actions);
     }else{
       const actions=document.createElement('div');actions.className='playerActions';
@@ -5219,7 +5229,7 @@ const show=n=>{secs.forEach((e,i)=>e.hidden=ids[i]!==n);[...nav.children].forEac
 <style id="glassTheme">
 :root{--g:rgba(255,255,255,.07);--line:rgba(255,255,255,.2);--gold:#e9cf94;--ink:#f7f2e8;--shine:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -12px 24px rgba(255,255,255,.04),0 10px 30px rgba(0,0,0,.3);--blur:blur(14px) saturate(160%)}
 /* زجاج موحد */
-html body :is(.btn,.card,.modal .card,.chip,.hudIconBtn,#btnPause,#chatToggle,#micBtn,#jumpBtn,#runBtn,#emoteBtn,#holdBtn,#holdAsk,#emotePanel,#emoteBar,#emoteBar button,#chatBar,#chatLog,#chatVisibilityBtn,.toast,#vrmBadge,#serverCountdown,.seg button,.qRow button,.playerRow button){background:linear-gradient(150deg,rgba(255,255,255,.14),var(--g) 45%,rgba(10,14,34,.34))!important;border:1px solid var(--line)!important;box-shadow:var(--shine)!important;backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);color:var(--ink)!important;text-shadow:none}
+html body :is(.btn,.card,.modal .card,.chip,.hudIconBtn,#btnPause,#chatToggle,#micBtn,#jumpBtn,#runBtn,#emoteBtn,#holdBtn,:is(#holdAsk,#frAsk),#emotePanel,#emoteBar,#emoteBar button,#chatBar,#chatLog,#chatVisibilityBtn,.toast,#vrmBadge,#serverCountdown,.seg button,.qRow button,.playerRow button){background:linear-gradient(150deg,rgba(255,255,255,.14),var(--g) 45%,rgba(10,14,34,.34))!important;border:1px solid var(--line)!important;box-shadow:var(--shine)!important;backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);color:var(--ink)!important;text-shadow:none}
 html body :is(.btn,.seg button,.qRow button,.playerRow button){font-family:Tajawal,sans-serif!important;font-weight:800;letter-spacing:0;border-radius:14px!important}
 html body .btn{font-size:clamp(14px,2.6vh,17px)!important}
 /* المختار والأساسي: ذهبي */
@@ -5228,8 +5238,8 @@ html body .btn.danger{border-color:rgba(255,138,160,.6)!important;background:lin
 html body :is(.btn,#jumpBtn,#runBtn,#emoteBtn,#holdBtn,.hudIconBtn,#btnPause):active{transform:scale(.93)!important}
 html body :is(#jumpBtn,#runBtn,#emoteBtn,#holdBtn){border-radius:50%!important;border-color:rgba(233,207,148,.6)!important}
 html body .hudIconBtn.on{border-color:#8ff0c0!important}html body .hudIconBtn.muted{border-color:#ff8aa0!important}
-html body #holdYes{background:rgba(52,211,153,.3)!important;border:1px solid #8ff0c0!important}
-html body #holdNo{background:rgba(244,100,130,.3)!important;border:1px solid #ff9db0!important}
+html body #holdYes,#frYes{background:rgba(52,211,153,.3)!important;border:1px solid #8ff0c0!important}
+html body #holdNo,#frNo{background:rgba(244,100,130,.3)!important;border:1px solid #ff9db0!important}
 /* الأنالوق */
 html body #joyBase{background:radial-gradient(circle,transparent 46%,rgba(255,255,255,.05) 47%,rgba(255,255,255,.13))!important;border:1.5px solid rgba(233,207,148,.65)!important;box-shadow:inset 0 0 22px rgba(255,255,255,.14),0 0 24px rgba(233,207,148,.18),0 12px 30px rgba(0,0,0,.3)!important;backdrop-filter:blur(8px) saturate(150%)}
 #joyBase::before{content:"";position:absolute;inset:16%;border-radius:50%;border:1px solid rgba(255,255,255,.18)}
@@ -5433,7 +5443,7 @@ body:has(#phone:not(.hidden)) #hud :is(#chatLog,#chatVisibilityBtn){visibility:h
 #phShot div{flex-wrap:wrap;justify-content:center;max-width:92vw}
 </style>
 <style>body.ulow *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}</style>
-<style>#toasts{z-index:95!important}
+<style>#frAsk{position:fixed!important;z-index:96!important}.frMsg button{display:block;margin-top:6px}#toasts{z-index:95!important}
 #frBtn{position:absolute;z-index:7;top:calc(10px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));width:46px;height:46px;padding:0;border-radius:50%;display:grid;place-items:center}
 #frBtn:not([data-n=""])::after{content:attr(data-n);position:absolute;top:-3px;right:-3px;min-width:18px;border-radius:9px;background:#ff5c7a;font:800 11px/18px sans-serif}
 #frPage{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;gap:12px;padding:calc(12px + env(safe-area-inset-top)) 14px calc(12px + env(safe-area-inset-bottom));background:radial-gradient(circle at 50% 0,#1d276b,#0a0e30 55%,#05071c);color:#eef1ff;direction:rtl;text-align:right;font-size:15px}
@@ -5455,6 +5465,7 @@ body:has(#phone:not(.hidden)) #hud :is(#chatLog,#chatVisibilityBtn){visibility:h
 const L=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},W=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const E=(t,x,c,f)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;if(f)e.onclick=f;return e},row=(c,...k)=>{const e=E('div',null,c);e.append(...k);return e};
 let me=L('cg_fid');if(!me){me=Math.random().toString(36).slice(2,10);W('cg_fid',me)}
+const WAIT=300000,H=L('cg_fhide',{}),Rj=L('cg_frej',{}),D=L('cg_fdeny',{});
 const F=L('cg_friends',{}),M=L('cg_fmsg',{}),U=L('cg_funread',{}),log=L('cg_flog',[]).map(x=>typeof x==='string'?{x,at:0}:x),st={},req={},P='mojtama_ghoom_friends_v1/',name=()=>L('cg_pf')?.name||'لاعب',ok=i=>/^[a-z0-9]{6,12}$/.test(i);
 const home=document.querySelector('#scr-title');if(!home||!window.mqtt)return;
 let tab='friends',cur='',seen=L('cg_fseen',0);
@@ -5479,12 +5490,13 @@ function draw(){
  title.textContent=cur?F[cur].name:'الأصدقاء';sub.textContent=cur?status(cur):'';
  tabs.hidden=!!cur;addBar.hidden=!!cur||tab!=='friends';form.hidden=!cur;body.textContent='';
  for(const k in TABS){tb[k].textContent=TABS[k]+(n[k]?' ('+n[k]+')':'');tb[k].className=k===tab?'sel':''}
- if(cur){for(const m of M[cur]||[])body.append(E('div',m.t,m.me?'frMsg me':'frMsg'));empty('ما فيه رسائل للحين');mi.disabled=go.disabled=!st[cur]?.on;mi.placeholder=st[cur]?.on?'اكتب رسالة':'صديقك غير متصل';if(end)body.scrollTop=body.scrollHeight;return}
+ if(cur){for(const m of M[cur]||[]){const e=E('div',m.t,m.me?'frMsg me':'frMsg',()=>{if(e.lastElementChild)return e.lastElementChild.remove();e.append(E('button','حذف',null,ev=>{ev.stopPropagation();M[cur].splice(M[cur].indexOf(m),1);W('cg_fmsg',M);draw()}))});body.append(e)}empty('ما فيه رسائل للحين');mi.disabled=go.disabled=!st[cur]?.on||!!H[cur];mi.placeholder=H[cur]?'أنت مخفي عنه':st[cur]?.on?'اكتب رسالة':'صديقك غير متصل';if(end)body.scrollTop=body.scrollHeight;return}
  if(tab==='friends'){
-  for(const id in req)body.append(row('frL frC',av(id),row('frG',E('b',req[id]),E('small','يبي يضيفك')),E('button','قبول','pri',()=>add(id,req[id]))));
+  for(const id in req)body.append(row('frL frC',av(id),row('frG',E('b',req[id]),E('small','يرغب بإضافتك')),E('button','✓','pri',()=>add(id,req[id])),E('button','✗',null,()=>{Rj[id]=Date.now();W('cg_frej',Rj);delete req[id];send(id,'no');draw()})));
   for(const id of Object.keys(F).sort((a,b)=>!!st[b]?.on-!!st[a]?.on)){
-   const del=E('button','✕',null,()=>{if(del.textContent==='✕'){del.textContent='حذف؟';return}delete F[id];delete U[id];W('cg_friends',F);W('cg_funread',U);c.unsubscribe(P+'p/'+id);draw()});
-   body.append(row('frL frC',av(id),row('frG',E('b',F[id].name),E('small',status(id))),E('button','مراسلة','pri',()=>open(id)),del))}
+   const del=E('button','حذف',null,()=>{if(del.textContent==='حذف'){del.textContent='تأكيد الحذف؟';return}drop(id)});
+   const hide=E('button',H[id]?'إظهار اتصالي':'إخفاء اتصالي',null,()=>{if(H[id]){delete H[id];hi(id)}else{H[id]=1;send(id,'bye')}W('cg_fhide',H);draw()});
+   body.append(row('frC',row('frL',av(id),row('frG',E('b',F[id].name),E('small',status(id)+(H[id]?' • مخفي عنه':'')))),row('frL',E('button','مراسلة','pri',()=>open(id)),hide,del)))}
   empty('ما عندك أصدقاء للحين. أرسل كودك أو أضف كود صاحبك.')}
  else if(tab==='msgs'){
   const last=id=>M[id].at(-1);
@@ -5493,23 +5505,30 @@ function draw(){
   empty('ما فيه رسائل. ابدأ من قائمة أصدقائك.')}
  else{for(const x of log)body.append(row('frL frC',row('frG',E('b',x.x),E('small',x.at?new Date(x.at).toLocaleString('ar-SA-u-ca-gregory-nu-latn',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):''))));empty('ما فيه إشعارات')}
 }
-const c=mqtt.connect('wss://broker.emqx.io:8084/mqtt',{keepalive:30,will:{topic:P+'p/'+me,payload:'{"on":0}',qos:1,retain:true}});
-const beat=()=>c.connected&&c.publish(P+'p/'+me,JSON.stringify({on:1,n:name()}),{qos:1,retain:true});
-const send=(id,k,t)=>c.publish(P+'m/'+id,JSON.stringify({from:me,n:name(),k,t}),{qos:1});
+const c=mqtt.connect('wss://broker.emqx.io:8084/mqtt',{keepalive:30});
+const send=(id,k,t)=>c.connected&&c.publish(P+'m/'+id,JSON.stringify({from:me,n:name(),k,t,g:F[id]?.at&&Date.now()-F[id].at}),{qos:k==='hi'?0:1});
+const hi=id=>{if(!H[id])send(id,'hi')},beat=()=>Object.keys(F).forEach(hi);
+function drop(id){delete F[id];delete U[id];W('cg_friends',F);W('cg_funread',U);draw()}
 function note(x,tmp){const t=E('div',x,'toast');document.querySelector('#toasts').append(t);setTimeout(()=>t.remove(),3500);if(!tmp){log.unshift({x,at:Date.now()});log.length=Math.min(log.length,50);W('cg_flog',log);draw()}}
-function add(id,n){if(!ok(id)||id===me)return note('الكود غير صحيح',1);F[id]=F[id]||{name:n||id};delete req[id];W('cg_friends',F);c.subscribe(P+'p/'+id);send(id,'add');draw()}
+function add(id,n){if(!ok(id)||id===me)return note('الكود غير صحيح',1);const w=WAIT-(Date.now()-(D[id]||0));if(w>0)return note('رفض طلبك، جرّب بعد '+Math.ceil(w/60000)+' دقيقة',1);delete D[id];delete Rj[id];W('cg_frej',Rj);F[id]=F[id]||{name:n||id,at:Date.now()};delete req[id];W('cg_friends',F);hi(id);draw()}
 function rename(id,n){const f=F[id];n=String(n||'').slice(0,20);if(!n||n===f.name)return;const old=f.name;f.name=n;W('cg_friends',F);if(old!==id)note(`صديقك "${old}" غيّر اسمه إلى "${n}"`)}
 function keep(id,m){(M[id]=M[id]||[]).push(m);M[id]=M[id].slice(-100);W('cg_fmsg',M);if(!m.me&&(page.hidden||cur!==id)){U[id]=(U[id]||0)+1;W('cg_funread',U);note('رسالة من '+F[id].name,1)}draw()}
-form.onsubmit=e=>{e.preventDefault();const t=mi.value.trim();if(!t||!F[cur]||!st[cur]?.on)return;send(cur,'msg',t);mi.value='';keep(cur,{me:1,t,at:Date.now()})};
-c.on('connect',()=>{c.subscribe(P+'m/'+me);for(const id in F)c.subscribe(P+'p/'+id);beat()});
-c.on('message',(tp,raw)=>{let d;try{d=JSON.parse(raw)}catch(e){return}if(!d)return;
- if(tp.startsWith(P+'p/')){const id=tp.slice(P.length+2);if(!F[id])return;rename(id,d.n);const was=st[id]?.on;st[id]={on:!!d.on,at:Date.now()};if(d.on&&!was){note(`صديقك "${F[id].name}" متصل`);send(id,'add')}draw();return}
- if(!ok(d.from))return;const n=String(d.n||'لاعب').slice(0,20);
- if(!F[d.from]){if(!req[d.from])note(n+' أضافك',1);req[d.from]=n;draw();return}
- rename(d.from,n);if(d.k==='msg'&&d.t)keep(d.from,{t:String(d.t).slice(0,200),at:Date.now()})});
-setInterval(()=>{beat();for(const id in st)if(Date.now()-st[id].at>90000)st[id].on=false;draw()},20000);draw();
+form.onsubmit=e=>{e.preventDefault();const t=mi.value.trim();if(!t||!F[cur]||!st[cur]?.on||H[cur])return;send(cur,'msg',t);mi.value='';keep(cur,{me:1,t,at:Date.now()})};
+c.on('connect',()=>{c.publish(P+'p/'+me,'',{retain:true});c.subscribe(P+'m/'+me,beat)});
+c.on('message',(tp,raw)=>{let d;try{d=JSON.parse(raw)}catch(e){return}if(!d||!ok(d.from))return;const id=d.from,n=String(d.n||'لاعب').slice(0,20);
+ if(d.k==='no'){if(F[id]){D[id]=Date.now();W('cg_fdeny',D);drop(id);note(n+' رفض طلبك')}return}
+ if(!F[id]){if(d.k==='bye')return;if(Rj[id]&&!(d.g>=0&&Date.now()-d.g>=Rj[id]+WAIT-5000)){send(id,'no');return}delete D[id];W('cg_fdeny',D);if(!req[id]){note(n+' يرغب بإضافتك',1);req[id]=n;draw()}return}
+ rename(id,n);
+ if(d.k==='bye'){if(st[id])st[id].on=false;draw();return}
+ const was=st[id]?.on;st[id]={on:true,at:Date.now()};if(!was){note(`صديقك "${F[id].name}" متصل`);hi(id);draw()}
+ if(d.k==='msg'&&d.t&&!H[id])keep(id,{t:String(d.t).slice(0,200),at:Date.now()})});
+setInterval(()=>{beat();let x;for(const id in st)if(st[id].on&&Date.now()-st[id].at>75000){st[id].on=false;x=1}if(x)draw()},20000);draw();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)beat()});addEventListener('pageshow',beat);
-addEventListener('pagehide',()=>c.connected&&c.publish(P+'p/'+me,'{"on":0}',{qos:1,retain:true}));
+addEventListener('pagehide',()=>{for(const id in F)if(!H[id])send(id,'bye')});
+const ask=row('hidden'),q=E('p'),yes=E('button','✓'),no=E('button','✗');ask.id='frAsk';yes.id='frYes';no.id='frNo';ask.append(q,row('',yes,no));document.body.append(ask);
+window.FR={me,add:(id,n)=>{delete D[id];add(id,n)},say:x=>note(x,1),deny:id=>{D[id]=Date.now();W('cg_fdeny',D)},request(id,n,done){if(F[id])return done(true);if(Date.now()-(Rj[id]||0)<WAIT)return done(false);
+ q.textContent=n+' يرغب بإضافتك';ask.className='';
+ yes.onclick=()=>{ask.className='hidden';delete D[id];add(id,n);done(true)};no.onclick=()=>{ask.className='hidden';Rj[id]=Date.now();W('cg_frej',Rj);done(false)}}};
 })();
 </script>
 </body>
