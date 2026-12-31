@@ -1115,6 +1115,8 @@ r_disco(b){const S=Math.sin,q=S(b*Math.PI/2),h=Math.abs(S(b*Math.PI)),i=Math.flo
   if(i===1){const a=ph=>[[.4,-.7,.55],[-.55,S(b*TAU+ph)*.5,.5+Math.cos(b*TAU+ph)*.25],[0,-1,0]];return{L:a(0),R:a(Math.PI),x:q*.13,sp:[0,q*.25,0],kn:.1+h*.15};}
   if(i===2){const c=.15+h*.45,a=o=>[[.45+o,.1,.55],[-c+o,.8,.55],[-1,0,0]];return{L:a(q*.3),R:a(-q*.3),x:q*.12,ls:up(q)*.45,rs:up(-q)*.45,kn:.08};}
   return b%8<4?{...both(A_OUT),spin:(b%4)/4*TAU,kn:.15}:{R:point,L:A_WAIST,x:.1,ls:.3,sp:[-.1,-.2,-.1],hd:[-.2,0,0]};}};
+EM.v_one=['نصر',3.5,'M9 12L7 4.5a1.5 1.5 0 0 1 2.900-.800L11.500 10l1.600-6.300a1.500 1.500 0 0 1 2.900.800L14.500 12c2-.800 3.800.200 3.500 2.200l-.800 4C16.500 21 14.500 22 12 22c-3.500 0-6-2-6-5.500v-3c0-2 2-2.500 3-1.500s2.500 1.500 5 0',{happy:1}];
+EM.v_two=['نصرين',4,'M4 3l2 7M10 3L8 10M3.500 12a3.500 3.500 0 0 0 7 0v-2h-7zM14 3l2 7M20 3l-2 7M13.500 12a3.500 3.500 0 0 0 7 0v-2h-7zM7 15.500V21M17 15.500V21',{happy:1,aa:.3}];
 const icon=m=>`<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${EM[m][2]}"/></svg>`;
 function emoteSprite(m){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
 x.fillStyle='rgba(20,30,70,.95)';x.strokeStyle='#5a93ff';x.lineWidth=5;x.beginPath();x.arc(64,64,58,0,7);x.fill();x.stroke();
@@ -1132,6 +1134,8 @@ const r=[qu,qu.clone().invert().multiply(ql)];if(Hd)r.push(ql.clone().invert().m
 function emotePose(m,t){const S=Math.sin,A=Math.abs,s=S(t*6.28),both=a=>({L:a,R:a});
 if(DANCE[m])return DANCE[m](t*EM[m][4]/60);
 switch(m){
+case'v_one':{const w=S(t*5)*.06;return{R:[[.6,-.75,.3],[-.45+w,.85,.35],[0,0,1]],L:A_WAIST,x:.035,sp:[0,-.08,-.07],hd:[0,.06,.16+w]};}
+case'v_two':{const w=S(t*5),a=[[.7,-.55,.45],[-.05,1,.3],[0,0,1]];return{...both(a),y:A(w)*.035,kn:A(w)*.1,x:S(t*2.5)*.03,sp:[0,0,S(t*2.5)*.07],hd:[-.05,0,S(t*2.5)*.15]};}
 case'wave':return{R:[[.9,-.25,.3],[.15+S(t*9)*.38,1,.2],[0,0,1]],hd:[0,0,.08]};
 case'salute':return{R:[[1,0,.2],[-.75,.65,.15],[0,-.7,.7]],sp:[-.04,0,0]};
 case'laugh':return{L:REST,R:[[.35,-.9,.15],[-.55,-.2,.8],[0,0,-1]],sp:[S(t*15)*.03-.05,0,0],hd:[S(t*15)*.04-.22,0,S(t*3)*.08]};
@@ -1161,7 +1165,7 @@ case'd_ardah':{const q=S(t*3.14);return{R:[[.65,.15,.6],[.05,1,.25+q*.25],[-1,0,
 // ===== الأصابع والوقفات =====
 // وضعية اليد: [إبهام,سبابة,وسطى,بنصر,خنصر,تباعد] ثني 0..1
 const HP={relax:[.18,.16,.28,.4,.5,.1],open:[-.1,0,.02,.04,.08,1],flat:[.25,0,0,0,0,0],fist:[.75,1,1,1,1,0],point:[.7,0,.95,1,1,0],peace:[.8,0,0,1,1,1],grip:[.55,.75,.85,.92,1,0],heart:[0,.5,.52,.55,.58,0,1],chin:[.1,.08,.7,.85,.95,0],soft:[.1,.08,.35,.22,.12,.5],thumb:[-.3,1,1,1,1,0]};
-const EMH={wave:['relax','open',.12],salute:['relax','flat'],laugh:['relax','relax'],happy:['open','open'],surprised:['open','open'],angry:['fist','fist'],sad:['relax','relax'],love:['heart','heart'],think:['relax','chin'],clap:['flat','flat'],bow:['relax','heart'],
+const EMH={v_one:['relax','peace'],v_two:['peace','peace'],wave:['relax','open',.12],salute:['relax','flat'],laugh:['relax','relax'],happy:['open','open'],surprised:['open','open'],angry:['fist','fist'],sad:['relax','relax'],love:['heart','heart'],think:['relax','chin'],clap:['flat','flat'],bow:['relax','heart'],
 d_pump:['fist','fist'],d_disco:['fist','point'],d_wave:['soft','soft',.35],d_robot:['flat','flat'],d_spin:['open','open',.15],d_clapside:['flat','flat'],d_roll:['fist','fist'],d_swim:['flat','flat',.08],d_egypt:['flat','flat'],d_twist:['grip','grip',.15],d_kick:['open','open'],d_ardah:['relax','grip']};
 function handPose(m,t){
   const b=m&&EM[m]?.[4]?t*EM[m][4]/60:t*2,i=Math.floor(b/8)%4,odd=Math.floor(b)%2;let e=EMH[m];
@@ -1369,11 +1373,7 @@ class VRMRig{
     if(B.hips&&pose.hipsY!==undefined)B.hips.position.y+=(pose.hipsY-B.hips.position.y)*k;
     this.applyEmote(dt,now);
     this.applyFingers(dt);
-    if(this.bike!=null){const set=(b,x,z=0)=>{if(b)b.rotation.set(x,0,z);};
-      for(const [n,d,p] of[['left','L',0],['right','R',Math.PI]]){const c=Math.cos(this.bike+p),h=1.15+.3*c,kn=1.45+.5*c;
-        set(B[n+'UpperLeg'],Sg['hip'+d]*h);set(B[n+'LowerLeg'],Sg['knee'+d]*kn);set(B[n+'Foot'],Sg['foot'+d]*(kn-h-.25));
-        set(B[n+'UpperArm'],Sg['fwd'+d]*.85,Sg['hang'+d]*1.2);set(B[n+'LowerArm'],Sg['fwd'+d]*.2);}
-      set(B.spine,.28*Sg.pitch);set(B.head,-.22*Sg.pitch);if(B.hips)B.hips.position.y=this.hipsBaseY;}
+    this.rideBike();
     try{const em=this.vrm.expressionManager;
       if(em){
         const setE=(n,v)=>{try{
@@ -1403,6 +1403,41 @@ class VRMRig{
     const sm=this.vrm.springBoneManager,still=S.st.q==='ulow';if(still!==!!this.still){this.still=still;sm?.reset?.();}
     if(still)this.vrm.springBoneManager=null;try{this.vrm.update(Math.min(dt,1/30));}finally{this.vrm.springBoneManager=sm;}
     placeProp(this);}
+  rideBike(){const B=this.bones,bk=this.bike,hips=B.hips;
+    if(!bk||!hips){if(this.hipsRest){hips.position.copy(this.hipsRest);this.hipsRest=null;}return;}
+    this.hipsRest||=new THREE.Vector3(hips.position.x,this.hipsBaseY,hips.position.z);
+    this.pivot.position.set(0,0,0);this.pivot.rotation.y=0;
+    const legs=['left','right'],Q=()=>new THREE.Quaternion(),wp=b=>b.getWorldPosition(new THREE.Vector3());
+    for(const n of legs)for(const k of['UpperLeg','LowerLeg','Foot'])B[n+k]?.rotation.set(0,0,0);
+    hips.position.copy(this.hipsRest);B.spine?.rotation.set(0,0,0);
+    this.root.updateWorldMatrix(true,true);bk.updateWorldMatrix(true,true);
+    const bq=bk.getWorldQuaternion(Q()),dir=(x,y,z)=>new THREE.Vector3(x,y,z).applyQuaternion(bq).normalize();
+    const at=(x,y,z)=>bk.localToWorld(new THREE.Vector3(x,y,z)),local=v=>bk.worldToLocal(v.clone());
+    const turn=(b,d)=>{const w=b.getWorldQuaternion(Q()),pw=b.parent.getWorldQuaternion(Q());b.quaternion.copy(pw.invert().multiply(d.multiply(w)));b.updateWorldMatrix(false,true);};
+    // مفصلين: كتف/ورك ثم كوع/ركبة ثم الطرف على الهدف
+    const ik=(u,l,e,T,pole)=>{if(!u||!l||!e)return;const A=wp(u),a=A.distanceTo(wp(l)),b=wp(l).distanceTo(wp(e)),v=T.clone().sub(A);
+      const d=clamp(v.length(),Math.abs(a-b)+.001,(a+b)*.999);v.normalize();
+      const side=pole.clone().addScaledVector(v,-pole.dot(v)).normalize(),c=clamp((a*a+d*d-b*b)/(2*a*d),-1,1);
+      const K=A.clone().addScaledVector(v,a*c).addScaledVector(side,a*Math.sqrt(1-c*c));
+      turn(u,Q().setFromUnitVectors(wp(l).sub(A).normalize(),K.clone().sub(A).normalize()));
+      const L=wp(l);turn(l,Q().setFromUnitVectors(wp(e).sub(L).normalize(),T.clone().sub(L).normalize()));};
+    const P=bk.userData,leg=wp(B.leftUpperLeg).distanceTo(wp(B.leftLowerLeg))+wp(B.leftLowerLeg).distanceTo(wp(B.leftFoot)),ankle=leg*.11;
+    // الحوض على الكرسي (وينزل شوي لو الرجول قصيرة)
+    const drop=wp(hips).y-wp(B.leftUpperLeg).y,seat=Math.min(.67,.15+ankle+leg*.95);
+    hips.position.copy(hips.parent.worldToLocal(at(0,seat+drop,-.12)));hips.updateWorldMatrix(false,true);
+    if(B.spine)turn(B.spine,Q().setFromAxisAngle(dir(1,0,0),.38));
+    if(B.head){B.head.rotation.set(0,0,0);B.head.updateWorldMatrix(false,true);}
+    const flat=hips.parent.getWorldQuaternion(Q());
+    for(const n of legs){const s=local(wp(B[n+'UpperLeg'])).x>0?1:-1,a=P.a;
+      ik(B[n+'UpperLeg'],B[n+'LowerLeg'],B[n+'Foot'],at(s*.095,.24+s*.09*Math.cos(a)+ankle,-.04+s*.09*Math.sin(a)-.035),dir(s*.08,.25,1));
+      const f=B[n+'Foot'];if(f){f.quaternion.copy(f.parent.getWorldQuaternion(Q()).invert().multiply(flat));}}
+    if(this.gesture&&performance.now()<this.gEnd)return;
+    for(const n of legs){const u=B[n+'UpperArm'],l=B[n+'LowerArm'],e=B[n+'Hand'];if(!u||!l||!e)continue;
+      const s=local(wp(u)).x>0?1:-1;e.rotation.set(0,0,0);
+      ik(u,l,e,at(s*.15,.755,.14),dir(s*.7,-1,-.3));
+      const rest=e.position.clone().normalize().applyQuaternion(flat),hand=Q().setFromUnitVectors(rest,dir(0,-.25,1)).multiply(flat);
+      e.quaternion.copy(e.parent.getWorldQuaternion(Q()).invert().multiply(hand));}
+    this.hand=['grip','grip'];this.handAmp=0;}
   applyFingers(dt){const k=1-Math.exp(-dt*14),f=this.flip,h=this.hand||['relax','relax'],amp=this.handAmp||0;
     this.fingers.forEach((hand,n)=>{const side=n?-1:1,want=handValues(h[n],amp,this.bt,n),v=this.hv[n];
       for(let i=0;i<7;i++)v[i]=(v[i]||0)+((want[i]||0)-(v[i]||0))*k;
@@ -2201,7 +2236,7 @@ function skRemote(a,sk){
   if(!Array.isArray(sk)){if(a.board)scene.remove(a.board);return;}
   const t=+sk[6]||0;if(a.board&&a.boardT!==t){scene.remove(a.board);a.board=null;}
   a.boardT=t;a.board||=t?bkMake():skMake();skPaint(a.board,+sk[5]||0);skPlace(a.board,+sk[0]||0,+sk[1]||0,+sk[2]||0,+sk[3]||0);
-  if(sk[4]&&t){a.target.y+=bkLift(r);a.mode='idle';if(r)r.bike=a.board.userData.a;}
+  if(sk[4]&&t){a.target.y+=bkLift(r);a.mode='idle';if(r)r.bike=a.board;}
   else if(sk[4]){a.target.y+=.13;a.tYaw+=Math.PI/2;a.mode='idle';}}
 const SkV={raf:0,drag:null,yaw:.9};
 function skClock(x){x=Math.floor(x);const d=n=>String(n).padStart(2,'0');return Math.floor(x/3600)+':'+d(Math.floor(x/60)%60)+':'+d(x%60);}
@@ -2209,7 +2244,7 @@ function skSpin(){
   if(!(Ph.open&&Ph.view==='sk')){SkV.raf=0;return;}
   SkV.raf=requestAnimationFrame(skSpin);
   if(SkV.drag===null)SkV.yaw+=.008;
-  SkV.model.rotation.y=SkV.yaw;SkV.model.userData.wheels.forEach(w=>w.rotation.x+=.05);SkV.r.render(SkV.scene,SkV.cam);}
+  for(const m of[SkV.model,SkV.bike]){m.rotation.y=SkV.yaw;m.userData.wheels.forEach(w=>w.rotation.x+=.05);}SkV.r.render(SkV.scene,SkV.cam);}
 function skView(){
   if(SkV.raf||!Ph.open||Ph.view!=='sk')return;
   const c=$('#sk3d'),w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;
@@ -2217,26 +2252,31 @@ function skView(){
     SkV.r.setPixelRatio(Math.min(devicePixelRatio,2));
     SkV.scene=new THREE.Scene();SkV.scene.add(new THREE.HemisphereLight(0xffffff,0x334488,2.6));
     for(const [x,z,n] of[[1,1,3],[-1.5,-1,2]]){const l=new THREE.DirectionalLight(0xffffff,n);l.position.set(x,1.6,z);SkV.scene.add(l);}
-    SkV.model=skMake();SkV.model.position.y=-.07;SkV.scene.add(SkV.model);
+    SkV.model=skMake();SkV.model.position.y=-.07;SkV.bike=bkMake();SkV.bike.scale.setScalar(.72);SkV.bike.position.y=-.29;SkV.model.visible=Sk.tab!=='bk';SkV.bike.visible=Sk.tab==='bk';SkV.scene.add(SkV.model,SkV.bike);skPaint(SkV.model,Sk.col);skPaint(SkV.bike,Sk.col);
     SkV.cam=new THREE.PerspectiveCamera(30,1,.05,10);SkV.cam.position.set(0,.75,1.3);SkV.cam.lookAt(0,0,0);
     c.onpointerdown=e=>{SkV.drag=e.clientX;c.setPointerCapture(e.pointerId);};
     c.onpointermove=e=>{if(SkV.drag===null)return;SkV.yaw+=(e.clientX-SkV.drag)*.012;SkV.drag=e.clientX;};
     c.onpointerup=c.onpointercancel=()=>{SkV.drag=null;};}
   SkV.r.setSize(w,h,false);SkV.cam.aspect=w/h;SkV.cam.updateProjectionMatrix();skSpin();}
 function skColor(i){Sk.col=i;try{localStorage.setItem('cg_skcol',i);}catch(e){}
-  for(const m of[Sk.mesh,SkV.model])if(m)skPaint(m,i);skUI();}
+  for(const m of[...Object.values(Sk.meshes||{}),SkV.model,SkV.bike])if(m)skPaint(m,i);skUI();}
+function skPage(t){if((Sk.tab||'sk')===t)return;Sk.tab=t;skUI();
+  $('#phV_sk .body').animate?.([{opacity:0,transform:`translateX(${t==='bk'?-40:40}px)`},{opacity:1,transform:'none'}],{duration:220,easing:'ease-out'});}
 function skUI(){
   const card=$('#phPlay'),app=$('#phV_sk'),b=$('#skBtn');if(!card||!app||!b)return;
-  const done=Sk.sec>=SK_NEED,ok=skOk(),pct=Math.min(100,Sk.sec/SK_NEED*100);
-  card.style.setProperty('--p',pct);app.style.setProperty('--p',pct);
+  const bk=Sk.tab==='bk',need=bk?BK_NEED:SK_NEED,done=Sk.sec>=need,ok=bk?bkOk():skOk(),pct=Math.min(100,Sk.sec/need*100),mine=(Sk.type||'sk')===(bk?'bk':'sk');
+  card.style.setProperty('--p',Math.min(100,Sk.sec/SK_NEED*100));app.style.setProperty('--p',pct);
   app.style.setProperty('--c','#'+SK_COL[Sk.col][1].toString(16).padStart(6,'0'));
   $('#phPlayT').textContent=$('#skTime').textContent=skClock(Sk.sec);
   $('#skPct').textContent=Math.floor(pct)+'٪';
-  $('#skLeft').textContent=done?'مفتوح':fmtTime(SK_NEED-Sk.sec+59);
-  $('#skState').textContent=!ok?'مقفل':Sk.ride?'أنت راكبه':Sk.show?'ظاهر قدامك':'جاهز';
+  $('#skLeft').textContent=done?'مفتوح':fmtTime(need-Sk.sec+59);
+  $('#skState').textContent=!ok?'مقفل':Sk.ride&&mine?'أنت راكبه':Sk.show&&mine?'ظاهر قدامك':'جاهز';
   [...$('#skCols').children].forEach((x,i)=>x.classList.toggle('on',i===Sk.col));
-  b.disabled=!ok;b.textContent=!ok?'ينفتح بعد ١٠ ساعات':Sk.show&&Sk.type!=='bk'?'إخفاء الكاستر بورد':'إظهار الكاستر بورد';
-  const k=$('#bkBtn');if(k){k.disabled=!bkOk();k.textContent=!bkOk()?'🔒 الدراجة بعد ٢٤ ساعة (باقي '+fmtTime(BK_NEED-Sk.sec+59)+')':Sk.show&&Sk.type==='bk'?'إخفاء الدراجة':'🚲 إظهار الدراجة الهوائية';}
+  const what=bk?'الدراجة':'الكاستر بورد';
+  b.disabled=!ok;b.textContent=!ok?'تنفتح بعد '+(bk?'٢٤':'١٠')+' ساعات':(Sk.show&&mine?'إخفاء ':'إظهار ')+what;
+  $('#skName').textContent=bk?'الدراجة الهوائية':'كاستر بورد X1';$('#skGoal').textContent='الوصول لـ'+(bk?'٢٤ ساعة':'١٠ ساعات');
+  document.querySelectorAll('#skTabs button').forEach(x=>x.classList.toggle('on',(x.dataset.t==='bk')===bk));
+  if(SkV.model){SkV.model.visible=!bk;SkV.bike.visible=bk;}
   skView();}
 // ===== AFK =====
 const AFK={t:Date.now(),warned:false};
@@ -2360,7 +2400,8 @@ function afkTag(a,v){
   if(was<BK_NEED&&Sk.sec>=BK_NEED)toast('مبروك! كملت ٢٤ ساعة وجتك الدراجة الهوائية، تلقاها في تطبيق سكوتر');
   if(was<SK_NEED&&Sk.sec>=SK_NEED)toast('مبروك! كملت ١٠ ساعات وجاك كاستر بورد كهربائي، تلقاه في تطبيق سكوتر');
   skUI();},1000);}
-queueMicrotask(()=>{$('#phAppSk').onclick=()=>{phGo('sk');skUI();};$('#skBtn').onclick=()=>skToggle('sk');$('#bkBtn').onclick=()=>skToggle('bk');window.skColor=skColor;});
+queueMicrotask(()=>{$('#phAppSk').onclick=()=>{phGo('sk');skUI();};$('#skBtn').onclick=()=>skToggle(Sk.tab||'sk');document.querySelectorAll('#skTabs button').forEach(b=>b.onclick=()=>skPage(b.dataset.t));
+{const el=$('#phV_sk');let x=null;el.addEventListener('pointerdown',e=>{x=e.target.closest('canvas,button')?null:e.clientX;});el.addEventListener('pointerup',e=>{if(x!==null&&Math.abs(e.clientX-x)>50)skPage(Sk.tab==='bk'?'sk':'bk');x=null;});}window.skColor=skColor;});
 
 const clock=new THREE.Clock();
 const SHADOW_OFF=new THREE.Vector3(20,40,-20);
@@ -4493,7 +4534,7 @@ for(const o of obstacles){const dx=player.pos.x-o.x,dz=player.pos.z-o.z,d=Math.h
   if(localMgr){
     localMgr.root.position.copy(player.pos);
     localMgr.root.rotation.y=player.yaw+(Sk.ride&&!bk?Math.PI/2:0);if(Sk.ride)localMgr.root.position.y+=bk?bkLift(localMgr.current):.13;
-    if(localMgr.current)localMgr.current.bike=bk?Sk.mesh.userData.a:null;
+    if(localMgr.current)localMgr.current.bike=bk?Sk.mesh:null;
     localMgr.setMode(player.mode,player.v);
     localMgr.setFaceTracking(camOn&&faceTarget.active?faceTarget:null);
     {const r=camYaw+Math.PI-player.yaw,rel=Math.atan2(Math.sin(r),Math.cos(r)),a=Math.abs(rel);if(a>2)player.back=true;else if(a<1.75)player.back=false;
@@ -5807,6 +5848,7 @@ html body #hud:has(#emotePanel:not(.hidden)) :is(#joyZone,#joyBase,#jumpBtn,#run
 .skTop{display:flex;justify-content:space-between;align-items:center;font-size:14px}
 .skTop em{font-style:normal;font-size:11px;padding:3px 10px;border-radius:9px;background:var(--c);color:#06101c;font-weight:800}
 #sk3d{width:100%;height:185px;display:block;touch-action:none;cursor:grab}
+#skTabs{display:flex;gap:6px}#phone #skTabs button{flex:1;padding:9px;border:0;border-radius:14px;background:#141b30;color:#a9b4d0;font-weight:800;font-size:12px}#phone #skTabs button.on{background:var(--c);color:#06101c}
 #skCols{display:flex;justify-content:center;gap:12px}
 #phone #skCols button{width:26px;height:26px;padding:0;border-radius:50%;background:var(--s);border:3px solid #10162a}
 #phone #skCols button.on{outline:2px solid #fff}
@@ -5826,11 +5868,12 @@ html body #hud:has(#emotePanel:not(.hidden)) :is(#joyZone,#joyBase,#jumpBtn,#run
 <section id="phV_home"><div class="wg"><div><div id="phClock"></div><div id="phDate"></div></div><div><div id="phRoom"></div></div></div><div id="phPlay"><span>وقت لعبك</span><b id="phPlayT">0:00:00</b><i></i></div><div class="apps"><button id="phAppSet"><span style="--c:#aab2c5,#495066"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="7.5" stroke-dasharray="3 2.9" stroke-width="3"/></svg></span>الإعدادات</button><button id="phAppNote"><span style="--c:#ffe27a,#f0a020"><svg viewBox="0 0 24 24"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h3"/></svg></span>الملاحظات</button><button id="phAppSk"><span style="--c:#5ee7ff,#2846b8"><svg viewBox="0 0 24 24"><ellipse cx="7" cy="12" rx="5" ry="3.5"/><ellipse cx="17" cy="12" rx="5" ry="3.5"/><path d="M6 19h2M16 19h2"/></svg></span>سكوتر</button><button id="phAppFr"><span style="--c:#7ee8a2,#1f8f6a"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></span>أصدقائي</button></div><div class="apps dock"><button id="phAppCam"><span style="--c:#8b93a8,#232838"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>الكاميرا</button><button id="phAppMsg"><span style="--c:#6cf09a,#12a857"><svg viewBox="0 0 24 24"><path d="M12 4c5 0 9 3 9 7s-4 7-9 7c-1 0-2 0-3-.4L4 20l1.500-4C4 15 3 13 3 11c0-4 4-7 9-7z"/></svg></span>الرسائل</button><button id="phAppGal"><span style="--c:#ff9a8b,#8b5cf6"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M4 18l6-5 4 3 3-3 4 4"/></svg></span>الصور</button></div></section>
 <section id="phV_set" class="app hidden"><header><b>الإعدادات</b></header><div class="body"><div class="grp"><b>الخلفية</b><div id="phWalls"></div><div class="sg"><button id="phBgFile">صورة من جهازك</button><button id="phBgShot">آخر سيلفي</button></div><input type="file" id="phBgIn" accept="image/*" hidden></div><div class="grp"><b>صورتي الشخصية</b><div class="me"><span id="phMyAva" class="av"></span><button id="phAvaPick">من صوري</button><button id="phAvaDel">إزالة</button></div></div><div class="grp"><b>الإشعارات</b><div class="sg"><button data-k="noti" data-v="on">تشغيل</button><button data-k="noti" data-v="off">إيقاف</button></div></div><div class="grp"><b>حجم الجوال</b><div class="sg"><button data-k="size" data-v="s">صغير</button><button data-k="size" data-v="m">وسط</button><button data-k="size" data-v="l">كبير</button></div></div><div class="grp"><b>الزجاج</b><div class="sg"><button data-k="glass" data-v="clear">شفاف</button><button data-k="glass" data-v="tint">مظلل</button></div></div><div class="grp"><b>الأيقونات</b><div class="sg"><button data-k="icons" data-v="color">ملونة</button><button data-k="icons" data-v="glass">زجاجية</button></div></div><div class="grp"><b>خط الساعة</b><div class="sg"><button data-k="font" data-v="thin">رفيع</button><button data-k="font" data-v="bold">عريض</button></div></div></div></section>
 <section id="phV_sk" class="app hidden"><header><b>سكوتر</b></header><div class="body">
-<div class="skStage"><div class="skTop"><b>كاستر بورد X1</b><em id="skState"></em></div><canvas id="sk3d" aria-label="مجسم الكاستر بورد، اسحب لتدويره"></canvas>
+<nav id="skTabs"><button data-t="sk">كاستر بورد</button><button data-t="bk">الدراجة</button></nav>
+<div class="skStage"><div class="skTop"><b id="skName">كاستر بورد X1</b><em id="skState"></em></div><canvas id="sk3d" aria-label="مجسم الكاستر بورد، اسحب لتدويره"></canvas>
 <div id="skCols"><button style="--s:#37e0ff" aria-label="سماوي" onclick="window.skColor(0)"></button><button style="--s:#ff4d6d" aria-label="أحمر" onclick="window.skColor(1)"></button><button style="--s:#52ff9a" aria-label="أخضر" onclick="window.skColor(2)"></button><button style="--s:#c879ff" aria-label="بنفسجي" onclick="window.skColor(3)"></button></div></div>
 <div class="skStats"><div><b>19</b><span>كم/س</span></div><div><b id="skTime">0:00:00</b><span>وقت لعبك</span></div></div>
-<div class="skProg"><div><span>الوصول لـ١٠ ساعات</span><b id="skPct"></b></div><i></i><span>الباقي: <b id="skLeft"></b></span></div>
-<button id="skBtn"></button><button id="bkBtn"></button></div></section>
+<div class="skProg"><div><span id="skGoal">الوصول لـ١٠ ساعات</span><b id="skPct"></b></div><i></i><span>الباقي: <b id="skLeft"></b></span></div>
+<button id="skBtn"></button></div></section>
 <section id="phV_notes" class="app hidden"><header><button id="phNBack">‹</button><b>الملاحظات</b><i></i><button id="phNDel">حذف</button><button id="phNNew">+ جديدة</button></header><div id="phNList" class="body"></div><textarea id="phNText" class="hidden" placeholder="اكتب ملاحظتك.."></textarea></section>
 <section id="phV_list" class="app hidden"><header><b>الرسائل الخاصة</b></header><div id="phPeople" class="body"></div></section>
 <section id="phV_chat" class="app hidden"><header><button id="phBack" aria-label="رجوع"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><b id="phName"></b><i></i><button id="phDel">حذف</button><button id="phBlock">حظر</button></header><div id="phBubbles" class="body"></div><div id="phPick" class="hidden"></div><form id="phForm"><button type="button" id="phAttach" aria-label="إرسال صورة"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button><input id="phInput" maxlength="200" placeholder="رسالة" autocomplete="off" enterkeyhint="send"><button aria-label="إرسال"><svg viewBox="0 0 24 24"><path d="M20 4L3 11l7 3 3 7zM10 14l10-10"/></svg></button></form></section>
