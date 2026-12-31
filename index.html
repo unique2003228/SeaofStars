@@ -648,7 +648,7 @@ button{transition:scale .15s,filter .15s}button:active{scale:.9;filter:brightnes
     <section class="settingsGroup">
       <div class="settingsHeading"><b>جودة الرسوم</b><small>اختر مستوى التفاصيل والأداء</small></div>
       <div class="qRow">
-        <button data-q="low">منخفض</button><button data-q="med">متوسط</button><button data-q="high">عالي</button><button data-q="ultra">فائق</button><button data-q="cinema">سينمائي</button>
+        <button data-q="ulow">ضعيف جداً</button><button data-q="low">منخفض</button><button data-q="med">متوسط</button><button data-q="high">عالي</button><button data-q="ultra">فائق</button><button data-q="cinema">سينمائي</button>
       </div>
     </section>
     <section class="settingsGroup">
@@ -1388,7 +1388,8 @@ class VRMRig{
         if(this._ex.blink===undefined)setE('blink',0);
         if(this._ex.blink&&!(F&&!M)){setE('blink',both*open);setE('blinkLeft',0);setE('blinkRight',0);}
         else{setE('blink',0);setE('blinkLeft',clamp(both+L,0,1)*open);setE('blinkRight',clamp(both+R,0,1)*open);}}}catch(e){}
-    this.vrm.update(Math.min(dt,1/30));
+    const sm=this.vrm.springBoneManager,still=S.st.q==='ulow';if(still!==!!this.still){this.still=still;sm?.reset?.();}
+    if(still)this.vrm.springBoneManager=null;try{this.vrm.update(Math.min(dt,1/30));}finally{this.vrm.springBoneManager=sm;}
     placeProp(this);}
   applyFingers(dt){const k=1-Math.exp(-dt*14),f=this.flip,h=this.hand||['relax','relax'],amp=this.handAmp||0;
     this.fingers.forEach((hand,n)=>{const side=n?-1:1,want=handValues(h[n],amp,this.bt,n),v=this.hv[n];
@@ -2027,6 +2028,7 @@ function lerpTime(dt){
 }
 
 const QUAL={
+  ulow:{dpr:.6,spark:100,sh:1024,fog:240},
   low:{dpr:1.0,spark:200,sh:1024,fog:240},
   med:{dpr:1.5,spark:400,sh:2048,fog:290},
   high:{dpr:1.75,spark:600,sh:2048,fog:340},
@@ -2492,6 +2494,9 @@ for(let i=0;i<18;i++){const a=i*Math.PI/9+.17,x=Math.cos(a)*36,z=CZ+Math.sin(a)*
 add(new THREE.Mesh(post,gold),x,1,z);add(new THREE.Mesh(small,gold),x,2.6,z);add(glow(2.6,0xffc766,.7),x,2.6,z);obstacles.push({x,z,r:.5});}
 const swarm=add(new THREE.Group(),0,0,CZ);
 for(let i=0;i<110;i++){const a=rand(0,6.28),d=rand(14,95),m=add(new THREE.Mesh(small,i%5?mats:gold),Math.cos(a)*d,rand(6,30),Math.sin(a)*d,swarm);m.scale.setScalar(rand(.35,1.2));m.rotation.y=a;}
+if(S.st.q==='ulow'){const join=(list,parent)=>{const sets=new Map();for(const o of list){const k=o.geometry.uuid+o.material.uuid;sets.has(k)||sets.set(k,[]);sets.get(k).push(o);}
+ sets.forEach(a=>{const im=new THREE.InstancedMesh(a[0].geometry,a[0].material,a.length);im.layers.mask=a[0].layers.mask;im.frustumCulled=false;a.forEach((o,i)=>{o.updateMatrix();im.setMatrixAt(i,o.matrix);o.removeFromParent();});parent.add(im);});};
+ join([...swarm.children],swarm);join(g.children.filter(o=>o.isMesh&&o.material===gold&&(o.geometry===post||o.geometry===small)),g);}
 g.userData.anim=dt=>{const t=U.t.value+=dt;sky.position.copy(camera.position);
 core.rotation.y+=dt*.35;rings.forEach((m,i)=>{m.rotation.x+=dt*(.1+i*.07);m.rotation.y+=dt*(.18-i*.05);});
 planets.forEach((q,i)=>{const R=O[i],a=i*2.3+t*12/R**1.2;q.position.set(Math.cos(a)*R,4.2+i%2,CZ+Math.sin(a)*R);});
@@ -2586,6 +2591,7 @@ function drawAuroraStrip(){
 }
 function updateAurora(){
   if(!auroraMesh?.visible)return;
+  if(S.st.q==='ulow'&&AUR.ready&&!AUR.strip){if(AUR.key!==S.st.time){AUR.key=S.st.time;AUR.until=performance.now()+5000;}if(performance.now()>AUR.until)return;}
   do drawAuroraStrip();while(!AUR.ready);
 }
 let auroraMesh=null;
@@ -2630,10 +2636,11 @@ function buildWorld(){obstacles=[];if(skyDome)skyDome.visible=true;
 
 function applyQuality(){if(!renderer)return;const q=Q();
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,q.dpr));
-  if(renderer){renderer.shadowMap.enabled=S.st.q!=='low';}
+  if(renderer){sun.castShadow=S.st.q!=='low'&&S.st.q!=='ulow';document.body.classList.toggle('ulow',S.st.q==='ulow');}
   if(sun.shadow.mapSize.x!==q.sh){sun.shadow.mapSize.set(q.sh,q.sh);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}
   buildWorld();
-  composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(innerWidth,innerHeight);}
+  composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(innerWidth,innerHeight);
+  if(bloomPass)bloomPass.enabled=S.st.q!=='ulow'&&bloomEnabled&&bloomStrengthUser>0;}
 
 function initGame(){
   renderer=new THREE.WebGLRenderer({canvas:$('#game'),antialias:true,powerPreference:'high-performance',alpha:false});
@@ -3888,6 +3895,22 @@ $('#holdYes').addEventListener('click',()=>holdAnswer(true));
 $('#holdNo').addEventListener('click',()=>holdAnswer(false));
 
 const Perf={n:0,t:performance.now(),fps:0,next:0};
+/* Occlusion culling: استعلام من كرت الشاشة لكل لاعب */
+const Occ=new Map();let occGeo=null,occMat=null;
+function occMake(){occGeo||=new THREE.BoxGeometry(1.5,2.4,1.5);occMat||=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false,transparent:true});
+ const gl=renderer.getContext(),o={mesh:new THREE.Mesh(occGeo,occMat),q:gl.createQuery(),on:false,wait:false,hid:false};o.mesh.renderOrder=999;o.mesh.raycast=()=>{};
+ o.mesh.onBeforeRender=()=>{if(!o.wait&&!o.on){gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE,o.q);o.on=true;}};
+ o.mesh.onAfterRender=()=>{if(o.on){gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE);o.on=false;o.wait=true;}};scene.add(o.mesh);return o;}
+function occUpdate(a,dt,id){const gl=renderer.getContext();
+ if(S.st.q==='ulow'){if(a.occHid){a.mgr.root.visible=true;a.occHid=false;}Occ.get(id)?.mesh.removeFromParent();a.lag=(a.lag||0)+dt;
+  if(camera.position.distanceTo(a.mgr.root.position)>8&&(a.skip=((a.skip||0)+1)%3))return;a.mgr.update(Math.min(a.lag,.2));a.lag=0;return;}
+ if(!gl.createQuery)return a.mgr.update(dt);
+ let o=Occ.get(id);if(!o)Occ.set(id,o=occMake());const r=a.mgr.root;if(!o.mesh.parent)scene.add(o.mesh);o.mesh.position.copy(r.position);o.mesh.position.y+=1.1;
+ if(o.wait&&gl.getQueryParameter(o.q,gl.QUERY_RESULT_AVAILABLE)){o.hid=!gl.getQueryParameter(o.q,gl.QUERY_RESULT);o.wait=false;}
+ const hide=o.hid&&camera.position.distanceTo(o.mesh.position)>4;
+ if(hide&&r.visible){r.visible=false;a.occHid=true;}else if(!hide&&a.occHid){r.visible=true;a.occHid=false;}
+ if(!a.occHid)a.mgr.update(dt);}
+function occClean(){Occ.forEach((o,id)=>{if(!Avatars.has(id)){scene.remove(o.mesh);renderer.getContext().deleteQuery(o.q);Occ.delete(id);}});}
 function drawPerf(){const a=[];if(S.st.showFps!==false)a.push('FPS '+(Perf.fps||'—'));
   const c=$('#perfChip');c.textContent=a.join(' · ');c.style.display=a.length?'':'none';}
 drawPerf();
@@ -3920,13 +3943,14 @@ function applyMotionBlur(){
 }
 function loop(t){
   requestAnimationFrame(loop);
-  if(t<Perf.next-Math.min(4,500/(S.st.fps||120)))return;
-  Perf.next=Math.max(Perf.next+1000/(S.st.fps||120),t);
+  const cap=S.st.q==='ulow'?Math.min(30,S.st.fps||120):S.st.fps||120;
+  if(t<Perf.next-Math.min(4,500/cap))return;
+  Perf.next=Math.max(Perf.next+1000/cap,t);
   Perf.n++;
   const dt=Math.min(clock.getDelta(),.067);
   if(gameActive){
     updateGame(dt);
-    applyDof();applyMotionBlur();updateAurora();if(!propsWarm&&gameActive)warmProps();composer.render();
+    applyDof();applyMotionBlur();updateAurora();if(!propsWarm&&gameActive)warmProps();if(S.st.q==='ulow')composer.passes.forEach((p,i)=>p.enabled=i===0||(p===vignettePass&&vignetteEnabled&&vignetteStrengthUser>0));composer.render();
   }
   if(pvRenderer&&!$('#scr-profile').classList.contains('hidden')){
     if(pvMgr){pvMgr.root.rotation.y+=dt*.5;pvMgr.setMode('idle');pvMgr.update(dt);}
@@ -4018,7 +4042,8 @@ for(const o of obstacles){const dx=player.pos.x-o.x,dz=player.pos.z-o.z,d=Math.h
     a.speed=lerp(a.speed||1.4,clamp(spd2,.4,4.4),.15);
     a.mgr.setMode(a.mode,clamp(spd2,.4,3.6));
     holdAvatar(id,a);
-    a.mgr.update(dt);});
+    occUpdate(a,dt,id);});
+  occClean();
   updateBubbles(dt);layoutHeads();
   if(typeof updateSpatialVoice==='function')updateSpatialVoice();
   if(worldBoundary)worldBoundary.userData.updateNear(player.pos);
@@ -4585,6 +4610,8 @@ function openSettings(){
 document.querySelectorAll('#fpsRow [data-fps]').forEach(b=>{b.onclick=()=>{S.st.fps=+b.dataset.fps;S.saveSt();AudioSys.click();openSettings();};});
 $('#auroraToggle').onchange=e=>{S.st.aurora=e.target.checked;S.saveSt();if(auroraMesh)auroraMesh.visible=e.target.checked;};
 $('#mbToggle').onchange=e=>{S.st.mblur=e.target.checked;S.saveSt();};
+if(S.st.lite!==undefined){if(S.st.lite)S.st.q='ulow';delete S.st.lite;S.saveSt();}
+document.body.classList.toggle('ulow',S.st.q==='ulow');
 $('#fpsToggle').onchange=e=>{S.st.showFps=e.target.checked;S.saveSt();drawPerf();};
 document.querySelectorAll('#modalSettings [data-q]').forEach(b=>{
   b.onclick=()=>{S.st.q=b.dataset.q;S.saveSt();AudioSys.click();applyQuality();openSettings();toast('تم تغيير الجودة');};});
@@ -5402,5 +5429,6 @@ body:has(#phone:not(.hidden)) #hud :is(#chatLog,#chatVisibilityBtn){visibility:h
 #phone .grp .me{display:flex;align-items:center;gap:8px}#phone .grp .me button{padding:7px 12px;border-radius:99px;background:#ffffff24;font-size:11px}
 #phShot div{flex-wrap:wrap;justify-content:center;max-width:92vw}
 </style>
+<style>body.ulow *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}</style>
 </body>
 </html>
