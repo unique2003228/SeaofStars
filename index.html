@@ -1745,7 +1745,7 @@ class RigManager{
   dispose(){this._disposed=true;this._upgradeToken++;try{this.current.dispose();}catch(e){}}
 }
 
-function nameTag(name){
+function nameTag(name,king){
   const RES=3,fs=24,H=46,star=13,side=44;
   const c=document.createElement('canvas');let x=c.getContext('2d');
   const font=`700 ${fs}px "IBM Plex Sans Arabic", Tajawal, sans-serif`;x.font=font;
@@ -1755,9 +1755,10 @@ function nameTag(name){
   x.lineWidth=1.4;x.strokeStyle='rgba(255,255,255,.8)';x.stroke();
   // النجمة في مساحة خاصة على اليمين، بدون خلفية
   const cx=W-side/2-3,cy=H/2,w=star*.72,k=star*.11;
+  if(king){x.save();x.translate(cx-16,cy-14);x.scale(.68,.68);const g=x.createLinearGradient(0,0,0,40);g.addColorStop(0,'#fff3b0');g.addColorStop(.55,'#ffc02e');g.addColorStop(1,'#c77d00');const P=new Path2D('M5 30L2 9l13 10L24 3l9 16 13-10-3 21zM5 33h38v7H5z');x.shadowColor='#ffb300';x.shadowBlur=9;x.fillStyle=g;x.fill(P);x.shadowBlur=0;x.strokeStyle='#6b4300';x.lineWidth=1.5;x.stroke(P);x.fillStyle='#e0245e';x.beginPath();x.arc(24,24,3.5,0,7);x.fill();x.restore();}else{
   x.beginPath();x.moveTo(cx,cy-star);x.quadraticCurveTo(cx+k,cy-k,cx+w,cy);x.quadraticCurveTo(cx+k,cy+k,cx,cy+star);
   x.quadraticCurveTo(cx-k,cy+k,cx-w,cy);x.quadraticCurveTo(cx-k,cy-k,cx,cy-star);
-  x.shadowColor='#4d93ff';x.shadowBlur=8;x.fillStyle='#fff';x.fill();
+  x.shadowColor='#4d93ff';x.shadowBlur=8;x.fillStyle='#fff';x.fill();}
   // الاسم في منتصف الإطار تماماً
   x.font=font;x.textAlign='center';x.textBaseline='alphabetic';x.direction='rtl';
   const m=x.measureText(name),y=H/2+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2;
@@ -1766,7 +1767,7 @@ function nameTag(name){
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthTest:false}));sp.layers.set(1);
   sp.scale.set(W/185,H/185,1);sp.renderOrder=50;return sp;}
 document.fonts?.load('700 24px "IBM Plex Sans Arabic"','ابجد Abc').catch(()=>{});
-function addTag(mgr,name){const tag=nameTag(name);tag.position.y=mgr.height+0.28;mgr.root.add(tag);}
+function addTag(mgr,name){const tag=nameTag(name,mgr===localMgr?!!window.ACC?.owner:!!window.ACC?.ownerFid&&mgr.pf?.fc===window.ACC.ownerFid);tag.position.y=mgr.height+0.28;mgr.root.add(tag);}
 
 function bubbleSprite(text){
   const RES=3,fs=19,lh=26,padX=18,padY=12,maxW=210;
@@ -2058,7 +2059,7 @@ let jumpQueued=false,jumpQAt=-9;
 
 // ===== وقت اللعب + الكاستر بورد الكهربائي =====
 const SK_NEED=36000;
-const SK_TEST=true; // للتجربة: خلها false عشان يرجع شرط الـ١٠ ساعات
+const SK_TEST=false; // للتجربة: خلها false عشان يرجع شرط الـ١٠ ساعات
 const Sk={sec:0,show:false,ride:false,armed:true,mesh:null};
 try{Sk.sec=+localStorage.getItem('cg_playsec')||0;}catch(e){}
 function fmtTime(s){const m=Math.floor((+s||0)/60);return Math.floor(m/60)+' س '+(m%60)+' د';}
@@ -2095,7 +2096,7 @@ function skMake(){
 function skPlace(m,x,y,z,yaw){if(m.parent!==scene)scene.add(m);const d=Math.hypot(x-m.position.x,z-m.position.z);
   if(d<1)m.userData.wheels.forEach(w=>w.rotation.x+=d/.057);m.position.set(x,y,z);m.rotation.y=yaw;}
 function skToggle(){
-  if(!SK_TEST&&Sk.sec<SK_NEED)return;
+  if(!skOk())return;
   if(Sk.show){Sk.show=Sk.ride=false;if(Sk.mesh)scene.remove(Sk.mesh);}
   else{const q=player.pos.clone();q.x+=Math.sin(player.yaw)*1.4;q.z+=Math.cos(player.yaw)*1.4;clampToWorldHex(q,1.35);
     Sk.mesh||=skMake();skPlace(Sk.mesh,q.x,groundAt(q.x,q.z,q.y),q.z,player.yaw);Sk.show=true;Sk.armed=true;}
@@ -2139,7 +2140,7 @@ function skColor(i){Sk.col=i;try{localStorage.setItem('cg_skcol',i);}catch(e){}
   for(const m of[Sk.mesh,SkV.model])if(m)skPaint(m,i);skUI();}
 function skUI(){
   const card=$('#phPlay'),app=$('#phV_sk'),b=$('#skBtn');if(!card||!app||!b)return;
-  const done=Sk.sec>=SK_NEED,ok=SK_TEST||done,pct=Math.min(100,Sk.sec/SK_NEED*100);
+  const done=Sk.sec>=SK_NEED,ok=skOk(),pct=Math.min(100,Sk.sec/SK_NEED*100);
   card.style.setProperty('--p',pct);app.style.setProperty('--p',pct);
   app.style.setProperty('--c','#'+SK_COL[Sk.col][1].toString(16).padStart(6,'0'));
   $('#phPlayT').textContent=$('#skTime').textContent=skClock(Sk.sec);
@@ -2151,6 +2152,42 @@ function skUI(){
   skView();}
 // ===== AFK =====
 const AFK={t:Date.now(),warned:false};
+function skOk(){return SK_TEST||Sk.sec>=SK_NEED||Sk.gift||!!window.ACC?.owner;}
+// ===== أوامر المالك والشاشة =====
+let ghost=false;const OM={chat:false,mic:false},TV={d:null,key:''};
+window.GAME={
+  kick(t){if(gameActive){leaveWorld();toast(t);}},
+  mute(chat,mic){if(OM.chat&&!chat)chatBlocked=false;if(OM.mic&&!mic)applyVoiceRestriction(DEVICE_ID,true);OM.chat=chat;OM.mic=mic;},
+  gift(v){if(v&&!Sk.gift)toast('المالك أهداك الكاستر بورد');Sk.gift=v;if(!skOk()&&Sk.show){Sk.show=Sk.ride=false;scene.remove(Sk.mesh);}skUI();},
+  ghost(){ghost=!ghost;return ghost;},
+  players:()=>[...Avatars.values()].map(a=>a.pf?.un).filter(Boolean),
+  spot(d){return gameActive?{x:player.pos.x+Math.sin(player.yaw)*d,z:player.pos.z+Math.cos(player.yaw)*d,ry:player.yaw+Math.PI}:null;},
+  tv(d){TV.d=d?.on&&/^[\w-]{11}$/.test(d.v)?d:null;}};
+setInterval(()=>{if(TV.d&&renderer&&camera)tvInit();if(OM.chat)chatBlocked=true;if(OM.mic&&!voiceBlocked)applyVoiceRestriction(DEVICE_ID,false);},2000);
+async function tvInit(){
+  if(TV.busy)return;TV.busy=true;
+  const {CSS3DRenderer,CSS3DObject}=await import('three/addons/renderers/CSS3DRenderer.js');
+  const css=new CSS3DRenderer(),sc=new THREE.Scene(),f=document.createElement('iframe');
+  f.style.cssText='width:640px;height:360px;border:0;background:#000';f.allow='autoplay; encrypted-media';f.referrerPolicy='strict-origin-when-cross-origin';
+  const o=new CSS3DObject(f);f.style.pointerEvents='none';f.style.backfaceVisibility='hidden';sc.add(o);
+  css.domElement.style.cssText='position:fixed;inset:0;pointer-events:none;overflow:hidden';renderer.domElement.after(css.domElement);
+  const body=new THREE.Mesh(new THREE.BoxGeometry(1,1,.08),new THREE.MeshStandardMaterial({color:0x0a0c14,metalness:.6,roughness:.3}));
+  const snd=document.createElement('button');snd.textContent='تشغيل صوت الشاشة';
+  snd.style.cssText='position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:30;padding:7px 14px;border-radius:20px;border:1px solid #5a93ff;background:#07103fcc;color:#fff';
+  let on=false;const cmd=fn=>f.contentWindow?.postMessage(JSON.stringify({event:'command',func:fn,args:''}),'*');
+  snd.onclick=()=>{on=!on;cmd(on?'unMute':'mute');cmd('playVideo');snd.textContent=on?'كتم صوت الشاشة':'تشغيل صوت الشاشة';};
+  document.body.append(snd);
+  (function frame(){requestAnimationFrame(frame);
+    const d=gameActive?TV.d:null,key=d?d.v+d.at:'';
+    if(key!==TV.key){TV.key=key;on=false;snd.textContent='تشغيل صوت الشاشة';
+      f.src=d?`https://www.youtube.com/embed/${d.v}?autoplay=1&mute=1&playsinline=1&controls=0&enablejsapi=1&loop=1&playlist=${d.v}&start=${Math.max(0,Math.floor((Date.now()-d.at)/1000))}`:'about:blank';}
+    css.domElement.style.display=snd.style.display=d?'':'none';body.visible=!!d;
+    if(!d)return;
+    const h=d.w*9/16;o.position.set(d.x,d.h+h/2,d.z);o.rotation.y=d.ry;o.scale.setScalar(d.w/640);
+    if(body.parent!==scene)scene.add(body);
+    body.position.set(d.x-Math.sin(d.ry)*.07,o.position.y,d.z-Math.cos(d.ry)*.07);body.rotation.y=d.ry;body.scale.set(d.w*1.05,h*1.09,1);
+    css.setSize(innerWidth,innerHeight);css.render(sc,camera);})();}
+
 window.SkTime={get:()=>Math.floor(Sk.sec),toast,set:v=>{Sk.sec=+v||0;try{localStorage.setItem('cg_playsec',Sk.sec);}catch(e){}skUI();}};
 function afkState(){return document.hidden?2:Date.now()-AFK.t>60000?1:0;}
 function afkSend(){if(!gameActive)return;const st=localState();
@@ -3002,7 +3039,7 @@ const Net={mode:null,peer:null,conns:[],hostConn:null,myId:'host',code:'',cap:4,
   deviceId:DEVICE_ID,bans:new Set(),mutedVoice:new Set(),mutedChat:new Set(),admins:new Set(),roomName:'',shutdownAt:0,
   _hostTransferring:false,_reconnecting:false,_isLeaving:false,_peerRetryCount:0,_transferRoster:null,_joinTimeout:null};
 let voiceBlocked=false;
-const myPf=()=>{if(S.pf&&window.FR)S.pf.fc=window.FR.me;return S.pf;};
+const myPf=()=>{if(S.pf&&window.FR)S.pf.fc=window.FR.me;if(S.pf&&window.ACC)S.pf.un=window.ACC.user;return S.pf;};
 const kickedDevices=new Set();
 let chatBlocked=false;
 const Avatars=new Map();
@@ -3049,7 +3086,7 @@ function handlePeerMeshPacket(conn,d){
   }
   if(d.t==='mic'){const pid=conn.__remotePlayerId;if(d.on)micOff.delete(pid);else micOff.add(pid);}
   else if(d.t==='ty')setTyping(conn.__remotePlayerId,d.on);
-  else if(d.t==='s')applyState(d.id,d.x,d.y,d.z,d.ry,d.m,d.h||null,d.q,d.hp,d.hr,d.hx,d.pt,d.sk,d.af);
+  else if(d.t==='s')applyState(d.id,d.x,d.y,d.z,d.ry,d.m,d.h||null,d.q,d.hp,d.hr,d.hx,d.pt,d.sk,d.af,d.inv);
   else if(d.t==='c')onChat(d.id,d.msg);
   else if(d.t==='e')onEmote(d.id,d.m);
   else if(d.t==='admin_voice')applyVoiceRestriction(d.deviceId,!!d.allowed);
@@ -3122,7 +3159,7 @@ const VRM_CHUNK_SIZE=32*1024;
 const vrmSendQueues=new WeakMap();
 let stateSeq=0;
 const localState=()=>({
-  t:'s',af:afkState(),pt:Math.floor(Sk.sec),sk:skNet(),q:++stateSeq,id:Net.myId,hp:Hold.partner||'',hr:Hold.role==='lead'?'L':Hold.role?'F':'',hx:holdBlocked?1:0,x:+player.pos.x.toFixed(2),y:+player.pos.y.toFixed(2),z:+player.pos.z.toFixed(2),
+  t:'s',af:afkState(),pt:Math.floor(Sk.sec),inv:ghost?1:0,sk:ghost?0:skNet(),q:++stateSeq,id:Net.myId,hp:Hold.partner||'',hr:Hold.role==='lead'?'L':Hold.role?'F':'',hx:holdBlocked?1:0,x:+player.pos.x.toFixed(2),y:+player.pos.y.toFixed(2),z:+player.pos.z.toFixed(2),
   ry:+player.yaw.toFixed(2),m:player.mode,
   h:(typeof faceTarget!=='undefined'&&camOn&&faceTarget.active)?{
     active:true,yaw:+faceTarget.yaw.toFixed(3),pitch:+faceTarget.pitch.toFixed(3),roll:+faceTarget.roll.toFixed(3),
@@ -3147,7 +3184,7 @@ function addAvatar(id,pf,deviceId=''){
 function removeAvatar(id){const a=Avatars.get(id);if(!a)return;
   micOff.delete(id);const au=remoteAudios.get(id);if(au){au.srcObject=null;au.remove();remoteAudios.delete(id);}
   if(a.board)scene.remove(a.board);a.mgr.dispose();Avatars.delete(id);bubbles.delete(id);updateRoomChip();if(!$('#modalPlayers').classList.contains('hidden'))renderPlayersList();}
-function applyState(id,x,y,z,ry,m,h=null,q=0,hp='',hr='',hx=0,pt=0,sk=0,af=0){
+function applyState(id,x,y,z,ry,m,h=null,q=0,hp='',hr='',hx=0,pt=0,sk=0,af=0,inv=0){
   const a=Avatars.get(id);if(!a)return;
   if(q){if(a.q&&q<=a.q&&a.q-q<200)return;a.q=q;}
   a.target.set(x,y,z);a.tYaw=ry;a.mode=m;a.hold=hp?{p:String(hp),r:hr}:null;a.noHold=!!hx;a.pt=+pt||0;
@@ -3158,7 +3195,7 @@ function applyState(id,x,y,z,ry,m,h=null,q=0,hp='',hr='',hx=0,pt=0,sk=0,af=0){
     a.first=false;
     a.mgr.root.visible=true;
   }
-  skRemote(a,sk);afkTag(a,+af||0);a.mgr.root.visible=true;
+  skRemote(a,sk);afkTag(a,+af||0);a.inv=!!inv;a.mgr.root.visible=!inv;
   a.mgr.setFaceTracking(h?.active?h:null);if(a.mgr.current)a.mgr.current.lk=Array.isArray(h?.lk)?h.lk.map(v=>clamp(+v||0,-1.22,1.22)):[0,0];
 }
 function applyRoster(list){const ids=new Set();
@@ -3526,7 +3563,7 @@ function hostData(conn,d){
   }else if(d.t==='s'){
     if(!conn.pid||!Net.conns.includes(conn))return;
     if(!Avatars.has(conn.pid))addAvatar(conn.pid,conn.pf,conn.deviceId);
-    applyState(conn.pid,d.x,d.y,d.z,d.ry,d.m,d.h||null,d.q,d.hp,d.hr,d.hx,d.pt,d.sk,d.af);
+    applyState(conn.pid,d.x,d.y,d.z,d.ry,d.m,d.h||null,d.q,d.hp,d.hr,d.hx,d.pt,d.sk,d.af,d.inv);
     broadcast({...d,id:conn.pid},conn);
   }else if(d.t==='fr'){
     if(!conn.pid||!Net.conns.includes(conn))return;
@@ -3751,7 +3788,7 @@ function guestData(d){
   }else if(d.t==='admin_chat'){
     if(d.deviceId===DEVICE_ID){chatBlocked=!d.allowed;if(chatBlocked)Net.mutedChat.add(DEVICE_ID);else Net.mutedChat.delete(DEVICE_ID);toast(chatBlocked?'تم منعك من الكتابة':'تم السماح لك بالكتابة');}
   }else if(d.t==='s'){
-    applyState(d.id,d.x,d.y,d.z,d.ry,d.m,d.h||null,d.q,d.hp,d.hr,d.hx,d.pt,d.sk,d.af);
+    applyState(d.id,d.x,d.y,d.z,d.ry,d.m,d.h||null,d.q,d.hp,d.hr,d.hx,d.pt,d.sk,d.af,d.inv);
   }else if(d.t==='c'){
     onChat(d.id,d.msg);
   }else if(d.t==='e'){
@@ -3898,7 +3935,9 @@ function layoutHeads(){
     let off=.14;const y=mgr.height+0.28;
     const put=(sp,show,height)=>{if(sp.parent!==mgr.root)mgr.root.add(sp);sp.visible=show;sp.position.set(0,y,0);
       sp.center.set(.5,-off/Math.max(sp.scale.y,.001));if(show)off+=height+.03;};
-    h.talk.material.map=barTex[frame];put(h.talk,talk,.19);
+    h.talk.material.map=barTex[frame];const av=id==='me'?null:Avatars.get(id);
+    if(av?.tag)put(av.tag,true,.156);
+    put(h.talk,talk,.19);
     const b=bubbles.get(id);if(b)put(b.sp,true,b.s?b.s.y:b.sp.scale.y);
     h.dots.material.map=dotTex[frame];put(h.dots,dots,.18);
   });
@@ -4524,7 +4563,7 @@ function renderPlayersList(){
   const list=$('#playersList');if(!list)return;list.innerHTML='';
   const rows=[];
   rows.push({id:Net.mode==='host'?'host':Net.myId,name:S.pf?.name||'أنت',pf:myPf(),local:true});
-  for(const [id,a] of Avatars)rows.push({id,name:a.pf?.name||'لاعب',pf:a.pf,entry:a});
+  for(const [id,a] of Avatars)if(!a.inv)rows.push({id,name:a.pf?.name||'لاعب',pf:a.pf,entry:a});
   for(const r of rows){
     const row=document.createElement('div');row.className='playerRow';
     const meta=document.createElement('div');meta.className='playerMeta';
@@ -5910,7 +5949,7 @@ window.FR={me,invite,noInv:()=>NI,toggleInv(){NI=!NI;try{localStorage.setItem('c
 // الحسابات: دخول قوقل، اليوزر، وحفظ ساعات اللعب
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
-import {getFirestore,doc,getDoc,setDoc,writeBatch} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-lite.js";
+import {getFirestore,doc,getDoc,setDoc,writeBatch,onSnapshot} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 const app=initializeApp({apiKey:"AIzaSyAz6fDBT5-QRgxUHQS0Pp43VujfkeKnRBY",authDomain:"uniqueofstars.firebaseapp.com",projectId:"uniqueofstars",storageBucket:"uniqueofstars.firebasestorage.app",messagingSenderId:"944857104468",appId:"1:944857104468:web:848c4c999a13ad7fd5edc1"});
 const auth=getAuth(app),db=getFirestore(app),btn=document.getElementById('btnGoogle'),T=window.SkTime;
 const OK=/^[a-z0-9_]{3,16}$/,ls=k=>localStorage.getItem(k),newId=()=>Math.random().toString(36).slice(2,10);
@@ -5952,16 +5991,71 @@ async function done(n){
   const fid=JSON.stringify((await getDoc(doc(db,'usernames',n))).data().fid);
   if(ls('cg_fid')!==fid){localStorage.setItem('cg_fid',fid);location.reload();return;}
   window.ACC.user=n;window.ACC.owner=n==='unique';
+  window.ACC.find('unique').then(f=>window.ACC.ownerFid=f).catch(()=>{});
   ready=auth.currentUser.uid;gate.style.display='none';save();
+  watch(n);if(n==='unique')panel();
   T.toast((window.ACC.owner?'أهلاً بمالك المشروع @':'أهلاً @')+n);}
 
+let watching=false;
+function watch(n){
+  if(watching)return;watching=true;
+  let first=true,kick=0,ann=0;const G=window.GAME;
+  onSnapshot(doc(db,'mod',n),s=>{const m=s.data()||{};
+    if(!first&&(m.kick||0)!==kick)G.kick('طردك المالك');kick=m.kick||0;first=false;
+    G.mute(!!m.chat,!!m.mic);G.gift(!!m.gift);
+    if(m.ban){G.kick('تم حظرك');view('حسابك محظور من اللعبة','تسجيل خروج',()=>signOut(auth));}
+    else if($('gMsg').textContent.includes('محظور'))gate.style.display='none';},()=>T.toast('حدّث قواعد Firestore'));
+  onSnapshot(doc(db,'global','owner'),s=>{const d=s.data()||{};G.tv(d.tv);
+    if(d.ann&&d.ann.id!==ann&&Date.now()-d.ann.id<120000){const b=document.createElement('div');b.textContent='إعلان المالك: '+d.ann.t;
+      b.style.cssText='position:fixed;top:12px;left:5%;right:5%;z-index:100000;padding:14px;border-radius:16px;text-align:center;font-weight:800;color:#2a1a00;background:linear-gradient(135deg,#fff0a8,#ffb81f)';
+      document.body.append(b);setTimeout(()=>b.remove(),9000);}
+    ann=d.ann?.id||0;},()=>{});}
+function panel(){
+  const G=window.GAME,el=document.createElement('div');
+  el.innerHTML=`<style>#oBtn{position:fixed;left:10px;top:42%;z-index:9000;width:46px;height:46px;border-radius:50%;border:2px solid #ffc02e;background:#1a1204e6}
+#oMenu{position:fixed;inset:0;z-index:9001;background:#070a14f2;color:#fff;overflow:auto;padding:16px}#oMenu[hidden]{display:none}
+#oMenu div.c{max-width:420px;margin:auto;display:flex;flex-direction:column;gap:10px}#oMenu section{background:#141a30;border:1px solid #ffc02e44;border-radius:16px;padding:12px;display:flex;flex-wrap:wrap;gap:8px}
+#oMenu b{width:100%;color:#ffd35c}#oMenu input{width:100%;padding:10px;border-radius:10px;border:1px solid #394368;background:#0a0e1c;color:#fff}
+#oMenu button{flex:1 1 28%;padding:10px;border-radius:10px;border:0;background:#2a3358;color:#fff;font-weight:700}#oMenu label{width:100%;font-size:12px}</style>
+<button id="oBtn" aria-label="قائمة المالك"><svg viewBox="0 0 48 44" width="28" fill="#ffc02e"><path d="M5 30L2 9l13 10L24 3l9 16 13-10-3 21zM5 33h38v7H5z"/></svg></button>
+<div id="oMenu" hidden dir="rtl"><div class="c">
+<section><b>اللاعب</b><input id="oUser" placeholder="اليوزر" dir="ltr"><span id="oList" style="display:contents"></span>
+<button data-a="kick">طرد</button><button data-a="ban">حظر دائم</button><button data-a="unban">فك الحظر</button><button data-a="chat">كتم الكتابة</button><button data-a="mic">كتم المايك</button><button data-a="unmute">فك الكتم</button><button data-a="gift">هدية الكاستر</button><button data-a="ungift">سحب الهدية</button></section>
+<section><b>إعلان للجميع</b><input id="oAnn" maxlength="120" placeholder="نص الإعلان"><button id="oSend">إرسال</button></section>
+<section><b>وضع التخفي</b><button id="oGhost">تشغيل</button></section>
+<section><b>شاشة التلفزيون</b><input id="oUrl" placeholder="رابط يوتيوب" dir="ltr">
+<label>الحجم<input type="range" id="oW" min="2" max="14" step=".5" value="6"></label><label>الارتفاع عن الأرض<input type="range" id="oH" min="0" max="7" step=".25" value="2"></label><label>البعد عنك<input type="range" id="oD" min="3" max="20" value="8"></label>
+<button id="oShow">أظهرها قدامي</button><button id="oHide">إخفاء</button></section>
+<button id="oClose">إغلاق</button></div></div>`;
+  document.body.append(el);
+  const q=i=>el.querySelector('#'+i),menu=q('oMenu'),ref=doc(db,'global','owner');
+  let tv=null;getDoc(ref).then(s=>tv=s.data()?.tv||null).catch(()=>{});
+  menu.addEventListener('keydown',e=>e.stopPropagation());
+  const send=(r,d)=>setDoc(r,d,{merge:true}).then(()=>T.toast('تم'),()=>T.toast('ما تم، تأكد من القواعد'));
+  q('oBtn').onclick=()=>{menu.hidden=false;const L=q('oList');L.textContent='';
+    for(const u of G.players()){const b=document.createElement('button');b.textContent='@'+u;b.onclick=()=>q('oUser').value=u;L.append(b);}};
+  q('oClose').onclick=()=>menu.hidden=true;
+  const acts={kick:()=>({kick:Date.now()}),ban:{ban:true},unban:{ban:false},chat:{chat:true},mic:{mic:true},unmute:{chat:false,mic:false},gift:{gift:true},ungift:{gift:false}};
+  el.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{
+    const u=q('oUser').value.trim().toLowerCase().replace(/^@/,'');
+    if(u==='unique'||!await window.ACC.find(u))return T.toast('اكتب يوزر لاعب صحيح');
+    const a=acts[b.dataset.a];send(doc(db,'mod',u),typeof a==='function'?a():a);});
+  q('oSend').onclick=()=>{const t=q('oAnn').value.trim();if(t){send(doc(db,'global','owner'),{ann:{t,id:Date.now()}});q('oAnn').value='';}};
+  q('oGhost').onclick=()=>q('oGhost').textContent=G.ghost()?'أنت مخفي، اضغط للظهور':'تشغيل';
+  const size=()=>({w:+q('oW').value,h:+q('oH').value});
+  q('oShow').onclick=()=>{
+    const v=q('oUrl').value.match(/(?:youtu\.be\/|v=|embed\/|shorts\/|live\/)([\w-]{11})/)?.[1]||tv?.v,at=G.spot(+q('oD').value);
+    if(!v)return T.toast('الصق رابط يوتيوب');if(!at)return T.toast('ادخل خادم أول');
+    tv={on:true,v,at:tv?.v===v?tv.at:Date.now(),...at,...size()};send(ref,{tv});menu.hidden=true;};
+  q('oW').onchange=q('oH').onchange=()=>{if(tv?.on){Object.assign(tv,size());send(ref,{tv});}};
+  q('oHide').onclick=()=>{if(tv){tv.on=false;send(ref,{tv});}};}
 const save=()=>{if(ready)setDoc(doc(db,'users',ready),{sec:T.get()},{merge:true}).catch(()=>{});};
 btn.onclick=()=>{if(auth.currentUser){save();signOut(auth);}else showLogin();};
 view('لحظة...');
 onAuthStateChanged(auth,async u=>{
   ready=null;window.ACC.user='';window.ACC.owner=false;
   btn.textContent=u?'تسجيل خروج':'تسجيل الدخول بقوقل';btn.classList.toggle('gbtn',!u);
-  if(!u)return showLogin();
+  if(!u){if(watching)location.reload();return showLogin();}
   try{
     const data=(await getDoc(doc(db,'users',u.uid))).data()||{},prev=ls('cg_owner');
     localStorage.setItem('cg_owner',u.uid);
