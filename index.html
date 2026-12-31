@@ -2674,8 +2674,8 @@ function act(id,d){const t=T[d.n];if(!t)return;const k=t.s.indexOf(id);
     if(t.win){t.on=0;t.r=[0,0];}}
   paint(d.n);sync();}
 const send=(a,v,n=mine?.n)=>{const d={t:'g4',a,v,n};AudioSys.click();if(Net.mode==='guest')sendGuestPacket(d);else act('host',d);};
-function apply(S){if(!Array.isArray(S))return;T=S;T.forEach((_,n)=>paint(n));}
-function makeUI(){  const s=document.createElement('style');s.textContent=`body.selfie #g4,body.photo #g4{display:none!important}body:has(#phone:not(.hidden)) #g4{display:none!important}#g4{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:60;width:min(330px,92vw,80vh);box-sizing:border-box;padding:10px;border-radius:26px;background:linear-gradient(150deg,#ffffff2e,#ffffff0a 45%,#8d6bff24);backdrop-filter:blur(18px) saturate(1.6);-webkit-backdrop-filter:blur(18px) saturate(1.6);border:1px solid #ffffff45;box-shadow:0 14px 40px #0008,inset 0 1px #ffffff70;color:#fff;text-align:center;direction:rtl;font-weight:700}
+function apply(S){if(!Array.isArray(S))return;const old=T;T=S;T.forEach((t,n)=>{if(String(t.b)!==String(old[n]?.b))paint(n);});}
+function makeUI(){  const s=document.createElement('style');s.textContent=`body.selfie #g4,body.photo #g4{display:none!important}body:has(#phone:not(.hidden)) #g4{display:none!important}#g4{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:88;touch-action:none;user-select:none;-webkit-user-select:none;width:min(330px,92vw,80vh);box-sizing:border-box;padding:10px;border-radius:26px;background:linear-gradient(150deg,#4a4f8ae0,#141a45d9 45%,#2c1f66e0);border:1px solid #ffffff45;box-shadow:0 14px 40px #0008,inset 0 1px #ffffff70;color:#fff;text-align:center;direction:rtl;font-weight:700}
 #g4 button{border:1px solid #ffffff55;border-radius:99px;padding:8px 20px;margin:6px 4px 0;font:inherit;color:#fff;background:linear-gradient(#ffffff38,#ffffff12);box-shadow:inset 0 1px #ffffff66}#g4 button[data-a=start],#g4 button[data-a=sit]{background:linear-gradient(#ffe29a,#e8a83a);color:#2a1745}#g4 button:disabled{opacity:.4}
 #g4 .b{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;direction:ltr;margin-top:7px;padding:7px;border-radius:18px;background:linear-gradient(#2a46b8b0,#14206ac0);border:1px solid #ffffff38;overflow:hidden}
 #g4 .b i{position:relative;aspect-ratio:1;border-radius:50%;background:#050820a8;box-shadow:inset 0 3px 6px #000a}#g4 .b i b{position:absolute;inset:0;border-radius:50%;display:grid;place-items:center;font-size:13px;color:#fff;box-shadow:inset 0 -3px 6px #0006,inset 0 2px 3px #fff9}
@@ -2683,8 +2683,11 @@ function makeUI(){  const s=document.createElement('style');s.textContent=`body.
 #g4 .new b{animation:g4d .6s cubic-bezier(.45,0,.9,.55)}@keyframes g4d{0%{transform:translateY(calc(var(--r)*-115% - 130%))}70%{transform:none}82%{transform:translateY(-18%)}100%{transform:none}}
 #g4 .win b{animation:g4w .7s ease-in-out infinite alternate}@keyframes g4w{to{transform:scale(1.12);box-shadow:0 0 14px 4px #fff}}`;
   document.head.appendChild(s);ui=document.createElement('div');ui.id='g4';document.body.appendChild(ui);
-  ui.onclick=e=>{const el=e.target.closest('[data-a]');if(!el)return;const a=el.dataset.a;
-    if(a==='sit'){if(near)send('sit',near.k,near.n);}else send(a,+el.dataset.v||0);};}
+  ui.onpointerdown=e=>{e.preventDefault();e.stopPropagation();
+    const bd=e.target.closest('.b');
+    if(bd){const t=mine&&T[mine.n];if(t?.on&&t.turn===mine.k){const r=bd.getBoundingClientRect();send('drop',clamp(Math.floor((e.clientX-r.left)/r.width*7),0,6));}return;}
+    const el=e.target.closest('button[data-a]');if(!el||el.disabled)return;
+    if(el.dataset.a==='sit'){if(near)send('sit',near.k,near.n);}else send(el.dataset.a,0);};}
 function draw(){let h='';
   if(mine){const t=T[mine.n],k=mine.k,other=t.s[1-k],my=t.on&&t.turn===k;
     const msg=t.win?(t.win===3?'تعادل':t.win===k+1?'فزت! 🏆':'فاز خصمك'):!other?'بانتظار لاعب يجلس قدامك…':t.on?(my?'دورك':'دور خصمك'):t.r[k]?'بانتظار خصمك يضغط ابدأ':'اضغطوا ابدأ';
@@ -3073,6 +3076,7 @@ function asArrayBuffer(data){
   return null;
 }
 const vrmJobs=new WeakMap(),vrmPacked=new WeakMap();
+const vrmHash=async b=>{try{return[...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].map(x=>x.toString(16).padStart(2,'0')).join('');}catch(e){return'';}};
 async function packVrm(buffer){
   let out=vrmPacked.get(buffer);if(out)return out;
   out={data:buffer,z:false};
@@ -3083,11 +3087,11 @@ async function runVrmJob(conn,job){
   if(job.running)return true;job.running=true;
   try{
     while(job.next<job.total){
-      while(conn.open&&conn.dataChannel&&conn.dataChannel.bufferedAmount>256*1024)await new Promise(r=>setTimeout(r,8));
+      while(conn.open&&conn.dataChannel&&conn.dataChannel.bufferedAmount>1024*1024)await new Promise(r=>setTimeout(r,8));
       if(!conn.open)return false;
       const n=job.next++,from=n*VRM_CHUNK_SIZE;
       conn.send({t:'vrm_chunk',id:job.id,n,data:job.data.slice(from,from+VRM_CHUNK_SIZE)});
-      if(n%4===3)await new Promise(r=>setTimeout(r,2));
+      if(n%16===15)await new Promise(r=>setTimeout(r,0));
     }
     return true;
   }catch(e){console.warn('VRM chunk send failed',e);return false;}
@@ -3097,10 +3101,13 @@ async function sendVrmBufferNow(conn,ownerId,rawBuffer){
   const buffer=asArrayBuffer(rawBuffer);
   if(!buffer||!conn?.open||buffer.byteLength<1||buffer.byteLength>70*1024*1024)return false;
   const {data,z}=await packVrm(buffer);
+  const h=await vrmHash(buffer);
   const job={id:ownerId,data,z,next:0,total:Math.ceil(data.byteLength/VRM_CHUNK_SIZE),running:false};
   if(!vrmJobs.has(conn))vrmJobs.set(conn,new Map());
   vrmJobs.get(conn).set(ownerId,job);
-  if(!safeSend(conn,{t:'vrm_start',id:ownerId,size:data.byteLength,total:job.total,z}))return false;
+  let answer;const reply=new Promise(r=>answer=r);job.answer=answer;
+  if(!safeSend(conn,{t:'vrm_start',id:ownerId,size:data.byteLength,total:job.total,z,h}))return false;
+  if(h&&await Promise.race([reply,new Promise(r=>setTimeout(r,2500))])==='have')return true;
   return runVrmJob(conn,job);
 }
 function sendVrmBuffer(conn,ownerId,rawBuffer){
@@ -3202,6 +3209,11 @@ function handleVrmPacket(conn,d,isHost){
     }
     return true;
   }
+  if(d.t==='vrm_have'||d.t==='vrm_want'){
+    const job=vrmJobs.get(conn)?.get(String(d.id||''));
+    if(job){if(d.t==='vrm_have')job.next=job.total;job.answer?.(d.t.slice(4));}
+    return true;
+  }
   if(d.t==='vrm_need'){
     const job=vrmJobs.get(conn)?.get(String(d.id||'')),from=Number(d.from);
     if(job&&Number.isInteger(from)&&from>=0&&from<job.total){job.next=from;runVrmJob(conn,job);}
@@ -3220,6 +3232,10 @@ function handleVrmPacket(conn,d,isHost){
     if(tr.total&&(tr.size!==size||tr.total!==total||tr.z!==!!d.z))Object.assign(tr,{chunks:[],count:0,received:0});
     Object.assign(tr,{conn,z:!!d.z,size,total,tries:0});
     if(tr.count)askMissing(conn,ownerId,tr);
+    else if(/^[0-9a-f]{64}$/.test(d.h||'')){const cur=tr;getCachedVRM('vrm-h:'+d.h).catch(()=>null).then(b=>{
+      const hit=b&&incomingVrmTransfers.get(ownerId)===cur&&!cur.count;
+      safeSend(conn,{t:hit?'vrm_have':'vrm_want',id:String(d.id||(isHost?Net.myId:ownerId))});
+      if(hit){clearTimeout(cur.timer);incomingVrmTransfers.delete(ownerId);vrmRetries.delete(ownerId);finishIncomingVrm(ownerId,b,conn,isHost);}});}
   }else if(d.t==='vrm_chunk'){
     const chunk=asArrayBuffer(d.data),n=Number(d.n);
     if(chunk&&Number.isInteger(n)&&n>=0&&n<3000&&!tr.chunks[n]&&tr.received+chunk.byteLength<=70*1024*1024){tr.chunks[n]=new Uint8Array(chunk);tr.count++;tr.received+=chunk.byteLength;tr.tries=0;}
@@ -3231,7 +3247,7 @@ function handleVrmPacket(conn,d,isHost){
     for(const chunk of tr.chunks){joined.set(chunk,offset);offset+=chunk.byteLength;}
     if(vrmStatus.has(ownerId))setVrmStatus(ownerId,'جارٍ تجهيز الشخصية…');
     (tr.z?gz(joined,new DecompressionStream('gzip')):Promise.resolve(joined.buffer))
-      .then(b=>finishIncomingVrm(ownerId,b,conn,isHost)).catch(e=>{console.warn('VRM install failed',e);retryVrm(conn,ownerId);});
+      .then(b=>{vrmHash(b).then(h=>h&&cacheVRM('vrm-h:'+h,b)).catch(()=>{});return finishIncomingVrm(ownerId,b,conn,isHost);}).catch(e=>{console.warn('VRM install failed',e);retryVrm(conn,ownerId);});
   }else{
     watchVrm(ownerId,tr);
   }
