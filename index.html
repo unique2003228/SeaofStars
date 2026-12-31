@@ -648,6 +648,8 @@ html body #mapPick button.sel{border-color:#ffd978!important}</style>
 <div class="modal hidden" id="modalSettings">
   <div class="card">
     <h2>الإعدادات</h2>
+    <section class="settingsGroup"><div class="settingsHeading"><b>صوت الشاشة</b><small>يخصك أنت فقط</small></div>
+      <label><input type="checkbox" id="tvOn"> تشغيل الصوت</label><input type="range" id="tvVol" min="0" max="100" aria-label="مستوى صوت الشاشة" style="width:100%"></section>
     <section class="settingsGroup">
       <div class="settingsHeading"><b>جودة الرسوم</b><small>اختر مستوى التفاصيل والأداء</small></div>
       <div class="qRow">
@@ -2197,7 +2199,12 @@ window.GAME={
   players:()=>[...Avatars.values()].map(a=>a.pf?.un).filter(Boolean),
   spot(d){return gameActive?{x:player.pos.x+Math.sin(player.yaw)*d,z:player.pos.z+Math.cos(player.yaw)*d,ry:player.yaw+Math.PI}:null;},
   room:()=>Net.mode?Net.code:'',
-  tv(d){TV.d=d?.on&&/^[\w-]{11}$/.test(d.v)?d:null;}};
+  adZoom(){TV.zoom?.();},
+  tvSend(tv){const m={t:'tv',tv};for(const c of Net.mode==='host'?Net.conns:[Net.hostConn])if(c?.open)c.send(m);},
+  tv(d,net){if(net)TV.seen=Date.now();if(d&&d.n<TV.n)return;TV.n=d?.n||0;TV.d=d?.on&&/^[\w-]{11}$/.test(d.v)?d:null;}};
+{const on=document.getElementById('tvOn'),r=document.getElementById('tvVol');
+  on.checked=localStorage.getItem('tvOff')!=='1';r.value=localStorage.getItem('tvVol')??100;
+  (on.onchange=r.oninput=()=>{TV.off=!on.checked;TV.vol=+r.value;localStorage.setItem('tvOff',TV.off?'1':'0');localStorage.setItem('tvVol',r.value);})();}
 setInterval(()=>{if(TV.d&&renderer&&camera)tvInit();if(!gameActive)TV.sync?.();if(OM.chat)chatBlocked=true;if(OM.mic&&!voiceBlocked)applyVoiceRestriction(DEVICE_ID,false);},2000);
 async function tvInit(){
   if(TV.busy)return;TV.busy=true;
@@ -2210,20 +2217,24 @@ async function tvInit(){
   const live=x=>{TV.live=x;hole.visible=x;renderer.domElement.style.background=x?'transparent':'';};
   const body=new THREE.Mesh(new THREE.BoxGeometry(1,1,.08),new THREE.MeshStandardMaterial({color:0x0a0c14,metalness:.6,roughness:.3}));
   const post=o=>f.contentWindow?.postMessage(JSON.stringify(o),'*'),cmd=(func,...args)=>post({event:'command',func,args});
+  let ready=false,applied='',zoom=false;
+  const ad=document.createElement('button');ad.textContent='تخطي الإعلان';ad.hidden=true;
+  ad.style.cssText='position:fixed;top:calc(64px + env(safe-area-inset-top));left:50%;translate:-50% 0;z-index:91;padding:8px 16px;border-radius:99px;border:1px solid #ffd978;background:#0a1140e6;color:#fff;font:700 13px Tajawal,sans-serif';
+  document.body.append(ad);TV.zoom=()=>{zoom=!zoom;};ad.onclick=TV.zoom;
   let vol=0,on=false,blocked=false,tried=0,sent=0,beat=0,prev=performance.now();
   addEventListener('message',e=>{if(e.source!==f.contentWindow)return;let m;try{m=JSON.parse(e.data);}catch(_){return;}
-    if(m.info?.playerState===2){if(on&&Date.now()-tried<3000){blocked=true;on=false;cmd('mute');}cmd('playVideo');}});
+    ready=true;if(m.info?.playerState===2&&!(TV.d?.p>=0)){if(on&&Date.now()-tried<3000){blocked=true;on=false;cmd('mute');}cmd('playVideo');}});
   addEventListener('pointerdown',()=>{blocked=false;});
   const v=new THREE.Vector3();
   function px(x,y,z){v.set(x,y,z).applyMatrix4(camera.matrixWorldInverse);if(v.z>-.15)return null;v.applyMatrix4(camera.projectionMatrix);
     return[(v.x+1)*renderer.domElement.clientWidth/2,(1-v.y)*renderer.domElement.clientHeight/2];}
   TV.sync=function(){camera.updateMatrixWorld();
     const now=performance.now(),dt=Math.min(.1,(now-prev)/1000);prev=now;
-    const d=gameActive&&TV.d&&TV.d.room===Net.code?TV.d:null,key=d?d.v+d.at:'';
-    if(key!==TV.key){TV.key=key;vol=0;on=false;blocked=false;
+    const d=gameActive&&TV.d&&TV.d.room===Net.code&&(window.ACC?.owner||Date.now()-TV.seen<15000)?TV.d:null,key=d?d.v:'';
+    if(key!==TV.key){TV.key=key;ready=false;applied='';vol=0;on=false;blocked=false;
       f.src=d?`https://www.youtube.com/embed/${d.v}?autoplay=1&mute=1&playsinline=1&controls=0&enablejsapi=1&loop=1&playlist=${d.v}&start=${Math.max(0,Math.floor((Date.now()-d.at)/1000))}`:'about:blank';}
     body.visible=!!d;
-    if(!d){box.style.visibility='hidden';live(false);return;}
+    if(!d){box.style.visibility='hidden';live(false);ad.hidden=true;zoom=false;return;}
     const w=d.w,h=w*9/16,cy=d.h+h/2,rx=Math.cos(d.ry)*w/2,rz=-Math.sin(d.ry)*w/2;
     if(body.parent!==scene)scene.add(body,hole);
     hole.position.set(d.x,cy,d.z);hole.rotation.y=d.ry;hole.scale.set(w,h,1);
@@ -2233,10 +2244,14 @@ async function tvInit(){
     if((camera.position.x-d.x)*Math.sin(d.ry)+(camera.position.z-d.z)*Math.cos(d.ry)>0){
       const q=[px(d.x-rx,cy+h/2,d.z-rz),px(d.x+rx,cy+h/2,d.z+rz),px(d.x+rx,cy-h/2,d.z+rz),px(d.x-rx,cy-h/2,d.z-rz)];
       if(q.every(Boolean))m=quad(q,640,360);}
+    if(zoom){const k=Math.min(innerWidth*.96/640,innerHeight*.7/360);m=`translate(${(innerWidth-640*k)/2}px,${(innerHeight-360*k)/2}px) scale(${k})`;}
+    layer.style.zIndex=zoom?90:0;f.style.pointerEvents=zoom?'auto':'none';ad.textContent=zoom?'رجوع للعبة':'تخطي الإعلان';ad.hidden=false;
+    const state=d.at+'|'+d.p;if(ready&&state!==applied){applied=state;
+      if(d.p>=0){cmd('seekTo',d.p,true);cmd('pauseVideo');}else{cmd('seekTo',Math.max(0,(Date.now()-d.at)/1000),true);cmd('playVideo');}}
     box.style.visibility=m?'visible':'hidden';if(m)box.style.transform=m;
-    live(!!m);
+    live(!!m&&!zoom);
     // الصوت: كامل لين ٦ متر ويخف تدريجياً إلى صفر عند ٢٢
-    const goal=d.snd===false||blocked?0:Math.max(0,Math.min(1,(22-dist)/16))*100;
+    const goal=d.snd===false||blocked?0:Math.max(0,Math.min(1,(22-dist)/16))*(TV.off?0:TV.vol);
     vol+=(goal-vol)*Math.min(1,dt*2.5);
     if(now>beat){beat=now+1000;post({event:'listening'});sent=-1;}
     const n=Math.round(vol);
@@ -3568,6 +3583,7 @@ function startPeer(){
 }
 function hostData(conn,d){
   if(conn.__moderatedClose)return;
+  if(d?.t==='tv'){window.GAME.tv(d.tv,true);for(const c of Net.conns)if(c!==conn&&c.open)c.send(d);return;}
   if(d?.t==='g4'){if(conn.pid)G4.act(conn.pid,d);return;}
   if(handleVrmPacket(conn,d,true))return;
   if(d.t==='vrm_request'){
@@ -3798,6 +3814,7 @@ function handleUnexpectedHostLoss(){
 
 function leaveByHost(){Net._isLeaving=true;Net._hostTransferring=false;Net._reconnecting=false;if(transferReconnectTimer){clearTimeout(transferReconnectTimer);transferReconnectTimer=null;}closeGuestMeshConnections();}
 function guestData(d){
+  if(d?.t==='tv'){window.GAME.tv(d.tv,true);return;}
   if(d?.t==='g4s'){G4.apply(d.T);return;}
   if(d?.t==='fr'){if(d.to===Net.myId)frGame(d.from,d);return;}
   if(d?.t==='hold'){if(d.to===Net.myId)onHold(d.from,d.a,d.s);return;}
@@ -6104,7 +6121,7 @@ function panel(){
 <label>الحجم <output></output><input type="range" id="oW" min="2" max="14" step=".5" value="6"></label>
 <label>الارتفاع عن الأرض <output></output><input type="range" id="oH" min="0" max="7" step=".25" value="2"></label>
 <label>البعد عنك <output></output><input type="range" id="oD" min="3" max="20" value="8"></label>
-<button class="gold" id="oShow">اعرض الشاشة قدامي</button><button id="oSnd">صوت الشاشة: شغال</button><button id="oHide">إخفاء الشاشة</button>
+<button class="gold" id="oShow">اعرض الشاشة قدامي</button><div class="g"><button data-v="play">تشغيل</button><button data-v="pause">إيقاف مؤقت</button><button data-v="back">رجوع ٥ ثواني</button><button data-v="fwd">تقديم ٥ ثواني</button></div><button id="oAd">تخطي الإعلان (عندك)</button><button id="oSnd">صوت الشاشة: شغال</button><button id="oHide">إخفاء الشاشة</button>
 </section>
 <section hidden>
 <h3>إعلان للجميع</h3><input id="oAnn" maxlength="120" placeholder="نص الإعلان"><button class="gold" id="oSend">إرسال الإعلان</button>
@@ -6119,9 +6136,17 @@ function panel(){
   let tv=null,seen=false;const sndUI=()=>{q('oSnd').textContent=tv?.snd===false?'صوت الشاشة: مكتوم':'صوت الشاشة: شغال';};
   getDoc(ref).then(s=>{tv=s.data()?.tv||null;sndUI();}).catch(()=>{});
   q('oSnd').onclick=()=>{if(!tv)return T.toast('اعرض الشاشة أول');tv.snd=tv.snd===false;sndUI();send(ref,{tv});};
-  setInterval(()=>{if(!tv?.on){seen=false;return;}if(G.room()===tv.room)seen=true;else if(seen){seen=false;tv.on=false;setDoc(ref,{tv},{merge:true}).catch(()=>{});}},1000);
+  setInterval(()=>{if(!tv?.on){seen=false;return;}if(G.room()===tv.room)seen=true;else if(seen){seen=false;tv.on=false;tv.n=Date.now();G.tvSend(tv);setDoc(ref,{tv},{merge:true}).catch(()=>{});}},1000);
   menu.addEventListener('keydown',e=>e.stopPropagation());
-  const send=(r,d)=>setDoc(r,d,{merge:true}).then(()=>T.toast('تم'),()=>T.toast('ما تم، تأكد من القواعد'));
+  const send=(r,d)=>{if(d.tv){d.tv.n=Date.now();G.tv(d.tv);G.tvSend(d.tv);}return setDoc(r,d,{merge:true}).then(()=>T.toast('تم'),()=>T.toast('ما تم، تأكد من القواعد'));};
+  setInterval(()=>{if(tv)G.tvSend(tv);},2000);
+  el.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{if(!tv?.on)return T.toast('اعرض الشاشة أول');
+    const a=b.dataset.v,now=Date.now(),held=tv.p>=0,pos=held?tv.p:(now-tv.at)/1000;
+    if(a==='pause')tv.p=pos;else if(a==='play'){if(held){tv.at=now-pos*1000;tv.p=-1;}}
+    else{const t=Math.max(0,pos+(a==='fwd'?5:-5));if(held)tv.p=t;else tv.at=now-t*1000;}
+    send(ref,{tv});});
+  q('oAd').onclick=()=>{if(!TV_ready())return T.toast('اعرض الشاشة أول');document.getElementById('btnPhone').click();G.adZoom();};
+  const TV_ready=()=>!!tv?.on;
   el.querySelectorAll('[data-t]').forEach(t=>t.onclick=()=>el.querySelectorAll('main>section').forEach((x,i)=>{x.hidden=i!=t.dataset.t;el.querySelectorAll('[data-t]')[i].classList.toggle('on',!x.hidden);}));
   el.querySelectorAll('input[type=range]').forEach(r=>{const o=r.previousElementSibling,up=()=>o.textContent=r.value;r.addEventListener('input',up);up();});
   btnO.onclick=()=>{window.phGo('own');const L=q('oList');L.textContent='';
@@ -6138,7 +6163,7 @@ function panel(){
   q('oShow').onclick=()=>{
     const v=q('oUrl').value.match(/(?:youtu\.be\/|v=|embed\/|shorts\/|live\/)([\w-]{11})/)?.[1]||tv?.v,at=G.spot(+q('oD').value);
     if(!v)return T.toast('الصق رابط يوتيوب');if(!at)return T.toast('ادخل خادم أول');
-    tv={on:true,v,room:G.room(),snd:tv?.snd!==false,flat:!!tv?.flat,at:tv?.v===v?tv.at:Date.now(),...at,...size()};send(ref,{tv});document.getElementById('btnPhone').click();};
+    tv={on:true,v,room:G.room(),snd:tv?.snd!==false,flat:!!tv?.flat,at:tv?.v!==v?Date.now():tv.p>=0?Date.now()-tv.p*1000:tv.at,p:-1,...at,...size()};send(ref,{tv});document.getElementById('btnPhone').click();};
   q('oW').onchange=q('oH').onchange=()=>{if(tv?.on){Object.assign(tv,size());send(ref,{tv});}};
   q('oHide').onclick=()=>{if(tv){tv.on=false;send(ref,{tv});}};}
 const save=()=>{if(ready)setDoc(doc(db,'users',ready),{sec:T.get()},{merge:true}).catch(()=>{});};
