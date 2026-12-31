@@ -3307,6 +3307,8 @@ function hostData(conn,d){
 }
 let transferReconnectTimer=null;
 let transferReconnectAttempts=0;
+// واجهة الرومات لقائمة الأصدقاء
+window.ROOM={code:()=>Net.mode&&Net.roomType==='public'?Net.code:'',join:joinRoom,full:c=>{const i=activeRooms.get(c);return !!i&&i.players>=i.cap}};
 function clearJoinTimeout(){if(Net._joinTimeout){clearTimeout(Net._joinTimeout);Net._joinTimeout=null;}}
 function scheduleTransferredReconnect(code,delay=2400){
   clearJoinTimeout();
@@ -5471,8 +5473,9 @@ body:has(#phone:not(.hidden)) #hud :is(#chatLog,#chatVisibilityBtn){visibility:h
 #frPage .frDel{color:#ffb3c1;border-color:rgba(255,138,160,.6)}
 #frPage .frClear{align-self:flex-end;font-size:13px}
 .frNote{display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}
+#frPage .frJoin{width:100%;margin-top:10px}.frActs .frDel{grid-column:1/-1}
 @media (orientation:landscape) and (max-height:600px){
-#frPage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"head tabs" "add body" "form form";column-gap:14px;padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+#frPage{display:grid;align-items:stretch;overflow:hidden;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"head tabs" "add body" "form form";column-gap:14px;padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
 #frPage>*{max-width:none;min-height:0}.frHead{grid-area:head}.frHead:has(+#frTabs[hidden]){grid-column:1/-1}#frTabs{grid-area:tabs}#frAdd{grid-area:add;overflow-y:auto}#frBody{grid-area:body}#frAdd[hidden]+#frBody{grid-column:1/-1}#frPage>form{grid-area:form}}
 </style>
 <script>
@@ -5480,7 +5483,7 @@ body:has(#phone:not(.hidden)) #hud :is(#chatLog,#chatVisibilityBtn){visibility:h
 const L=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},W=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const E=(t,x,c,f)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;if(f)e.onclick=f;return e},row=(c,...k)=>{const e=E('div',null,c);e.append(...k);return e};
 let me=L('cg_fid');if(!me){me=Math.random().toString(36).slice(2,10);W('cg_fid',me)}
-const WAIT=300000,H=L('cg_fhide',{}),Rj=L('cg_frej',{}),D=L('cg_fdeny',{});
+const WAIT=300000,H=L('cg_fhide',{}),X=L('cg_fnojoin',{}),Rj=L('cg_frej',{}),D=L('cg_fdeny',{});
 const F=L('cg_friends',{}),M=L('cg_fmsg',{}),U=L('cg_funread',{}),log=L('cg_flog',[]).map(x=>typeof x==='string'?{x,at:0}:x).filter(x=>x?.x&&!/^صديقك ".*" متصل$/.test(x.x)).slice(0,30),st={},req={},P='mojtama_ghoom_friends_v1/',name=()=>L('cg_pf')?.name||'لاعب',ok=i=>/^[a-z0-9]{6,12}$/.test(i);
 const home=document.querySelector('#scr-title');if(!home||!window.mqtt)return;
 let tab='friends',cur='',seen=L('cg_fseen',0),mark=seen,sel='',arm='',shown='';
@@ -5521,8 +5524,9 @@ function friendsView(){
   const list=Object.keys(F).filter(i=>!!st[i]?.on===on);if(!list.length)continue;head(t+' ('+list.length+')');
   for(const id of list){
    const more=E('button','⋯','frMore',()=>{sel=sel===id?'':id;arm='';draw()});more.setAttribute('aria-label','خيارات الصديق');
-   const card=row('frC',row('frL',av(id),row('frG',E('b',F[id].name),E('small',status(id)+(H[id]?'، مخفي عنه':''))),E('button','مراسلة','pri',()=>open(id)),more));
-   if(sel===id)card.append(row('frActs',E('button',H[id]?'إظهار اتصالي':'إخفاء اتصالي',null,()=>{if(H[id]){delete H[id];hi(id)}else{H[id]=1;send(id,'bye')}W('cg_fhide',H);draw()}),E('button',arm===id?'تأكيد الحذف؟':'حذف الصديق','frDel',()=>{if(arm===id){arm='';drop(id)}else{arm=id;draw()}})));
+   const card=row('frC',row('frL',av(id),row('frG',E('b',F[id].name),E('small',status(id)+(H[id]?'، مخفي عنه':'')+(st[id]?.on&&st[id].r?'، في روم عام':'')+(X[id]?'، ممنوع من الانضمام':''))),E('button','مراسلة','pri',()=>open(id)),more));
+   const r=st[id]?.on&&st[id].r;if(r){const full=window.ROOM?.full(r),j=E('button',full?'الروم ممتلئ':'انضم لرومه','pri frJoin',()=>{page.hidden=true;window.ROOM?.join(r)});j.disabled=!!full;card.append(j)}
+   if(sel===id)card.append(row('frActs',E('button',H[id]?'إظهار اتصالي':'إخفاء اتصالي',null,()=>{if(H[id]){delete H[id];hi(id)}else{H[id]=1;send(id,'bye')}W('cg_fhide',H);draw()}),E('button',X[id]?'السماح بانضمامه':'منع انضمامه',null,()=>{if(X[id])delete X[id];else X[id]=1;W('cg_fnojoin',X);hi(id);draw()}),E('button',arm===id?'تأكيد الحذف؟':'حذف الصديق','frDel',()=>{if(arm===id){arm='';drop(id)}else{arm=id;draw()}})));
    body.append(card)}}
  empty('ما عندك أصدقاء للحين. أرسل كودك أو أضف كود صاحبك.');
 }
@@ -5538,7 +5542,7 @@ function newsView(){
  empty('ما فيه إشعارات. هنا تطلع لك طلبات الإضافة والرفض وتغيير الأسماء.');
 }
 const c=mqtt.connect('wss://broker.emqx.io:8084/mqtt',{keepalive:30});
-const send=(id,k,t)=>c.connected&&c.publish(P+'m/'+id,JSON.stringify({from:me,n:name(),k,t,g:F[id]?.at&&Date.now()-F[id].at}),{qos:k==='hi'?0:1});
+const send=(id,k,t)=>c.connected&&c.publish(P+'m/'+id,JSON.stringify({from:me,n:name(),k,t,r:F[id]&&!X[id]&&window.ROOM?.code()||undefined,g:F[id]?.at&&Date.now()-F[id].at}),{qos:k==='hi'?0:1});
 const hi=id=>{if(!H[id])send(id,'hi')},beat=()=>Object.keys(F).forEach(hi);
 function drop(id){delete F[id];delete U[id];W('cg_friends',F);W('cg_funread',U);draw()}
 function note(x,tmp){const t=E('div',x,'toast');document.querySelector('#toasts').append(t);setTimeout(()=>t.remove(),3500);if(!tmp){const i=log.findIndex(y=>y.x===x);if(i>=0)log.splice(i,1);log.unshift({x,at:Date.now()});log.length=Math.min(log.length,30);W('cg_flog',log);draw()}}
@@ -5552,10 +5556,11 @@ c.on('message',(tp,raw)=>{let d;try{d=JSON.parse(raw)}catch(e){return}if(!d||!ok
  if(!F[id]){if(d.k==='bye')return;if(Rj[id]&&!(d.g>=0&&Date.now()-d.g>=Rj[id]+WAIT-5000)){send(id,'no');return}delete D[id];W('cg_fdeny',D);if(!req[id]){note(n+' يرغب بإضافتك');req[id]=n;draw()}return}
  rename(id,n);
  if(d.k==='bye'){if(st[id])st[id].on=false;draw();return}
- const old=st[id];st[id]={on:true,at:Date.now()};if(!old?.on){if(!old||Date.now()-old.at>120000)note(`صديقك "${F[id].name}" متصل`,1);hi(id);draw()}
+ const old=st[id];st[id]={on:true,at:Date.now(),r:typeof d.r==='string'&&/^[\w-]{2,24}$/.test(d.r)?d.r:''};if(old?.on&&old.r!==st[id].r)draw();if(!old?.on){if(!old||Date.now()-old.at>120000)note(`صديقك "${F[id].name}" متصل`,1);hi(id);draw()}
  if(d.k==='msg'&&d.t&&!H[id])keep(id,{t:String(d.t).slice(0,200),at:Date.now()})});
 setInterval(()=>{beat();let x;for(const id in st)if(st[id].on&&Date.now()-st[id].at>75000){st[id].on=false;x=1}if(x)draw()},20000);draw();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)beat()});addEventListener('pageshow',beat);
+let myRoom='';setInterval(()=>{const r=window.ROOM?.code()||'';if(r!==myRoom){myRoom=r;beat()}},3000);
 addEventListener('pagehide',()=>{for(const id in F)if(!H[id])send(id,'bye')});
 const ask=row('hidden'),q=E('p'),yes=E('button','✓'),no=E('button','✗');ask.id='frAsk';yes.id='frYes';no.id='frNo';ask.append(q,row('',yes,no));document.body.append(ask);
 window.FR={me,add:(id,n)=>{delete D[id];add(id,n)},say:x=>note(x,1),deny:id=>{D[id]=Date.now();W('cg_fdeny',D)},request(id,n,done){if(F[id])return done(true);if(Date.now()-(Rj[id]||0)<WAIT)return done(false);
