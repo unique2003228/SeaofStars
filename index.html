@@ -2208,56 +2208,69 @@ window.GAME={
 setInterval(()=>{if(TV.d&&renderer&&camera)tvInit();if(!gameActive)TV.sync?.();if(OM.chat)chatBlocked=true;if(OM.mic&&!voiceBlocked)applyVoiceRestriction(DEVICE_ID,false);},2000);
 async function tvInit(){
   if(TV.busy)return;TV.busy=true;
-  const layer=document.createElement('div'),box=document.createElement('div'),f=document.createElement('iframe');
-  layer.id='tvLayer';layer.style.cssText='position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden';
-  box.style.cssText='position:absolute;left:0;top:0;width:640px;height:360px;transform-origin:0 0;visibility:hidden;background:#000';
-  f.style.cssText='width:640px;height:360px;border:0;display:block;pointer-events:none';f.allow='autoplay; encrypted-media';f.referrerPolicy='strict-origin-when-cross-origin';
-  box.append(f);layer.append(box);renderer.domElement.before(layer);
+  if(!window.YT?.Player)await new Promise(ok=>{window.onYouTubeIframeAPIReady=ok;const c=document.createElement('script');c.src='https://www.youtube.com/iframe_api';document.head.append(c);});
+  const css=document.createElement('style');
+  css.textContent=`#tvLayer{position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+#tvBox{position:absolute;left:0;top:0;width:640px;height:360px;transform-origin:0 0;visibility:hidden;background:#000}
+#tvBox iframe{display:block;border:0;pointer-events:none}#tvBox.z iframe{pointer-events:auto}
+#tvShield{position:absolute;inset:0;display:none;clip-path:polygon(0 0,100% 0,100% 55%,62% 55%,62% 100%,0 100%)}#tvBox.z #tvShield{display:block;pointer-events:auto}
+#tvAd{position:fixed;left:50%;translate:-50% 0;bottom:calc(14px + env(safe-area-inset-bottom));z-index:91;display:flex;align-items:center;gap:8px;height:40px;padding:0 18px;border-radius:99px;border:1px solid #ffd97899;background:linear-gradient(135deg,#1b2a6bd9,#070d30d9);color:#ffe9b0;font:800 13px Tajawal,sans-serif;white-space:nowrap;box-shadow:0 6px 20px #0008,inset 0 1px 0 #fff3;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#tvAd[hidden],body:has(#phone:not(.hidden),.modal:not(.hidden)) #tvAd{display:none}`;
+  const make=(t,id)=>{const e=document.createElement(t);e.id=id;return e;};
+  const layer=make('div','tvLayer'),box=make('div','tvBox'),holder=make('div','tvPlayer'),shield=make('div','tvShield'),ad=make('button','tvAd');
+  box.append(holder,shield);layer.append(box);renderer.domElement.before(layer);ad.hidden=true;document.body.append(css,ad);
   const hole=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:0,opacity:0,blending:THREE.NoBlending,fog:false,toneMapped:false}));hole.renderOrder=1;hole.visible=false;
+  const body=new THREE.Mesh(new THREE.BoxGeometry(1,1,.08),new THREE.MeshStandardMaterial({color:0x0a0c14,metalness:.6,roughness:.3}));body.visible=false;
   const live=x=>{TV.live=x;hole.visible=x;renderer.domElement.style.background=x?'transparent':'';};
-  const body=new THREE.Mesh(new THREE.BoxGeometry(1,1,.08),new THREE.MeshStandardMaterial({color:0x0a0c14,metalness:.6,roughness:.3}));
-  const post=o=>f.contentWindow?.postMessage(JSON.stringify(o),'*'),cmd=(func,...args)=>post({event:'command',func,args});
-  let ready=false,applied='',zoom=false;
-  const ad=document.createElement('button');ad.textContent='تخطي الإعلان';ad.hidden=true;
-  ad.style.cssText='position:fixed;top:calc(64px + env(safe-area-inset-top));left:50%;translate:-50% 0;z-index:91;padding:8px 16px;border-radius:99px;border:1px solid #ffd978;background:#0a1140e6;color:#fff;font:700 13px Tajawal,sans-serif';
-  document.body.append(ad);TV.zoom=()=>{zoom=!zoom;};ad.onclick=TV.zoom;
-  let vol=0,on=false,blocked=false,tried=0,sent=0,beat=0,prev=performance.now();
-  addEventListener('message',e=>{if(e.source!==f.contentWindow)return;let m;try{m=JSON.parse(e.data);}catch(_){return;}
-    ready=true;if(m.info?.playerState===2&&!(TV.d?.p>=0)){if(on&&Date.now()-tried<3000){blocked=true;on=false;cmd('mute');}cmd('playVideo');}});
-  addEventListener('pointerdown',()=>{blocked=false;});
+  let yt,ready=false,cur=null,video='',applied='',zoom=false,label=null,vol=0,sent=-1,beat=0,sought=0,tried=0,blocked=false,prev=performance.now();
+  const want=d=>{const t=d.p>=0?d.p:Math.max(0,(Date.now()-d.at)/1000),n=yt.getDuration?.()||0;return n>0?t%n:t;};
+  // المالك وحده يتحكم: أي إيقاف أو تقديم من اللاعب يرجع فوراً
+  function enforce(force){const t=want(cur),held=cur.p>=0,st=yt.getPlayerState(),now=Date.now();
+    if(force||(now-sought>4000&&Math.abs(yt.getCurrentTime()-t)>(held?.6:2))){sought=now;yt.seekTo(t,true);}
+    if(held){if(st!==2)yt.pauseVideo();}else if(st!==1&&st!==3)yt.playVideo();}
+  yt=new YT.Player(holder,{width:640,height:360,playerVars:{autoplay:1,mute:1,controls:0,disablekb:1,fs:0,playsinline:1,rel:0,hl:'en'},events:{
+    onReady:()=>{ready=true;},
+    onStateChange:e=>{if(!cur)return;const held=cur.p>=0;
+      if(e.data===2&&!held){if(Date.now()-tried<3000){blocked=true;yt.mute();}yt.playVideo();}
+      else if(e.data===1&&held)yt.pauseVideo();}}});
+  addEventListener('pointerdown',()=>{if(blocked){blocked=false;sent=-1;}});
+  ad.onclick=TV.zoom=()=>{zoom=!zoom;};
   const v=new THREE.Vector3();
   function px(x,y,z){v.set(x,y,z).applyMatrix4(camera.matrixWorldInverse);if(v.z>-.15)return null;v.applyMatrix4(camera.projectionMatrix);
     return[(v.x+1)*renderer.domElement.clientWidth/2,(1-v.y)*renderer.domElement.clientHeight/2];}
   TV.sync=function(){camera.updateMatrixWorld();
     const now=performance.now(),dt=Math.min(.1,(now-prev)/1000);prev=now;
-    const d=gameActive&&TV.d&&TV.d.room===Net.code&&(window.ACC?.owner||Date.now()-TV.seen<15000)?TV.d:null,key=d?d.v:'';
-    if(key!==TV.key){TV.key=key;ready=false;applied='';vol=0;on=false;blocked=false;
-      f.src=d?`https://www.youtube.com/embed/${d.v}?autoplay=1&mute=1&playsinline=1&controls=0&enablejsapi=1&loop=1&playlist=${d.v}&start=${Math.max(0,Math.floor((Date.now()-d.at)/1000))}`:'about:blank';}
+    const d=cur=gameActive&&TV.d&&TV.d.room===Net.code&&(window.ACC?.owner||Date.now()-TV.seen<15000)?TV.d:null;
     body.visible=!!d;
-    if(!d){box.style.visibility='hidden';live(false);ad.hidden=true;zoom=false;return;}
+    if(!d||!ready){box.style.visibility='hidden';live(false);ad.hidden=true;zoom=false;box.className='';layer.style.cssText='';
+      if(!d&&video){yt.stopVideo();video='';}return;}
     const w=d.w,h=w*9/16,cy=d.h+h/2,rx=Math.cos(d.ry)*w/2,rz=-Math.sin(d.ry)*w/2;
     if(body.parent!==scene)scene.add(body,hole);
-    hole.position.set(d.x,cy,d.z);hole.rotation.y=d.ry;hole.scale.set(w,h,1);
     body.position.set(d.x-Math.sin(d.ry)*.07,cy,d.z-Math.cos(d.ry)*.07);body.rotation.y=d.ry;body.scale.set(w*1.05,h*1.09,1);
-    const dist=Math.hypot(player.pos.x-d.x,player.pos.z-d.z);
+    hole.position.set(d.x,cy,d.z);hole.rotation.y=d.ry;hole.scale.set(w,h,1);
     let m='';
-    if((camera.position.x-d.x)*Math.sin(d.ry)+(camera.position.z-d.z)*Math.cos(d.ry)>0){
+    if(zoom){const k=Math.min(innerWidth*.96/640,(innerHeight-130)/360);m=`translate(${(innerWidth-640*k)/2}px,${(innerHeight-360*k)/2}px) scale(${k})`;}
+    else if((camera.position.x-d.x)*Math.sin(d.ry)+(camera.position.z-d.z)*Math.cos(d.ry)>0){
       const q=[px(d.x-rx,cy+h/2,d.z-rz),px(d.x+rx,cy+h/2,d.z+rz),px(d.x+rx,cy-h/2,d.z+rz),px(d.x-rx,cy-h/2,d.z-rz)];
       if(q.every(Boolean))m=quad(q,640,360);}
-    if(zoom){const k=Math.min(innerWidth*.96/640,innerHeight*.7/360);m=`translate(${(innerWidth-640*k)/2}px,${(innerHeight-360*k)/2}px) scale(${k})`;}
-    layer.style.zIndex=zoom?90:0;f.style.pointerEvents=zoom?'auto':'none';ad.textContent=zoom?'رجوع للعبة':'تخطي الإعلان';ad.hidden=false;
-    const state=d.at+'|'+d.p;if(ready&&state!==applied){applied=state;
-      if(d.p>=0){cmd('seekTo',d.p,true);cmd('pauseVideo');}else{cmd('seekTo',Math.max(0,(Date.now()-d.at)/1000),true);cmd('playVideo');}}
-    box.style.visibility=m?'visible':'hidden';if(m)box.style.transform=m;
+    box.style.visibility=m?'visible':'hidden';if(m)box.style.transform=m;box.className=zoom?'z':'';
     live(!!m&&!zoom);
-    // الصوت: كامل لين ٦ متر ويخف تدريجياً إلى صفر عند ٢٢
-    const goal=d.snd===false||blocked?0:Math.max(0,Math.min(1,(22-dist)/16))*(TV.off?0:TV.vol);
+    // الخلفية السوداء تمنع ظهور أي أزرار مخفية من فتحة الشاشة
+    layer.style.background=zoom?'#000e':m?'#000':'';layer.style.zIndex=zoom?90:1;layer.style.pointerEvents=zoom?'auto':'none';
+    ad.hidden=false;
+    if(label!==zoom){label=zoom;ad.innerHTML=zoom?'رجوع للعبة':'<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M13 5v14L3 12zM22 5v14l-10-7z"/></svg>تخطي الإعلان';}
+    const state=d.at+'|'+d.p;
+    if(d.v!==video){video=d.v;applied=state;sought=Date.now();yt.loadVideoById(d.v,want(d));}
+    else if(state!==applied){applied=state;enforce(true);}
+    else if(now>beat){beat=now+1000;enforce();}
+    // الصوت: كامل لين ٦ متر ويخف إلى صفر عند ٢٢
+    const dist=Math.hypot(player.pos.x-d.x,player.pos.z-d.z);
+    const goal=d.snd===false||blocked||TV.off?0:Math.max(0,Math.min(1,(22-dist)/16))*(TV.vol??100);
     vol+=(goal-vol)*Math.min(1,dt*2.5);
-    if(now>beat){beat=now+1000;post({event:'listening'});sent=-1;}
     const n=Math.round(vol);
-    if(n!==sent){sent=n;cmd('setVolume',n);
-      if(n>0){if(!on){on=true;tried=Date.now();}cmd('unMute');}else{on=false;cmd('mute');}}
-  };}
+    if(n!==sent){sent=n;yt.setVolume(n);if(n>0){if(yt.isMuted()){tried=Date.now();yt.unMute();}}else yt.mute();}
+  };
+}
 function quad([p0,p1,p2,p3],W,H){
   const dx1=p1[0]-p2[0],dx2=p3[0]-p2[0],sx=p0[0]-p1[0]+p2[0]-p3[0],dy1=p1[1]-p2[1],dy2=p3[1]-p2[1],sy=p0[1]-p1[1]+p2[1]-p3[1];
   const det=dx1*dy2-dx2*dy1;if(!det)return '';
