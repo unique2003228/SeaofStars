@@ -5929,7 +5929,7 @@ $('gName').onkeydown=$('gName').onkeyup=e=>e.stopPropagation();
 function view(text,go,act,alt,altAct){
   gate.style.display='grid';msg(text);
   $('gName').style.display=act===claim?'':'none';
-  for(const [el,t,f] of[[$('gGo'),go,act],[$('gAlt'),alt,altAct]]){el.style.display=t?'':'none';el.textContent=t||'';el.onclick=f||null;}}
+  for(const [el,t,f] of[[$('gGo'),go,act],[$('gAlt'),alt,altAct]]){el.style.display=t?'':'none';el.textContent=t||'';el.onclick=f||null;el.classList.toggle('gbtn',f===login);}}
 const login=()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>msg(
   e.code==='auth/unauthorized-domain'?'أضف دومين موقعك في Authorized domains':
   e.code==='auth/popup-blocked'?'المتصفح منع نافذة الدخول، اسمح بها':'ما تم الدخول: '+e.code));
@@ -5960,7 +5960,7 @@ btn.onclick=()=>{if(auth.currentUser){save();signOut(auth);}else showLogin();};
 view('لحظة...');
 onAuthStateChanged(auth,async u=>{
   ready=null;window.ACC.user='';window.ACC.owner=false;
-  btn.textContent=u?'تسجيل خروج':'تسجيل الدخول بقوقل';
+  btn.textContent=u?'تسجيل خروج':'تسجيل الدخول بقوقل';btn.classList.toggle('gbtn',!u);
   if(!u)return showLogin();
   try{
     const data=(await getDoc(doc(db,'users',u.uid))).data()||{},prev=ls('cg_owner');
@@ -5976,5 +5976,9 @@ onAuthStateChanged(auth,async u=>{
 setInterval(save,60000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
 </script>
+<style>
+/* زر قوقل: خلفية بيضاء وشعار قوقل الرسمي من سيرفر قوقل */
+html body button.gbtn.gbtn{background:#fff url("https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg") no-repeat right 18px center/26px 26px!important;color:#1f1f1f!important;border:1px solid #fff!important;text-shadow:none!important;padding-inline:52px!important}
+</style>
 </body>
 </html>
