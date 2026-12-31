@@ -1497,8 +1497,23 @@ async function readFileBuffer(file){
     reader.onabort=()=>reject(new Error('تم إلغاء قراءة الملف'));reader.readAsArrayBuffer(file);
   });
 }
+// تصغير خامات الجوال بالتوازي وبدون تجميد الشاشة
+async function shrinkTextures(root){
+  const textures=new Set(),resized=new Map();
+  root.traverse(o=>{for(const m of [].concat(o.material||[]))
+    for(const t of [...Object.values(m),...Object.values(m.uniforms||{}).map(u=>u?.value)])
+      if(t?.isTexture&&!t.isDataTexture&&t.image)textures.add(t);});
+  await Promise.all([...textures].map(t=>{
+    const img=t.image,k=1024/Math.max(img.width,img.height);
+    if(!(k<1))return null;
+    if(!resized.has(img))resized.set(img,createImageBitmap(img,{resizeWidth:Math.round(img.width*k),resizeHeight:Math.round(img.height*k),resizeQuality:'medium',premultiplyAlpha:'none',colorSpaceConversion:'none'}));
+    return resized.get(img).then(small=>{t.image=small;t.needsUpdate=true;}).catch(()=>{});
+  }));
+}
 let vrmQueue=Promise.resolve();
+let vrmSpare=null; // نموذج تم التحقق منه، نستخدمه بدل تحليل نفس الملف مرة ثانية
 function loadVRMFromBuffer(raw){
+  if(vrmSpare&&vrmSpare.raw===raw){const v=vrmSpare.vrm;vrmSpare=null;return Promise.resolve(v);}
   const task=vrmQueue.then(()=>parseVRM(raw).catch(()=>new Promise(r=>setTimeout(r,700)).then(()=>parseVRM(raw))));
   vrmQueue=task.catch(()=>{});return task;
 }
@@ -1522,11 +1537,8 @@ async function parseVRM(raw){
     else vrm.scene.rotation.y += Math.PI;
     vrm.scene.updateMatrixWorld(true);
   }
-  try{VRMUtils.removeUnnecessaryVertices(vrm.scene);VRMUtils.removeUnnecessaryJoints(vrm.scene);}catch(e){}
-  if(matchMedia('(pointer: coarse)').matches)vrm.scene.traverse(o=>{for(const m of [].concat(o.material||[]))
-    for(const t of [...Object.values(m),...Object.values(m.uniforms||{}).map(u=>u?.value)]){
-      const i=t?.isTexture&&!t.isDataTexture&&t.image,max=i?Math.max(i.width,i.height):0;
-      if(max>1024)try{const c=document.createElement('canvas');c.width=Math.round(i.width*1024/max);c.height=Math.round(i.height*1024/max);c.getContext('2d').drawImage(i,0,0,c.width,c.height);t.image=c;t.needsUpdate=true;}catch(e){}}});
+  try{VRMUtils.removeUnnecessaryJoints(vrm.scene);}catch(e){}
+  if(matchMedia('(pointer: coarse)').matches)await shrinkTextures(vrm.scene);
   return vrm;
 }
 async function loadCustomVRM(charId='custom'){
@@ -4963,7 +4975,8 @@ $('#vrmFileInput').onchange=async (e)=>{
     pendingCustomBuffer=buf;
     await cacheVRM(localVrmKey(draft.charId),buf);
     $('#vrmFileName').textContent=file.name+' ('+(file.size/1024/1024).toFixed(1)+' MB)';
-    if(vrm){try{VRMUtils.deepDispose(vrm.scene);}catch(e){};refreshPreview();toast('تم التحقق من ملف VRM وحفظه');}
+    if(vrm){if(vrmSpare)try{VRMUtils.deepDispose(vrmSpare.vrm.scene);}catch(e){}
+      vrmSpare={raw:buf,vrm};refreshPreview();toast('تم التحقق من ملف VRM وحفظه');}
   }catch(err){
     pendingCustomBuffer=null;
     $('#vrmFileName').textContent='فشل تحميل الملف — اختر ملف VRM آخر';
@@ -5398,7 +5411,7 @@ const albDb=new Promise((ok,no)=>{const r=indexedDB.open('cg_album',1);r.onupgra
 const albSave=()=>albDb.then(d=>d.transaction('s','readwrite').objectStore('s').put(Ph.shots,'shots')).catch(()=>toast('تعذر حفظ الصورة'));
 albDb.then(d=>{const q=d.transaction('s').objectStore('s').get('shots');q.onsuccess=()=>{Ph.shots=[...new Set([...Ph.shots,...(q.result||[])])];if(Ph.shots[0])$('#phThumb').style.backgroundImage=`url(${Ph.shots[0]})`;};}).catch(()=>{});
 navigator.storage?.persist?.();
-const isPh=p=>!!ITEMS[p]?.phone,show=(id,on)=>$('#'+id).classList.toggle('hidden',!on);
+const isPh=p=>!!ITEMS[p]?.phone,show=(id,on)=>$('#'+id)?.classList.toggle('hidden',!on);
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
 const phClock=t=>new Date(t).toLocaleTimeString('ar-SA-u-ca-gregory-nu-latn',{hour:'numeric',minute:'2-digit'});
 function badge(){let n=0;Ph.unread.forEach(v=>n+=v);for(const id of ['btnPhone','phAppMsg'])$('#'+id).dataset.n=n||'';}
@@ -5418,6 +5431,7 @@ function phFriends(force){const L=$('#phFr'),list=(window.FR?.list()||[]).sort((
  if(!list.length)L.append('ما عندك أصدقاء للحين');
  for(const f of list){const row=document.createElement('div'),t=document.createElement('span'),b=document.createElement('button');
   row.style.cssText='display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:14px;background:#ffffff1f';t.style.flex='1';t.textContent=(f.on?'🟢 ':'⚪ ')+f.name;
+  if(f.un&&f.name!=='@'+f.un){const h=document.createElement('small');h.textContent='\u2066@'+f.un+'\u2069';h.style.cssText='display:block;opacity:.7';t.append(h);}
   const no=!f.on||f.hid||f.ni;b.textContent=f.ni&&f.on?'ما يستقبل':f.wait?'انرسلت ✓':'دعوة';b.disabled=no||f.wait;b.style.cssText='padding:6px 14px;border-radius:12px;border:0;color:#fff;background:#1f9d68;opacity:'+(b.disabled?.45:1);
   b.onclick=()=>{window.FR.invite(f.id);phFriends(true);};row.append(t,b);L.append(row);}}
 setInterval(()=>{if(Ph.open&&Ph.view==='fr')phFriends();},1500);
@@ -5942,7 +5956,7 @@ const L=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){retur
 const E=(t,x,c,f)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;if(f)e.onclick=f;return e},row=(c,...k)=>{const e=E('div',null,c);e.append(...k);return e};
 let me=L('cg_fid');if(!me){me=Math.random().toString(36).slice(2,10);W('cg_fid',me)}
 const WAIT=300000,H=L('cg_fhide',{}),X=L('cg_fnojoin',{}),Rj=L('cg_frej',{}),D=L('cg_fdeny',{});
-const F=L('cg_friends',{}),M=L('cg_fmsg',{}),U=L('cg_funread',{}),log=L('cg_flog',[]).map(x=>typeof x==='string'?{x,at:0}:x).filter(x=>x?.x&&!/^صديقك ".*" متصل$/.test(x.x)).slice(0,30),st={},req={},P='mojtama_ghoom_friends_v1/',name=()=>window.ACC?.user?'@'+window.ACC.user:L('cg_pf')?.name||'لاعب',ok=i=>/^[a-z0-9]{6,12}$/.test(i);
+const F=L('cg_friends',{}),M=L('cg_fmsg',{}),U=L('cg_funread',{}),log=L('cg_flog',[]).map(x=>typeof x==='string'?{x,at:0}:x).filter(x=>x?.x&&!/^صديقك ".*" متصل$/.test(x.x)).slice(0,30),st={},req={},P='mojtama_ghoom_friends_v1/',name=()=>L('cg_pf')?.name||(window.ACC?.user?'@'+window.ACC.user:'لاعب'),rU={},UN=/^[a-z0-9_]{3,16}$/,ok=i=>/^[a-z0-9]{6,12}$/.test(i);
 const home=document.querySelector('#scr-title');if(!home||!window.mqtt)return;
 let tab='friends',cur='',seen=L('cg_fseen',0),mark=seen,sel='',arm='',shown='';
 const btn=E('button',null,null,()=>{page.hidden=false;cur='';mark=seen;draw()}),page=row(''),title=E('h2',null,'frT'),sub=E('small'),tabs=row(''),addBar=row(''),body=row(''),inp=E('input'),form=E('form',null,'frL'),mi=E('input'),go=E('button','إرسال','pri');
@@ -5957,6 +5971,8 @@ page.append(row('frL frHead',row('frG',title,sub),E('button','رجوع',null,()=
 home.append(btn);document.body.append(page);
 for(const i of [inp,mi])i.onkeydown=i.onkeyup=e=>e.stopPropagation();
 const av=id=>E('span',(F[id]?.name||req[id]).charAt(0),st[id]?.on?'frAv on':'frAv'),status=id=>st[id]?.on?'متصل الآن':'غير متصل';
+// اليوزر يطلع تحت الاسم، ومعزول عشان @ ما تنقلب مع العربي
+const at=(u,n)=>u&&n!=='@'+u?'\u2066@'+u+'\u2069':'',un=id=>at(F[id]?.un,F[id]?.name),sm=t=>t?E('small',t):'';
 const open=id=>{cur=id;delete U[id];W('cg_funread',U);draw()},empty=t=>{if(!body.firstChild)body.append(E('small',t))};
 function draw(){
  myU.textContent=window.ACC?.user?'@'+window.ACC.user:'سجل دخولك';
@@ -5965,7 +5981,7 @@ function draw(){
  const n={friends:Object.keys(req).length,msgs:Object.values(U).reduce((a,b)=>a+b,0),news:log.filter(x=>x.at>seen).length};
  btn.dataset.n=n.friends+n.msgs+n.news||'';if(page.hidden)return;
  const view=cur||tab,same=view===shown,top=same?body.scrollTop:0,end=!same||body.scrollHeight-top-body.clientHeight<60;shown=view;
- title.textContent=cur?F[cur].name:'الأصدقاء';sub.textContent=cur?status(cur):'';
+ title.textContent=cur?F[cur].name:'الأصدقاء';sub.textContent=cur?[un(cur),status(cur)].filter(Boolean).join(' · '):'';
  tabs.hidden=!!cur;addBar.hidden=!!cur||tab!=='friends';form.hidden=!cur;body.textContent='';
  for(const k in TABS){tb[k].textContent=TABS[k];if(n[k])tb[k].append(E('span',n[k],'frNum'));tb[k].className=k===tab?'sel':''}
  if(cur){chatView();body.scrollTop=end?body.scrollHeight:top;return}
@@ -5979,12 +5995,12 @@ const head=t=>body.append(E('h3',t,'frH'));
 function friendsView(){
  body.append(E('button',window.FR.noInv()?'الدعوات موقفة، اضغط للتشغيل':'إلغاء الدعوات','frClear frInvT',()=>window.FR.toggleInv()));
  const asks=Object.keys(req);if(asks.length)head('طلبات الإضافة');
- for(const id of asks)body.append(row('frL frC new',av(id),row('frG',E('b',req[id]),E('small','يرغب بإضافتك')),E('button','قبول','pri',()=>add(id,req[id])),E('button','رفض',null,()=>{Rj[id]=Date.now();W('cg_frej',Rj);delete req[id];send(id,'no');draw()})));
+ for(const id of asks)body.append(row('frL frC new',av(id),row('frG',E('b',req[id]),sm(at(rU[id],req[id])),E('small','يرغب بإضافتك')),E('button','قبول','pri',()=>add(id,req[id],rU[id])),E('button','رفض',null,()=>{Rj[id]=Date.now();W('cg_frej',Rj);delete req[id];send(id,'no');draw()})));
  for(const [t,on] of [['المتصلين الآن',true],['غير المتصلين',false]]){
   const list=Object.keys(F).filter(i=>!!st[i]?.on===on);if(!list.length)continue;head(t+' ('+list.length+')');
   for(const id of list){
    const more=E('button','⋯','frMore',()=>{sel=sel===id?'':id;arm='';draw()});more.setAttribute('aria-label','خيارات الصديق');
-   const card=row('frC',row('frL',av(id),row('frG',E('b',F[id].name),E('small',status(id)+(H[id]?'، مخفي عنه':'')+(st[id]?.on&&st[id].r?'، في روم عام':'')+(X[id]?'، ممنوع من الانضمام':''))),E('button','مراسلة','pri',()=>open(id)),more));
+   const card=row('frC',row('frL',av(id),row('frG',E('b',F[id].name),sm(un(id)),E('small',status(id)+(H[id]?'، مخفي عنه':'')+(st[id]?.on&&st[id].r?'، في روم عام':'')+(X[id]?'، ممنوع من الانضمام':''))),E('button','مراسلة','pri',()=>open(id)),more));
    const r=st[id]?.on&&st[id].r;if(r){const full=window.ROOM?.full(r),j=E('button',full?'الروم ممتلئ':'انضم لرومه','pri frJoin',()=>{page.hidden=true;window.ROOM?.join(r)});j.disabled=!!full;card.append(j)}
    if(sel===id)card.append(row('frActs',E('button',H[id]?'إظهار اتصالي':'إخفاء اتصالي',null,()=>{if(H[id]){delete H[id];hi(id)}else{H[id]=1;send(id,'bye')}W('cg_fhide',H);draw()}),E('button',X[id]?'السماح بانضمامه':'منع انضمامه',null,()=>{if(X[id])delete X[id];else X[id]=1;W('cg_fnojoin',X);hi(id);draw()}),E('button',arm===id?'تأكيد الحذف؟':'حذف الصديق','frDel',()=>{if(arm===id){arm='';drop(id)}else{arm=id;draw()}})));
    body.append(card)}}
@@ -5993,7 +6009,7 @@ function friendsView(){
 function msgsView(){
  const last=id=>M[id].at(-1);
  for(const id of Object.keys(F).filter(i=>M[i]?.length).sort((a,b)=>(last(b).at||0)-(last(a).at||0))){
-  const r=row('frL frC',av(id),row('frG',E('b',F[id].name),E('small',(last(id).me?'أنت: ':'')+last(id).t)));if(U[id])r.append(E('span',U[id],'frNum'));r.onclick=()=>open(id);body.append(r)}
+  const r=row('frL frC',av(id),row('frG',E('b',F[id].name),sm(un(id)),E('small',(last(id).me?'أنت: ':'')+last(id).t)));if(U[id])r.append(E('span',U[id],'frNum'));r.onclick=()=>open(id);body.append(r)}
  empty('ما فيه رسائل. ابدأ من قائمة أصدقائك.');
 }
 function newsView(){
@@ -6003,19 +6019,23 @@ function newsView(){
 }
 let NI=localStorage.getItem('cg_noinv')==='1';
 const c=mqtt.connect('wss://broker.emqx.io:8084/mqtt',{keepalive:30});
-const send=(id,k,t)=>c.connected&&c.publish(P+'m/'+id,JSON.stringify({from:me,n:name(),k,t,ni:NI?1:undefined,r:F[id]&&!X[id]&&window.ROOM?.code()||undefined,g:F[id]?.at&&Date.now()-F[id].at}),{qos:k==='hi'?0:1});
+const send=(id,k,t)=>c.connected&&c.publish(P+'m/'+id,JSON.stringify({from:me,n:name(),u:window.ACC?.user||undefined,k,t,ni:NI?1:undefined,r:F[id]&&!X[id]&&window.ROOM?.code()||undefined,g:F[id]?.at&&Date.now()-F[id].at}),{qos:k==='hi'?0:1});
 const hi=id=>{if(!H[id])send(id,'hi')},beat=()=>Object.keys(F).forEach(hi);
 function drop(id){delete F[id];delete U[id];W('cg_friends',F);W('cg_funread',U);draw()}
 function note(x,tmp){const t=E('div',x,'toast');document.querySelector('#toasts').append(t);setTimeout(()=>t.remove(),3500);if(!tmp){const i=log.findIndex(y=>y.x===x);if(i>=0)log.splice(i,1);log.unshift({x,at:Date.now()});log.length=Math.min(log.length,30);W('cg_flog',log);draw()}}
-function add(id,n){if(!ok(id)||id===me)return note('الكود غير صحيح',1);if(F[id]){delete req[id];return note('هو صديقك بالفعل',1)}const w=WAIT-(Date.now()-(D[id]||0));if(w>0)return note('رفض طلبك، جرّب بعد '+Math.ceil(w/60000)+' دقيقة',1);delete D[id];delete Rj[id];W('cg_frej',Rj);F[id]=F[id]||{name:n||id,at:Date.now()};delete req[id];W('cg_friends',F);hi(id);draw()}
-function rename(id,n){const f=F[id];n=String(n||'').slice(0,20);if(!n||n===f.name)return;const old=f.name;f.name=n;W('cg_friends',F);if(old!==id)note(`صديقك "${old}" غيّر اسمه إلى "${n}"`)}
+function add(id,n,u){if(!ok(id)||id===me)return note('الكود غير صحيح',1);if(F[id]){delete req[id];return note('هو صديقك بالفعل',1)}const w=WAIT-(Date.now()-(D[id]||0));if(w>0)return note('رفض طلبك، جرّب بعد '+Math.ceil(w/60000)+' دقيقة',1);delete D[id];delete Rj[id];W('cg_frej',Rj);F[id]=F[id]||{name:n||id,at:Date.now()};if(u||/^@/.test(n))F[id].un=u||n.slice(1);delete req[id];W('cg_friends',F);hi(id);draw()}
+function rename(id,n,u){const f=F[id],old=f.name;n=String(n||'').slice(0,20)||old;
+ // نسخة قديمة عند صديقك ترسل اليوزر مكان الاسم: ناخذه كيوزر ونخلي الاسم المحفوظ
+ if(!u&&n[0]==='@'&&UN.test(n.slice(1))){u=n.slice(1);if(old[0]!=='@'&&old!==id)n=old}
+ u=u||f.un;if(n===old&&u===f.un)return;f.name=n;if(u)f.un=u;W('cg_friends',F);
+ if(n!==old&&old!==id&&old[0]!=='@')note(`صديقك "${old}" غيّر اسمه إلى "${n}"`);draw()}
 function keep(id,m){(M[id]=M[id]||[]).push(m);M[id]=M[id].slice(-100);W('cg_fmsg',M);if(!m.me&&(page.hidden||cur!==id)){U[id]=(U[id]||0)+1;W('cg_funread',U);note('رسالة من '+F[id].name,1)}draw()}
 form.onsubmit=e=>{e.preventDefault();const t=mi.value.trim();if(!t||!F[cur]||!st[cur]?.on||H[cur])return;send(cur,'msg',t);mi.value='';keep(cur,{me:1,t,at:Date.now()})};
 c.on('connect',()=>{c.publish(P+'p/'+me,'',{retain:true});c.subscribe(P+'m/'+me,beat)});
-c.on('message',(tp,raw)=>{let d;try{d=JSON.parse(raw)}catch(e){return}if(!d||!ok(d.from))return;const id=d.from,n=String(d.n||'لاعب').slice(0,20);
+c.on('message',(tp,raw)=>{let d;try{d=JSON.parse(raw)}catch(e){return}if(!d||!ok(d.from))return;const id=d.from,n=String(d.n||'لاعب').slice(0,20),u=typeof d.u==='string'&&UN.test(d.u)?d.u:'';
  if(d.k==='no'){if(F[id]){D[id]=Date.now();W('cg_fdeny',D);drop(id);note(n+' رفض طلبك')}return}
- if(!F[id]){if(d.k==='bye'||d.k==='inv'||d.k==='invno'||d.k==='invoff')return;if(Rj[id]&&!(d.g>=0&&Date.now()-d.g>=Rj[id]+WAIT-5000)){send(id,'no');return}delete D[id];W('cg_fdeny',D);if(!req[id]){note(n+' يرغب بإضافتك');req[id]=n;draw()}return}
- rename(id,n);
+ if(!F[id]){if(d.k==='bye'||d.k==='inv'||d.k==='invno'||d.k==='invoff')return;if(Rj[id]&&!(d.g>=0&&Date.now()-d.g>=Rj[id]+WAIT-5000)){send(id,'no');return}delete D[id];W('cg_fdeny',D);if(!req[id]){note(n+' يرغب بإضافتك');req[id]=n;rU[id]=u;draw()}return}
+ rename(id,n,u);
   if(d.k==='inv'){if(NI){send(id,'invoff');return}if(!H[id]&&typeof d.room==='string'&&/^[\w-]{2,24}$/.test(d.room))invited(id,d.room);return}
   if(d.k==='invoff'){if(st[id])st[id].ni=true;note(F[id].name+' موقف الدعوات',1);return}
   if(d.k==='invno'){note(F[id].name+' رفض دعوتك',1);return}
@@ -6024,15 +6044,15 @@ c.on('message',(tp,raw)=>{let d;try{d=JSON.parse(raw)}catch(e){return}if(!d||!ok
  if(d.k==='msg'&&d.t&&!H[id])keep(id,{t:String(d.t).slice(0,200),at:Date.now()})});
 setInterval(()=>{beat();let x;for(const id in st)if(st[id].on&&Date.now()-st[id].at>75000){st[id].on=false;x=1}if(x)draw()},20000);draw();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)beat()});addEventListener('pageshow',beat);
-let myRoom='';setInterval(()=>{const r=window.ROOM?.code()||'';if(r!==myRoom){myRoom=r;beat()}},3000);
+let myRoom='',myName=name();setInterval(()=>{const r=window.ROOM?.code()||'',n=name();if(r!==myRoom||n!==myName){myRoom=r;myName=n;beat()}},3000);
 addEventListener('pagehide',()=>{for(const id in F)if(!H[id])send(id,'bye')});
 const ask=row('hidden'),q=E('p'),yes=E('button','✓'),no=E('button','✗');ask.id='frAsk';yes.id='frYes';no.id='frNo';ask.append(q,row('',yes,no));document.body.append(ask);
 const sent={},inv=row('hidden'),it=E('p'),iy=E('button','✓'),ino=E('button','✗');inv.id='invAsk';iy.id='invYes';ino.id='invNo';inv.setAttribute('role','dialog');iy.innerHTML=document.querySelector('#holdYes').innerHTML;ino.innerHTML=document.querySelector('#holdNo').innerHTML;iy.setAttribute('aria-label','قبول');ino.setAttribute('aria-label','رفض');inv.append(it,row('',iy,ino));document.body.append(inv);
 let invT;function invited(id,room){const close=()=>{inv.className='hidden';clearTimeout(invT)};close();it.textContent='لديك دعوة انضمام من صديقك "'+F[id].name+'"';inv.className='';invT=setTimeout(close,30000);
  iy.onclick=()=>{close();page.hidden=true;window.ROOM?.move(room)};ino.onclick=()=>{close();send(id,'invno')}}
 function invite(id){const room=window.ROOM?.now();if(!room)return note('ادخل خادم أولاً عشان تدعوه',1);if(H[id])return note('أنت مخفي عنه',1);if(!st[id]?.on||st[id].ni)return note('ما يقدر يستقبل دعوة الحين',1);if(!c.connected)return note('ما فيه اتصال، جرّب بعد شوي',1);
- c.publish(P+'m/'+id,JSON.stringify({from:me,n:name(),k:'inv',room}),{qos:1});sent[id]=Date.now();note('انرسلت الدعوة لـ '+F[id].name,1)}
-window.FR={me,invite,noInv:()=>NI,toggleInv(){NI=!NI;try{localStorage.setItem('cg_noinv',NI?'1':'0')}catch(e){}if(NI)inv.className='hidden';beat();note(NI?'وقفت الدعوات':'شغلت الدعوات',1);draw()},list:()=>Object.keys(F).map(id=>({id,name:F[id].name,on:!!st[id]?.on,hid:!!H[id],ni:!!st[id]?.ni,wait:Date.now()-(sent[id]||0)<15000})),has:id=>!!F[id],add:(id,n)=>{delete D[id];add(id,n)},say:x=>note(x,1),deny:id=>{D[id]=Date.now();W('cg_fdeny',D)},request(id,n,done){if(F[id])return done(true);if(Date.now()-(Rj[id]||0)<WAIT)return done(false);
+ c.publish(P+'m/'+id,JSON.stringify({from:me,n:name(),u:window.ACC?.user||undefined,k:'inv',room}),{qos:1});sent[id]=Date.now();note('انرسلت الدعوة لـ '+F[id].name,1)}
+window.FR={me,invite,noInv:()=>NI,toggleInv(){NI=!NI;try{localStorage.setItem('cg_noinv',NI?'1':'0')}catch(e){}if(NI)inv.className='hidden';beat();note(NI?'وقفت الدعوات':'شغلت الدعوات',1);draw()},list:()=>Object.keys(F).map(id=>({id,name:F[id].name,un:F[id].un,on:!!st[id]?.on,hid:!!H[id],ni:!!st[id]?.ni,wait:Date.now()-(sent[id]||0)<15000})),has:id=>!!F[id],add:(id,n)=>{delete D[id];add(id,n)},say:x=>note(x,1),deny:id=>{D[id]=Date.now();W('cg_fdeny',D)},request(id,n,done){if(F[id])return done(true);if(Date.now()-(Rj[id]||0)<WAIT)return done(false);
  q.textContent=n+' يرغب بإضافتك';ask.className='';
  yes.onclick=()=>{ask.className='hidden';delete D[id];add(id,n);done(true)};no.onclick=()=>{ask.className='hidden';Rj[id]=Date.now();W('cg_frej',Rj);done(false)}}};
 })();
