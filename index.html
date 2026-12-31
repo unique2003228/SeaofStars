@@ -518,6 +518,7 @@ button{transition:scale .15s,filter .15s}button:active{scale:.9;filter:brightnes
     <button class="btn" id="btnJoin">الانضمام بكود</button>
     <button class="btn" id="btnRooms">الغرف المفتوحة</button>
     <button class="btn" id="btnFree">دخول العالم الحر</button>
+    <button class="btn ghost" id="btnGoogle">تسجيل الدخول بقوقل</button>
     <button class="btn ghost" id="btnSettings">الإعدادات</button>
     <button class="btn ghost" id="btnFull">ملء الشاشة</button>
     <button class="btn ghost" id="btnPrivacy">سياسة الخصوصية</button>
@@ -2150,6 +2151,7 @@ function skUI(){
   skView();}
 // ===== AFK =====
 const AFK={t:Date.now(),warned:false};
+window.SkTime={get:()=>Math.floor(Sk.sec),toast,set:v=>{Sk.sec=+v||0;try{localStorage.setItem('cg_playsec',Sk.sec);}catch(e){}skUI();}};
 function afkState(){return document.hidden?2:Date.now()-AFK.t>60000?1:0;}
 function afkSend(){if(!gameActive)return;const st=localState();
   if(Net.mode==='host')Net.conns.forEach(c=>safeSend(c,st));else if(Net.mode==='guest')sendGuestPacket(st);}
@@ -5809,7 +5811,7 @@ const L=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){retur
 const E=(t,x,c,f)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;if(f)e.onclick=f;return e},row=(c,...k)=>{const e=E('div',null,c);e.append(...k);return e};
 let me=L('cg_fid');if(!me){me=Math.random().toString(36).slice(2,10);W('cg_fid',me)}
 const WAIT=300000,H=L('cg_fhide',{}),X=L('cg_fnojoin',{}),Rj=L('cg_frej',{}),D=L('cg_fdeny',{});
-const F=L('cg_friends',{}),M=L('cg_fmsg',{}),U=L('cg_funread',{}),log=L('cg_flog',[]).map(x=>typeof x==='string'?{x,at:0}:x).filter(x=>x?.x&&!/^صديقك ".*" متصل$/.test(x.x)).slice(0,30),st={},req={},P='mojtama_ghoom_friends_v1/',name=()=>L('cg_pf')?.name||'لاعب',ok=i=>/^[a-z0-9]{6,12}$/.test(i);
+const F=L('cg_friends',{}),M=L('cg_fmsg',{}),U=L('cg_funread',{}),log=L('cg_flog',[]).map(x=>typeof x==='string'?{x,at:0}:x).filter(x=>x?.x&&!/^صديقك ".*" متصل$/.test(x.x)).slice(0,30),st={},req={},P='mojtama_ghoom_friends_v1/',name=()=>window.ACC?.user?'@'+window.ACC.user:L('cg_pf')?.name||'لاعب',ok=i=>/^[a-z0-9]{6,12}$/.test(i);
 const home=document.querySelector('#scr-title');if(!home||!window.mqtt)return;
 let tab='friends',cur='',seen=L('cg_fseen',0),mark=seen,sel='',arm='',shown='';
 const btn=E('button',null,null,()=>{page.hidden=false;cur='';mark=seen;draw()}),page=row(''),title=E('h2',null,'frT'),sub=E('small'),tabs=row(''),addBar=row(''),body=row(''),inp=E('input'),form=E('form',null,'frL'),mi=E('input'),go=E('button','إرسال','pri');
@@ -5817,15 +5819,16 @@ btn.id='frBtn';btn.setAttribute('aria-label','أصدقائي');btn.innerHTML='<s
 page.id='frPage';page.hidden=true;tabs.id='frTabs';addBar.id='frAdd';body.id='frBody';
 const TABS={friends:'أصدقائي',msgs:'الرسائل',news:'الإشعارات'},tb={};
 for(const k in TABS){tb[k]=E('button',null,null,()=>{if(k==='news')mark=seen;tab=k;arm='';draw()});tabs.append(tb[k])}
-inp.placeholder='أدخل كود صديقك';mi.placeholder='اكتب رسالة';mi.maxLength=200;form.append(mi,go);
-addBar.append(row('frL frC',row('frG',E('small','كودك، أرسله لصاحبك'),E('b',me)),E('button','نسخ',null,()=>navigator.clipboard?.writeText(me).then(()=>note('انتسخ الكود',1)))),
- row('frL',inp,E('button','إضافة','pri',()=>{add(inp.value.trim().toLowerCase());inp.value=''})));
+const myU=E('b');inp.placeholder='أدخل يوزر صاحبك';mi.placeholder='اكتب رسالة';mi.maxLength=200;form.append(mi,go);
+addBar.append(row('frL frC',row('frG',E('small','يوزرك، أرسله لصاحبك'),myU),E('button','نسخ',null,()=>navigator.clipboard?.writeText(window.ACC?.user||'').then(()=>note('انتسخ اليوزر',1)))),
+ row('frL',inp,E('button','إضافة','pri',()=>{const u=inp.value.trim().toLowerCase().replace(/^@/,'');inp.value='';window.ACC?.find(u).then(id=>id?add(id,'@'+u):note('ما فيه يوزر بهذا الاسم',1),()=>note('تعذر البحث، تأكد من الدخول',1))})));
 page.append(row('frL frHead',row('frG',title,sub),E('button','رجوع',null,()=>{if(cur){cur='';draw()}else page.hidden=true})),tabs,addBar,body,form);
 home.append(btn);document.body.append(page);
 for(const i of [inp,mi])i.onkeydown=i.onkeyup=e=>e.stopPropagation();
 const av=id=>E('span',(F[id]?.name||req[id]).charAt(0),st[id]?.on?'frAv on':'frAv'),status=id=>st[id]?.on?'متصل الآن':'غير متصل';
 const open=id=>{cur=id;delete U[id];W('cg_funread',U);draw()},empty=t=>{if(!body.firstChild)body.append(E('small',t))};
 function draw(){
+ myU.textContent=window.ACC?.user?'@'+window.ACC.user:'سجل دخولك';
  if(cur&&!F[cur])cur='';
  if(!page.hidden&&!cur&&tab==='news'){seen=Date.now();W('cg_fseen',seen)}
  const n={friends:Object.keys(req).length,msgs:Object.values(U).reduce((a,b)=>a+b,0),news:log.filter(x=>x.at>seen).length};
@@ -5854,7 +5857,7 @@ function friendsView(){
    const r=st[id]?.on&&st[id].r;if(r){const full=window.ROOM?.full(r),j=E('button',full?'الروم ممتلئ':'انضم لرومه','pri frJoin',()=>{page.hidden=true;window.ROOM?.join(r)});j.disabled=!!full;card.append(j)}
    if(sel===id)card.append(row('frActs',E('button',H[id]?'إظهار اتصالي':'إخفاء اتصالي',null,()=>{if(H[id]){delete H[id];hi(id)}else{H[id]=1;send(id,'bye')}W('cg_fhide',H);draw()}),E('button',X[id]?'السماح بانضمامه':'منع انضمامه',null,()=>{if(X[id])delete X[id];else X[id]=1;W('cg_fnojoin',X);hi(id);draw()}),E('button',arm===id?'تأكيد الحذف؟':'حذف الصديق','frDel',()=>{if(arm===id){arm='';drop(id)}else{arm=id;draw()}})));
    body.append(card)}}
- if(!asks.length&&!Object.keys(F).length)body.append(E('small','ما عندك أصدقاء للحين. أرسل كودك أو أضف كود صاحبك.'));
+ if(!asks.length&&!Object.keys(F).length)body.append(E('small','ما عندك أصدقاء للحين. أرسل يوزرك أو أضف يوزر صاحبك.'));
 }
 function msgsView(){
  const last=id=>M[id].at(-1);
@@ -5902,6 +5905,76 @@ window.FR={me,invite,noInv:()=>NI,toggleInv(){NI=!NI;try{localStorage.setItem('c
  q.textContent=n+' يرغب بإضافتك';ask.className='';
  yes.onclick=()=>{ask.className='hidden';delete D[id];add(id,n);done(true)};no.onclick=()=>{ask.className='hidden';Rj[id]=Date.now();W('cg_frej',Rj);done(false)}}};
 })();
+</script>
+<script type="module">
+// الحسابات: دخول قوقل، اليوزر، وحفظ ساعات اللعب
+import {initializeApp} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {getFirestore,doc,getDoc,setDoc,writeBatch} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-lite.js";
+const app=initializeApp({apiKey:"AIzaSyAz6fDBT5-QRgxUHQS0Pp43VujfkeKnRBY",authDomain:"uniqueofstars.firebaseapp.com",projectId:"uniqueofstars",storageBucket:"uniqueofstars.firebasestorage.app",messagingSenderId:"944857104468",appId:"1:944857104468:web:848c4c999a13ad7fd5edc1"});
+const auth=getAuth(app),db=getFirestore(app),btn=document.getElementById('btnGoogle'),T=window.SkTime;
+const OK=/^[a-z0-9_]{3,16}$/,ls=k=>localStorage.getItem(k),newId=()=>Math.random().toString(36).slice(2,10);
+let ready=null;
+window.ACC={user:'',owner:false,async find(n){if(!OK.test(n))return null;return(await getDoc(doc(db,'usernames',n))).data()?.fid||null;}};
+
+const gate=document.createElement('div');
+gate.style.cssText='position:fixed;inset:0;z-index:99999;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 50% 25%,#173a8f,#050a1f 70%);color:#fff;text-align:center';
+gate.innerHTML=`<div style="width:min(340px,100%);display:flex;flex-direction:column;gap:12px">
+<h2 style="margin:0">حسابك</h2><p id="gMsg" style="margin:0"></p>
+<input id="gName" maxlength="16" placeholder="username" autocapitalize="off" autocomplete="off" dir="ltr" style="padding:13px;border-radius:14px;border:1px solid #5a93ff;background:#0a1240;color:#fff;text-align:center;font-size:17px">
+<button class="btn gold" id="gGo"></button><button class="btn ghost small" id="gAlt"></button></div>`;
+document.body.append(gate);
+const $=id=>gate.querySelector('#'+id),msg=t=>$('gMsg').textContent=t;
+$('gName').onkeydown=$('gName').onkeyup=e=>e.stopPropagation();
+function view(text,go,act,alt,altAct){
+  gate.style.display='grid';msg(text);
+  $('gName').style.display=act===claim?'':'none';
+  for(const [el,t,f] of[[$('gGo'),go,act],[$('gAlt'),alt,altAct]]){el.style.display=t?'':'none';el.textContent=t||'';el.onclick=f||null;}}
+const login=()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>msg(
+  e.code==='auth/unauthorized-domain'?'أضف دومين موقعك في Authorized domains':
+  e.code==='auth/popup-blocked'?'المتصفح منع نافذة الدخول، اسمح بها':'ما تم الدخول: '+e.code));
+const showLogin=()=>{const web=location.protocol.startsWith('http');
+  view(web?'سجل دخولك أو أنشئ حسابك':'تسجيل الدخول يحتاج ترفع اللعبة على استضافة','الدخول بقوقل',login,web?'':'دخول للتجربة',()=>gate.style.display='none');};
+const fail=()=>view('تعذر الاتصال بحسابك، تأكد من Firestore والقواعد','حاول مرة ثانية',()=>location.reload(),'تسجيل خروج',()=>signOut(auth));
+
+async function claim(){
+  const n=$('gName').value.trim().toLowerCase(),uid=auth.currentUser.uid;
+  if(!OK.test(n))return msg('من ٣ إلى ١٦: حروف إنجليزية أو أرقام أو _');
+  try{
+    if((await getDoc(doc(db,'usernames',n))).exists())return msg('اليوزر مأخوذ، جرب غيره');
+    const b=writeBatch(db);
+    b.set(doc(db,'usernames',n),{uid,fid:window.FR?.me||newId()});
+    b.set(doc(db,'users',uid),{username:n},{merge:true});
+    await b.commit();await done(n);
+  }catch(e){msg('ما قدرت أنشئ اليوزر، يمكن محجوز');}}
+
+async function done(n){
+  const fid=JSON.stringify((await getDoc(doc(db,'usernames',n))).data().fid);
+  if(ls('cg_fid')!==fid){localStorage.setItem('cg_fid',fid);location.reload();return;}
+  window.ACC.user=n;window.ACC.owner=n==='unique';
+  ready=auth.currentUser.uid;gate.style.display='none';save();
+  T.toast((window.ACC.owner?'أهلاً بمالك المشروع @':'أهلاً @')+n);}
+
+const save=()=>{if(ready)setDoc(doc(db,'users',ready),{sec:T.get()},{merge:true}).catch(()=>{});};
+btn.onclick=()=>{if(auth.currentUser){save();signOut(auth);}else showLogin();};
+view('لحظة...');
+onAuthStateChanged(auth,async u=>{
+  ready=null;window.ACC.user='';window.ACC.owner=false;
+  btn.textContent=u?'تسجيل خروج':'تسجيل الدخول بقوقل';
+  if(!u)return showLogin();
+  try{
+    const data=(await getDoc(doc(db,'users',u.uid))).data()||{},prev=ls('cg_owner');
+    localStorage.setItem('cg_owner',u.uid);
+    if(prev&&prev!==u.uid){ // حساب ثاني على نفس الجوال: لا يشوف أصدقاء ورسائل الأول
+      ['cg_friends','cg_fmsg','cg_funread','cg_flog'].forEach(k=>localStorage.removeItem(k));
+      localStorage.setItem('cg_fid',JSON.stringify(newId()));T.set(data.sec||0);location.reload();return;}
+    T.set(Math.max(data.sec||0,T.get()));
+    if(data.username)await done(data.username);
+    else view('اختر يوزرك، ما تقدر تغيره بعدين','إنشاء اليوزر',claim,'تسجيل خروج',()=>signOut(auth));
+  }catch(e){fail();}
+});
+setInterval(save,60000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
 </script>
 </body>
 </html>
