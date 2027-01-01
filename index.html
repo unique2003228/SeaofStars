@@ -494,7 +494,37 @@ button{transition:scale .15s,filter .15s}button:active{scale:.9;filter:brightnes
 </style>
 <style>html body :is(.modal .card :is(.roomItem,.settingsGroup,.graphicsExtra,.switchRow,.playersList>*,#adminPlayers>*),#mapPick button:not(#oBtn),.adminActions button){background:linear-gradient(150deg,rgba(255,255,255,.15),rgba(40,60,130,.2) 45%,rgba(10,14,34,.3))!important;border:1px solid rgba(255,255,255,.28)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#eef4ff!important}
 html body #mapPick button.sel{border-color:#ffd978!important}</style>
-<style>.evF{display:flex;flex-direction:column;gap:8px}.evF>*,#evAns{flex:none;padding:10px;border-radius:12px;border:0;font:inherit;color:#111;background:#fff}.evF small{color:#fff;background:none;white-space:pre-line}.evF button{background:#1f9d68;color:#fff}#evAns{width:100%;box-sizing:border-box;margin-bottom:9px}#evAns.hidden{display:none}</style>
+<style>
+.evF{display:flex;flex-direction:column;gap:10px;direction:rtl}.evF>*{flex:none}
+html body .evF :is(input,textarea){width:100%;box-sizing:border-box;padding:12px 14px;border-radius:14px;border:1px solid #ffffff26!important;background:#ffffff12!important;color:#fff!important;font:inherit;outline:0}
+html body .evF :is(input,textarea):focus{border-color:#ffb547!important}.evF ::placeholder{color:#aab3d6}
+html body .evF button{border:0;border-radius:14px;padding:11px;font:inherit;font-weight:800;color:#fff;background:#ffffff1a}
+html body .evF :is(button.main,#sugGo){background:#ffb547!important;color:#2a1600!important}
+.evBox{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:18px;background:#ffffff0d}
+.evBox>b{color:#ffd59a;display:flex;justify-content:space-between}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+html body .evF .chips button{font-size:12px;padding:9px 6px}
+html body .evF .chips button.on{background:#ffb5472e;box-shadow:inset 0 0 0 1.5px #ffb547}
+#evList{display:flex;flex-direction:column;gap:6px;max-height:210px;overflow:auto}
+.evIt{display:flex;gap:6px;flex:none}html body .evF .evIt button{text-align:right}
+.evIt .pick{flex:1;min-width:0;overflow-wrap:anywhere}.evIt .pick small{display:block;color:#aab3d6}
+html body .evF .evIt .pick.on{background:#ffb5472e;box-shadow:inset 0 0 0 1.5px #ffb547}
+#evInfo{color:#ffd59a;text-align:center;white-space:pre-line}.evF .hidden{display:none!important}
+#evCard{position:fixed;z-index:60;pointer-events:auto;direction:rtl;left:50%;transform:translateX(-50%);top:calc(96px + env(safe-area-inset-top));width:min(340px,92vw);max-height:70vh;overflow:auto;box-sizing:border-box;padding:14px 16px 16px;border-radius:24px;background:linear-gradient(165deg,#2b1c3f,#0d1230);border:1.5px solid #ffb547;box-shadow:0 14px 40px #000a;color:#fff;text-align:center}
+#evCard.hidden,#evCard .hidden{display:none!important}
+#evCard header{display:flex;justify-content:space-between;align-items:center}
+#evBadge{background:#ffb547;color:#2a1600;font-weight:800;font-size:12px;padding:4px 12px;border-radius:99px}
+#evNo{width:32px;height:32px;border-radius:50%;border:0;background:#ffffff1f;color:#fff}
+#evText{font-size:21px;font-weight:800;line-height:1.6;margin:12px 0;overflow-wrap:anywhere}
+#evAns,#evYes{width:100%;box-sizing:border-box;border-radius:14px;padding:13px;font:inherit;font-size:16px}
+#evAns{border:1.5px solid #ffffff40;background:#00000059;color:#fff;text-align:center;margin-bottom:8px;outline:0}
+#evAns:focus{border-color:#ffb547}
+#evYes{border:0;background:#ffb547;color:#2a1600;font-weight:800}
+#evBar{height:5px;margin-top:12px;border-radius:9px;background:#ffffff1f;overflow:hidden}
+#evBar i{display:block;height:100%;background:#ffb547;animation:evDown 10s linear forwards}
+@keyframes evDown{to{width:0}}
+@media(orientation:landscape){#evCard{top:8px;max-height:92vh}#evText{margin:6px 0;font-size:18px}}
+</style>
 </head>
 <body>
 <div id="boot"><div class="orb"><i></i><i></i><i></i><b></b></div><h2>بحر النجوم</h2><u></u></div>
@@ -589,7 +619,7 @@ html body #mapPick button.sel{border-color:#ffd978!important}</style>
   </button>
   
   <button id="holdBtn" class="hidden"></button>
-  <div id="evAsk" class="hidden" role="dialog"><p id="evText"></p><input id="evAns" placeholder="اكتب الجواب" maxlength="60"><div><button id="evYes" aria-label="نعم" style="background:#1f9d68"><svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg></button><button id="evNo" aria-label="لا" style="background:#c2425a"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>
+  <div id="evCard" class="hidden" role="dialog"><header><span id="evBadge"></span><button id="evNo" aria-label="خروج">✕</button></header><p id="evText"></p><input id="evAns" placeholder="اكتب جوابك هنا" maxlength="60" enterkeyhint="send" autocomplete="off"><button id="evYes"></button><div id="evBar"><i></i></div></div>
   <div id="holdAsk" class="hidden" role="dialog" aria-live="assertive"><p id="holdAskText"></p><div><button id="holdYes" aria-label="قبول"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></button><button id="holdNo" aria-label="رفض"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>
   <button id="emoteBtn" title="التعابير" aria-label="التعابير"></button>
   <div id="emotePanel" class="hidden"></div>
@@ -1617,9 +1647,10 @@ function makeLantern(){const g=new THREE.Group(),sw=new THREE.Group();sw.name='s
   add(new THREE.CylinderGeometry(.062,.07,.03,6),gold,-.275);
   return g;}
 const LAMPS=new Map(),lampLights=[];
+function lampInit(){if(!lampLights.length)for(let i=0;i<2;i++){const p=new THREE.PointLight(0xffb45a,0,3.2,1.2);scene.add(p);lampLights.push(p);}}
 function lampTick(){if(!scene)return;const now=performance.now();
   for(const [r,l] of LAMPS)if(now-l.t>1000||r.prop!=='lantern')LAMPS.delete(r);
-  if(LAMPS.size&&!lampLights.length)for(let i=0;i<2;i++){const p=new THREE.PointLight(0xffb45a,0,3.2,1.2);scene.add(p);lampLights.push(p);}
+  if(LAMPS.size)lampInit();
   const near=[...LAMPS.values()].sort((a,b)=>a.p.distanceToSquared(player.pos)-b.p.distanceToSquared(player.pos));
   lampLights.forEach((p,i)=>{if(p.parent!==scene)scene.add(p);const l=near[i];p.intensity=l?5:0;if(l)p.position.copy(l.p);});}
 setInterval(lampTick,500);
@@ -4517,6 +4548,20 @@ function sendChat(){
   else if(Net.mode==='guest')sendGuestPacket({t:'c',id:Net.myId,msg});}
 
 const camGoal=new THREE.Vector3();
+async function preloadAll(){
+  const bar=$('.loadingTrack i'),sub=$('.loadingSub'),temp=[];
+  const step=async(text,pct,fn)=>{if(sub)sub.textContent=text+' '+pct+'%';if(bar){bar.style.animation='none';bar.style.transform='none';bar.style.width=pct+'%';}
+    await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,30)));try{fn()}catch(e){console.warn('preload',e)}};
+  const put=o=>{o.position.copy(player.pos);o.traverse(m=>m.frustumCulled&&(m.frustumCulled=false,m.userData.cull=true));scene.add(o);temp.push(o);};
+  await step('تجهيز الإضاءة',10,()=>{lampInit();phLights();});
+  await step('تحميل الأغراض',30,()=>{warmProps();for(const id in ITEMS)put(getProp(id));});
+  await step('تحميل السكوترات',55,()=>{Sk.meshes||={};for(const t of ['sk','bk','qd']){const m=Sk.meshes[t]||=rideMake(t);if(!m.parent)put(m);}});
+  await step('تجهيز العالم',75,()=>{renderer.setRenderTarget(composer.readBuffer);renderer.compile(scene,camera);renderer.render(scene,camera);});
+  await step('تجهيز الشاشة',90,()=>{renderer.setRenderTarget(null);renderer.compile(scene,camera);renderer.render(scene,camera);});
+  for(const o of temp){scene.remove(o);o.traverse(m=>{if(m.userData.cull)m.frustumCulled=true;});}
+  renderer.setRenderTarget(null);
+  await step('جاهز',100,()=>{});
+}
 async function enterWorld(randomSpawn){
   showLoading(mapName(Net.map||chosenMap),'جاري تجهيز العالم');
   await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,30)));
@@ -4540,6 +4585,7 @@ async function enterWorld(randomSpawn){
   $('#hudName').textContent=S.pf.name;
   setTimeMode(S.st.time||'day',true);
   AudioSys.init();AudioSys.resume();AudioSys.setAmbient(1);
+  await preloadAll();
   updateRoomChip();startNetLoop();hideOverlay();
   const h=$('#hintSwipe');if(IS_DESKTOP_DEVICE)h.textContent='E لفتح التعابير، واضغط Left Shift للركض';h.classList.remove('hidden');clearTimeout(h._t);h._t=setTimeout(()=>h.classList.add('hidden'),5000);
   return true;}
@@ -5920,7 +5966,8 @@ $('#phAvaDel').onclick=()=>{Ph.my='';try{localStorage.removeItem('phAva');}catch
 phMyAva();
 const phH=new THREE.Vector3(),phP=new THREE.Vector3();
 function phHead(m){const b=m.current.vrm?.humanoid?.getRawBoneNode('head');if(b){b.getWorldPosition(phH);phH.y+=.07;}else{phH.copy(m.root.position);phH.y+=m.height*.82;}return phH;}
-function phTick(){if(!Ph.lights.length)for(let i=0;i<4;i++){const l=new THREE.PointLight(0xbcd6ff,0,1.4,2);scene.add(l);Ph.lights.push(l);}
+function phLights(){if(!Ph.lights.length)for(let i=0;i<4;i++){const l=new THREE.PointLight(0xbcd6ff,0,1.4,2);scene.add(l);Ph.lights.push(l);}}
+function phTick(){phLights();
  phAvaSync();if(Ph.open&&!isPh(myProp)&&!Ph.selfie)phClose(false);let n=0;
  const each=(m,mine)=>{const rig=m?.current,o=rig?.propObj;if(!o||!isPh(rig.prop)||!m.root.visible)return;
   const h=phHead(m);o.position.y+=.035;o.lookAt(h);o.visible=!(mine&&Ph.selfie);o.getWorldPosition(phP);
@@ -6226,11 +6273,11 @@ html body #hud:has(#emotePanel:not(.hidden)) :is(#joyZone,#joyBase,#jumpBtn,#run
 <div class="bar"><span id="phTime"></span><i></i><span class="st"><svg viewBox="0 0 18 14"><path d="M2 12v-2M7 12V8M12 12V5M17 12V2"/></svg><svg viewBox="0 0 24 18"><path d="M3 7q9-8 18 0M7 11q5-4.500 10 0M12 15h.1"/></svg><svg viewBox="0 0 28 14"><rect x="1" y="1" width="23" height="12" rx="3"/><path d="M4 7h15M26 5v4" stroke-width="5"/></svg></span></div>
 <section id="phV_home"><div class="wg"><div><div id="phClock"></div><div id="phDate"></div></div><div><div id="phRoom"></div></div></div><div id="phPlay"><span>وقت لعبك</span><b id="phPlayT">0:00:00</b><i></i></div><div class="apps"><button id="phAppSet"><span style="--c:#aab2c5,#495066"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="7.5" stroke-dasharray="3 2.9" stroke-width="3"/></svg></span>الإعدادات</button><button id="phAppNote"><span style="--c:#ffe27a,#f0a020"><svg viewBox="0 0 24 24"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h3"/></svg></span>الملاحظات</button><button id="phAppSk"><span style="--c:#5ee7ff,#2846b8"><svg viewBox="0 0 24 24"><ellipse cx="7" cy="12" rx="5" ry="3.5"/><ellipse cx="17" cy="12" rx="5" ry="3.5"/><path d="M6 19h2M16 19h2"/></svg></span>سكوتر</button><button id="phAppEv"><span style="--c:#ffb36b,#d9480f"><svg viewBox="0 0 24 24"><path d="M12 3l3 6 6 1-4.5 4 1 6-5.5-3-5.5 3 1-6L3 10l6-1z"/></svg></span>الفعاليات</button><button id="phAppSug"><span style="--c:#c9a7ff,#6b3fd4"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg></span>اقتراحات</button><button id="phAppFr"><span style="--c:#7ee8a2,#1f8f6a"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></span>أصدقائي</button></div><div class="apps dock"><button id="phAppCam"><span style="--c:#8b93a8,#232838"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>الكاميرا</button><button id="phAppMsg"><span style="--c:#6cf09a,#12a857"><svg viewBox="0 0 24 24"><path d="M12 4c5 0 9 3 9 7s-4 7-9 7c-1 0-2 0-3-.4L4 20l1.500-4C4 15 3 13 3 11c0-4 4-7 9-7z"/></svg></span>الرسائل</button><button id="phAppGal"><span style="--c:#ff9a8b,#8b5cf6"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M4 18l6-5 4 3 3-3 4 4"/></svg></span>الصور</button></div></section>
 <section id="phV_ev" class="app hidden"><header><b>الفعاليات</b></header><div class="body evF">
-<input id="evName" placeholder="اسم الفعالية (مثلاً: اسأله)"><select id="evMode"><option value="first">أول واحد يجاوب صح يفوز بكل سؤال</option><option value="most">صاحب أكثر إجابات صحيحة يفوز</option></select>
-<select id="evPrize"><option value="time">وقت لعب زيادة</option><option value="gift">هدية سكوتر</option><option value="giftBk">هدية دراجة</option><option value="giftQd">هدية دباب</option></select>
-<input id="evMin" type="number" min="1" value="1" placeholder="كم دقيقة">
-<input id="evQ" placeholder="السؤال"><input id="evA" placeholder="الجواب"><button id="evAdd">إضافة السؤال</button><small id="evInfo"></small>
-<button id="evStart">إعلان الفعالية</button><button id="evNext">السؤال التالي</button><button id="evStop">إلغاء الفعالية</button></div></section>
+<div class="evBox"><b>الفعالية</b><input id="evName" placeholder="اسم الفعالية (مثلاً: أسئلة)"><select id="evMode" hidden><option value="first">أول إجابة صحيحة</option><option value="most">أكثر إجابات صحيحة</option></select></div>
+<div class="evBox"><b>الجائزة</b><select id="evPrize" hidden><option value="time">وقت لعب</option><option value="gift">سكوتر</option><option value="giftBk">دراجة</option><option value="giftQd">دباب</option></select><input id="evMin" type="number" min="1" value="1" placeholder="كم دقيقة"></div>
+<button id="evStart" class="main">إعلان الفعالية</button><button id="evNext" class="main hidden">السؤال التالي</button><button id="evStop" class="hidden">إلغاء الفعالية</button><small id="evInfo"></small>
+<div class="evBox"><b>سؤال جديد</b><input id="evQ" placeholder="السؤال" maxlength="160"><input id="evA" placeholder="الجواب" maxlength="60"><button id="evAdd">حفظ السؤال</button></div>
+<div class="evBox"><b><span>أسئلتي المحفوظة</span><span id="evCount"></span></b><div class="chips"><button id="evAll">تحديد الكل</button><button id="evNone">إلغاء التحديد</button></div><div id="evList"></div></div></div></section>
 <section id="phV_sug" class="app hidden"><header><b>اقتراحات</b></header><div class="body evF"><textarea id="sugT" rows="5" maxlength="300" placeholder="اكتب اقتراحك للمالك"></textarea><button id="sugGo">إرسال</button></div></section>
 <section id="phV_set" class="app hidden"><header><b>الإعدادات</b></header><div class="body"><div class="grp"><b>الخلفية</b><div id="phWalls"></div><div class="sg"><button id="phBgFile">صورة من جهازك</button><button id="phBgShot">آخر سيلفي</button></div><input type="file" id="phBgIn" accept="image/*" hidden></div><div class="grp"><b>صورتي الشخصية</b><div class="me"><span id="phMyAva" class="av"></span><button id="phAvaPick">من صوري</button><button id="phAvaDel">إزالة</button></div></div><div class="grp"><b>الإشعارات</b><div class="sg"><button data-k="noti" data-v="on">تشغيل</button><button data-k="noti" data-v="off">إيقاف</button></div></div><div class="grp"><b>حجم الجوال</b><div class="sg"><button data-k="size" data-v="s">صغير</button><button data-k="size" data-v="m">وسط</button><button data-k="size" data-v="l">كبير</button></div></div><div class="grp"><b>الزجاج</b><div class="sg"><button data-k="glass" data-v="clear">شفاف</button><button data-k="glass" data-v="tint">مظلل</button></div></div><div class="grp"><b>الأيقونات</b><div class="sg"><button data-k="icons" data-v="color">ملونة</button><button data-k="icons" data-v="glass">زجاجية</button></div></div><div class="grp"><b>خط الساعة</b><div class="sg"><button data-k="font" data-v="thin">رفيع</button><button data-k="font" data-v="bold">عريض</button></div></div></div></section>
 <section id="phV_sk" class="app hidden"><header><b>سكوتر</b></header><div class="body">
@@ -6484,21 +6531,35 @@ for(const i of ['evName','evMin','evQ','evA','evAns','sugT'])$q(i).onkeydown=$q(
 $q('phAppEv').onclick=()=>window.ACC?.owner&&window.phGo('ev');$q('phAppSug').onclick=()=>window.phGo('sug');
 $q('sugGo').onclick=()=>{const t=$q('sugT').value.trim();if(t&&pub('sg/'+me+Date.now(),{t,n:window.ACC?.user?'@'+window.ACC.user:name()},true)){$q('sugT').value='';note('وصل اقتراحك، شكراً',1)}};
 const info=x=>$q('evInfo').textContent=x;
-$q('evAdd').onclick=()=>{const q=$q('evQ').value.trim(),a=$q('evA').value.trim();if(!q||!a)return;qs.push([q,a]);$q('evQ').value=$q('evA').value='';info('عدد الأسئلة: '+qs.length)};
+let bank=L('cg_evbank',[]);if(!Array.isArray(bank))bank=[];
+const el=(tag,cls,text)=>{const e=document.createElement(tag);e.className=cls;if(text!=null)e.textContent=text;return e};
+const drawBank=()=>{W('cg_evbank',bank);$q('evCount').textContent=bank.filter(x=>x.on).length+' محدد، '+bank.length+'/100';
+ $q('evList').replaceChildren(...(bank.length?bank.map((x,k)=>{const row=el('div','evIt'),pick=el('button','pick'+(x.on?' on':''),x.q),del=el('button','','✕');pick.append(el('small','','الجواب: '+x.a));pick.onclick=()=>{x.on=!x.on;drawBank()};del.setAttribute('aria-label','حذف');del.onclick=()=>{bank.splice(k,1);drawBank()};row.append(pick,del);return row}):[el('small','','اكتب سؤال واحفظه، ويبقى هنا للمرة الجاية')]))};
+$q('evAdd').onclick=()=>{const q=$q('evQ').value.trim(),a=$q('evA').value.trim();if(!q||!a)return info('اكتب السؤال والجواب');const old=bank.find(x=>x.q===q);if(old)Object.assign(old,{a,on:true});else if(bank.length>=100)return info('وصلت ١٠٠ سؤال، احذف واحد أول');else bank.unshift({q,a,on:true});$q('evQ').value=$q('evA').value='';info('انحفظ السؤال');drawBank()};
+$q('evAll').onclick=()=>{bank.forEach(x=>x.on=true);drawBank()};$q('evNone').onclick=()=>{bank.forEach(x=>x.on=false);drawBank()};
+for(const id of ['evMode','evPrize']){const sel=$q(id),box=el('div','chips');for(const o of sel.options){const b=el('button','',o.text);b.onclick=()=>{sel.value=o.value;for(const x of box.children)x.classList.toggle('on',x===b);if(id==='evPrize')$q('evMin').classList.toggle('hidden',o.value!=='time')};box.append(b)}box.firstChild.classList.add('on');sel.after(box)}
+const sync=()=>{$q('evStart').classList.toggle('hidden',!!EV);for(const id of ['evNext','evStop'])$q(id).classList.toggle('hidden',!EV)};
+drawBank();
 const send_=(s,extra)=>pub('ev',{from:me,id:EV.id,at:Date.now(),s,mode:EV.mode,i:EV.i,n:EV.qs.length,name:EV.name,q:s==='q'?EV.qs[EV.i][0]:'',...extra},true);
-$q('evStart').onclick=()=>{if(!window.ACC?.owner||EV)return;if(!qs.length)return info('أضف سؤال أول');
+$q('evStart').onclick=()=>{if(!window.ACC?.owner||EV)return;qs=bank.filter(x=>x.on).map(x=>[x.q,x.a]);if(!qs.length)return info('حدد سؤال واحد على الأقل');
  EV={id:'e'+Date.now(),i:-1,qs:qs.slice(),name:$q('evName').value.trim()||'اسأله',mode:$q('evMode').value,t:$q('evPrize').value,min:Math.max(1,+$q('evMin').value||1),sc:{},done:{}};
- c.subscribe(X_+'eva');send_('invite');info('انعلنت الفعالية. انتظر اللاعبين ثم اضغط السؤال التالي')};
+ c.subscribe(X_+'eva');send_('invite');sync();info('انعلنت الفعالية. انتظر اللاعبين ثم اضغط السؤال التالي')};
 function reward(p,key){if(EV.t==='time')return{win:{to:p.id,key,min:EV.min}};
  if(p.u&&window.ACC.giftUser)window.ACC.giftUser(p.u,{[EV.t]:true}).catch(()=>note('تعذر إرسال الهدية إلى @'+p.u));else note('الفائز '+p.n+' ما سجل دخوله، ما وصلته الهدية');return{}}
 function finish(){let extra={},msg='انتهت الفعالية';
  if(EV.mode==='most'){const top=Object.values(EV.sc).sort((a,b)=>b.k-a.k||a.at-b.at)[0];if(top){extra=reward(top,EV.id);msg='الفائز: '+top.n+' ('+top.k+' من '+EV.qs.length+')'}}
- send_('end',{...extra,msg});info(msg);EV=null;qs=[]}
+ send_('end',{...extra,msg});info(msg);EV=null;sync()}
 $q('evNext').onclick=()=>{if(!EV)return;if(EV.i+1>=EV.qs.length)return finish();EV.i++;EV.done={};EV.closed=false;send_('q');info('السؤال '+(EV.i+1)+' من '+EV.qs.length+': '+EV.qs[EV.i][0])};
-$q('evStop').onclick=()=>{if(EV){send_('end',{msg:'ألغى المالك الفعالية'});EV=null;info('انلغت')}};
-const evShow=(text,ans,yes)=>{$q('evText').textContent=text;$q('evAns').classList.toggle('hidden',!ans);$q('evAns').value='';$q('evYes').onclick=yes;$q('evNo').onclick=()=>{hid=cur_.id;if(joined===hid)joined='';$q('evAsk').classList.add('hidden')};$q('evAsk').classList.remove('hidden')};
-function showQ(d){evShow('سؤال '+(d.i+1)+' من '+d.n+': '+d.q,1,()=>{const a=$q('evAns').value.trim();if(!a)return;pub('eva',{from:me,id:d.id,i:d.i,a,n:name(),u:window.ACC?.user||''});$q('evAsk').classList.add('hidden');note('انرسل جوابك',1);
- if(d.mode==='first')setTimeout(()=>{if(cur_===d)showQ(d)},2500)})}
+$q('evStop').onclick=()=>{if(EV){send_('end',{msg:'ألغى المالك الفعالية'});EV=null;sync();info('انلغت')}};
+let evT=0,evInv='';
+const evHide=()=>{clearTimeout(evT);evInv='';$q('evAns').blur();$q('evCard').classList.add('hidden')};
+const evLeave=()=>{hid=cur_.id;if(joined===hid)joined='';evHide()};
+const evShow=(badge,text,ans,label,yes)=>{clearTimeout(evT);evInv='';$q('evBadge').textContent=badge;$q('evText').textContent=text;$q('evAns').classList.toggle('hidden',!ans);$q('evBar').classList.toggle('hidden',ans);$q('evAns').value='';$q('evYes').textContent=label;$q('evYes').onclick=yes;$q('evNo').onclick=evLeave;$q('evCard').classList.remove('hidden')};
+$q('evAns').onkeyup=null;$q('evAns').onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')$q('evYes').click()};
+function invite(d){if(evInv===d.id)return;evShow('فعالية جديدة','«'+d.name+'» بدأت، تنضم؟',false,'انضم الآن',()=>{joined=d.id;evHide();note('انضميت للفعالية',1);if(cur_.s==='q')showQ(cur_)});
+ evInv=d.id;const i=$q('evBar').firstChild;i.replaceWith(i.cloneNode());evT=setTimeout(evLeave,10000)}
+function showQ(d){evShow('سؤال '+(d.i+1)+' من '+d.n,d.q,true,'إرسال الجواب',()=>{const a=$q('evAns').value.trim();if(!a)return;pub('eva',{from:me,id:d.id,i:d.i,a,n:name(),u:window.ACC?.user||''});evHide();note('انرسل جوابك',1);
+  if(d.mode==='first')setTimeout(()=>{if(cur_===d&&joined===d.id)showQ(d)},2500)});$q('evAns').focus({preventScroll:true})}
 c.on('message',(tp,raw)=>{if(!tp.startsWith(X_))return;let d;try{d=JSON.parse(raw)}catch(e){return}if(!d)return;const k=tp.slice(X_.length);
  if(k.startsWith('sg/')){if(!window.ACC?.owner)return;sug.unshift({t:String(d.t).slice(0,300),n:String(d.n).slice(0,30)});sug.length=Math.min(sug.length,50);W('cg_sug',sug);pub(k,null,true);note('اقتراح جديد من '+sug[0].n);draw();return}
  if(k==='eva'){if(!EV||EV.closed||d.id!==EV.id||d.i!==EV.i)return;const right=norm(d.a)===norm(EV.qs[EV.i][1]),p={id:d.from,n:String(d.n).slice(0,20),u:d.u};
@@ -6507,9 +6568,9 @@ c.on('message',(tp,raw)=>{if(!tp.startsWith(X_))return;let d;try{d=JSON.parse(ra
  if(window.ACC?.owner||(window.ACC?.ownerFid&&d.from!==window.ACC.ownerFid)||Date.now()-d.at>36e5)return;
  cur_=d;
  if(d.win?.to===me&&!won[d.win.key]&&window.SkTime){won[d.win.key]=1;W('cg_evwon',won);const m=Math.min(+d.win.min||0,600);window.SkTime.set(window.SkTime.get()+m*60);note('مبروك! فزت بـ '+m+' دقيقة')}
- if(d.s==='won'||d.s==='end'){$q('evAsk').classList.add('hidden');if(joined===d.id)note(d.msg,1);return}
+ if(d.s==='won'||d.s==='end'){if(d.s==='end'||joined===d.id)evHide();if(joined===d.id)note(d.msg,1);return}
  if(hid===d.id)return;
- if(joined===d.id){if(d.s==='q')showQ(d)}else evShow('فعالية «'+d.name+'»، هل تود الانضمام؟',0,()=>{joined=d.id;$q('evAsk').classList.add('hidden');note('انضميت للفعالية',1);if(cur_.s==='q')showQ(cur_)})});
+ if(joined===d.id){if(d.s==='q')showQ(d)}else invite(d)});
 c.on('connect',()=>c.subscribe(X_+'ev'));
 setInterval(()=>{const o=!!window.ACC?.owner;$q('phAppEv').style.display=o?'':'none';if(o&&!sugOn&&c.connected){sugOn=true;c.subscribe(X_+'sg/+')}},2000);
 c.on('connect',()=>{sugOn=false;if(EV)c.subscribe(X_+'eva')});
