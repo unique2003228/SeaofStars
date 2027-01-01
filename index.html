@@ -525,9 +525,23 @@ html body .evF .evIt .pick.on{background:#ffb5472e;box-shadow:inset 0 0 0 1.5px 
 @keyframes evDown{to{width:0}}
 @media(orientation:landscape){#evCard{top:8px;max-height:92vh}#evText{margin:6px 0;font-size:18px}}
 </style>
+<style>
+#evCard{width:min(290px,88vw);padding:12px 16px 14px;border:1px solid #7fb4ff66;border-radius:22px;background:radial-gradient(circle at 50% 0,#0b1656,#04082c 60%,#020318);box-shadow:0 0 24px #3b82ff44,0 16px 40px #000a;animation:evPop .3s ease-out}
+#evBadge{background:none;color:#9cc4ff;padding:0;font-weight:700}
+#evText{margin:4px 0 12px;font:26px/1.4 'Lalezar',sans-serif;color:#eef7ff;text-shadow:0 0 18px #3b82ff}
+#evText::before{content:'';display:block;width:38px;height:38px;margin:0 auto 6px;background:linear-gradient(#fff,#8fc0ff);clip-path:polygon(50% 0,58% 42%,100% 50%,58% 58%,50% 100%,42% 58%,0 50%,42% 42%)}
+#evYes{width:100%;padding:9px;border:1.5px solid #b4c8ff8c;border-radius:16px;font:19px 'Lalezar',sans-serif;color:#fff;background:linear-gradient(135deg,#5a6edc,#3c32a0)}
+#evBar i{background:linear-gradient(90deg,#3b82ff,#dff1ff)}
+#chatLog .evRow,#chatLog .evRow b{color:#ffd991}
+@keyframes evPop{from{opacity:0;transform:translateX(-50%) translateY(-10px)}}
+#boot{background:radial-gradient(circle at 50% 40%,#0b1656,#04082c 55%,#020318)}
+#boot svg{width:min(60vw,230px);filter:drop-shadow(0 0 14px #3b82ff);margin-bottom:10px}
+#boot .tw{animation:tw 1.6s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:center}
+@keyframes tw{from{opacity:.35;transform:scale(.7)}}
+</style>
 </head>
 <body>
-<div id="boot"><div class="orb"><i></i><i></i><i></i><b></b></div><h2>بحر النجوم</h2><u></u></div>
+<div id="boot"><svg viewBox="0 0 200 180" fill="#eef7ff" aria-hidden="true"><ellipse cx="100" cy="92" rx="88" ry="30" transform="rotate(-18 100 92)" fill="none" stroke="#7fb4ff" stroke-width="5"/><path class="tw" style="animation-delay:-0s" d="M100 28Q100 90 162 90Q100 90 100 152Q100 90 38 90Q100 90 100 28Z"/><path class="tw" style="animation-delay:-0.4s" d="M48 26Q48 42 64 42Q48 42 48 58Q48 42 32 42Q48 42 48 26Z"/><path class="tw" style="animation-delay:-0.9s" d="M152 123Q152 140 169 140Q152 140 152 157Q152 140 135 140Q152 140 152 123Z"/><path class="tw" style="animation-delay:-1.3s" d="M148 39Q148 48 157 48Q148 48 148 57Q148 48 139 48Q148 48 148 39Z"/><path class="tw" style="animation-delay:-0.7s" d="M52 123Q52 132 61 132Q52 132 52 141Q52 132 43 132Q52 132 52 123Z"/></svg><h2>بحر النجوم</h2><u></u></div>
 <canvas id="game"></canvas>
 
 <section id="scr-title" class="screen">
@@ -4540,10 +4554,11 @@ function sendEmote(m){
   onEmote('me',m);AudioSys.click();
   if(Net.mode==='host')broadcast({t:'e',id:'host',m});
   else if(Net.mode==='guest')sendGuestPacket({t:'e',id:Net.myId,m});}
+window.pushChatLog=pushChatLog;
 function sendChat(){
   if(chatBlocked){toast('تم منعك من الكتابة في هذا الخادم');return;}
   const inp=$('#chatInput');const msg=inp.value.trim().slice(0,60);if(!msg)return;inp.value='';
-  inp.blur();onChat('me',msg);AudioSys.click();
+  inp.blur();onChat('me',msg);window.evAnswer?.(msg);AudioSys.click();
   if(Net.mode==='host')broadcast({t:'c',id:'host',msg});
   else if(Net.mode==='guest')sendGuestPacket({t:'c',id:Net.myId,msg});}
 
@@ -6553,7 +6568,7 @@ $q('evAll').onclick=()=>{bank.forEach(x=>x.on=true);drawBank()};$q('evNone').onc
 for(const id of ['evMode','evPrize']){const sel=$q(id),box=el('div','chips');for(const o of sel.options){const b=el('button','',o.text);b.onclick=()=>{sel.value=o.value;for(const x of box.children)x.classList.toggle('on',x===b);if(id==='evPrize')$q('evMin').classList.toggle('hidden',o.value!=='time')};box.append(b)}box.firstChild.classList.add('on');sel.after(box)}
 const sync=()=>{$q('evStart').classList.toggle('hidden',!!EV);for(const id of ['evNext','evStop'])$q(id).classList.toggle('hidden',!EV)};
 drawBank();
-const send_=(s,extra)=>pub('ev',{from:me,id:EV.id,at:Date.now(),s,mode:EV.mode,i:EV.i,n:EV.qs.length,name:EV.name,q:s==='q'?EV.qs[EV.i][0]:'',...extra},true);
+const send_=(s,extra)=>(s==='q'&&evSay('سؤال '+(EV.i+1)+': '+EV.qs[EV.i][0]),extra?.msg&&evSay(extra.msg),1)&&pub('ev',{from:me,id:EV.id,at:Date.now(),s,mode:EV.mode,i:EV.i,n:EV.qs.length,name:EV.name,q:s==='q'?EV.qs[EV.i][0]:'',...extra},true);
 $q('evStart').onclick=()=>{if(!window.ACC?.owner||EV)return;qs=bank.filter(x=>x.on).map(x=>[x.q,x.a]);if(!qs.length)return info('حدد سؤال واحد على الأقل');
  EV={id:'e'+Date.now(),i:-1,qs:qs.slice(),name:$q('evName').value.trim()||'اسأله',mode:$q('evMode').value,t:$q('evPrize').value,min:Math.max(1,+$q('evMin').value||1),sc:{},done:{}};
  c.subscribe(X_+'eva');send_('invite');sync();info('انعلنت الفعالية. انتظر اللاعبين ثم اضغط السؤال التالي')};
@@ -6566,13 +6581,16 @@ $q('evNext').onclick=()=>{if(!EV)return;if(EV.i+1>=EV.qs.length)return finish();
 $q('evStop').onclick=()=>{if(EV){send_('end',{msg:'ألغى المالك الفعالية'});EV=null;sync();info('انلغت')}};
 let evT=0,evInv='';
 const evHide=()=>{clearTimeout(evT);evInv='';$q('evAns').blur();$q('evCard').classList.add('hidden')};
-const evLeave=()=>{hid=cur_.id;if(joined===hid)joined='';evHide()};
+const evLeave=()=>{evAsk=null;hid=cur_.id;if(joined===hid)joined='';evHide()};
 const evShow=(badge,text,ans,label,yes)=>{clearTimeout(evT);evInv='';$q('evBadge').textContent=badge;$q('evText').textContent=text;$q('evAns').classList.toggle('hidden',!ans);$q('evBar').classList.toggle('hidden',ans);$q('evAns').value='';$q('evYes').textContent=label;$q('evYes').onclick=yes;$q('evNo').onclick=evLeave;$q('evCard').classList.remove('hidden')};
 $q('evAns').onkeyup=null;$q('evAns').onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')$q('evYes').click()};
-function evInvite(d){if(evInv===d.id)return;evShow('فعالية جديدة','«'+d.name+'» بدأت، تنضم؟',false,'انضم الآن',()=>{joined=d.id;evHide();note('انضميت للفعالية',1);if(cur_.s==='q')showQ(cur_)});
+function evInvite(d){if(evInv===d.id)return;evShow('فعالية جديدة',d.name,false,'انضم الآن',()=>{joined=d.id;evHide();note('انضميت للفعالية',1);if(cur_.s==='q')showQ(cur_)});
  evInv=d.id;const i=$q('evBar').firstChild;i.replaceWith(i.cloneNode());evT=setTimeout(evLeave,10000)}
-function showQ(d){evShow('سؤال '+(d.i+1)+' من '+d.n,d.q,true,'إرسال الجواب',()=>{const a=$q('evAns').value.trim();if(!a)return;pub('eva',{from:me,id:d.id,i:d.i,a,n:name(),u:window.ACC?.user||''});evHide();note('انرسل جوابك',1);
-  if(d.mode==='first')setTimeout(()=>{if(cur_===d&&joined===d.id)showQ(d)},2500)});$q('evAns').focus({preventScroll:true})}
+let evAsk=null,evSeen='';
+const evSay=t=>{if(!window.pushChatLog)return;window.pushChatLog('فعالية',t);document.getElementById('chatLog')?.lastElementChild?.classList.add('evRow')};
+function showQ(d){evAsk=d;const key=d.id+':'+d.i;if(evSeen===key)return;evSeen=key;evSay('سؤال '+(d.i+1)+' من '+d.n+': '+d.q);
+ note(window.ROOM?.code()?'سؤال جديد، جاوب في الشات':'ادخل خادم عشان تشوف السؤال وتجاوب',1)}
+window.evAnswer=a=>{const d=evAsk;if(d&&joined===d.id)pub('eva',{from:me,id:d.id,i:d.i,a,n:name(),u:window.ACC?.user||''})};
 c.on('message',(tp,raw)=>{if(!tp.startsWith(X_))return;let d;try{d=JSON.parse(raw)}catch(e){return}if(!d)return;const k=tp.slice(X_.length);
  if(k.startsWith('sg/')){if(!window.ACC?.owner)return;sug.unshift({t:String(d.t).slice(0,300),n:String(d.n).slice(0,30)});sug.length=Math.min(sug.length,50);W('cg_sug',sug);pub(k,null,true);note('اقتراح جديد من '+sug[0].n);draw();return}
  if(k==='eva'){if(!EV||EV.closed||d.id!==EV.id||d.i!==EV.i)return;const right=norm(d.a)===norm(EV.qs[EV.i][1]),p={id:d.from,n:String(d.n).slice(0,20),u:d.u};
@@ -6581,7 +6599,7 @@ c.on('message',(tp,raw)=>{if(!tp.startsWith(X_))return;let d;try{d=JSON.parse(ra
  if(window.ACC?.owner||(window.ACC?.ownerFid&&d.from!==window.ACC.ownerFid)||Date.now()-d.at>36e5)return;
  cur_=d;
  if(d.win?.to===me&&!won[d.win.key]&&window.SkTime){won[d.win.key]=1;W('cg_evwon',won);const m=Math.min(+d.win.min||0,600);window.SkTime.set(window.SkTime.get()+m*60);note('مبروك! فزت بـ '+m+' دقيقة')}
- if(d.s==='won'||d.s==='end'){if(d.s==='end'||joined===d.id)evHide();if(joined===d.id)note(d.msg,1);return}
+ if(d.s==='won'||d.s==='end'){evAsk=null;if(d.s==='end'||joined===d.id)evHide();if(joined===d.id&&evSeen!==d.id+':'+d.s+d.i){evSeen=d.id+':'+d.s+d.i;evSay(d.msg);note(d.msg,1)}return}
  if(hid===d.id)return;
  if(joined===d.id){if(d.s==='q')showQ(d)}else evInvite(d)});
 c.on('connect',()=>c.subscribe(X_+'ev'));
