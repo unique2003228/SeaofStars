@@ -2231,11 +2231,11 @@ function qdMake(){
     add(w,new THREE.TorusGeometry(.078,.008,8,32),chrome,k*.04).rotation.y=Math.PI/2;
     for(let i=0;i<6;i++){const q=new THREE.Group();q.rotation.x=i*Math.PI/3;w.add(q);add(q,new THREE.BoxGeometry(.014,.07,.019),chrome,k*.034,.038);}
     add(w,new THREE.CylinderGeometry(.027,.03,.095,18),plastic).rotation.z=Math.PI/2;
-    add(w,new THREE.SphereGeometry(.014,12,8),glow,k*.052);
+    add(w,new THREE.SphereGeometry(.014,12,8),chrome,k*.052);
     for(const dz of[-.07,.07])tube([[k*.07,.18,z+dz],[k*.2,.16,z]],.012,plastic);
     tube([[k*.08,.36,z*.82],[k*.175,.18,z]],.009,chrome);
     const coil=[];for(let i=0;i<=64;i++){const t=i/64,a=t*Math.PI*14;coil.push(V(k*(.095+.065*t)+Math.cos(a)*.022,.33-.12*t,z*(.85+.13*t)+Math.sin(a)*.022));}
-    add(g,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(coil),200,.0055,6),glow);
+    add(g,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(coil),200,.0055,6),metal);
     const f=add(g,new THREE.CylinderGeometry(.205,.205,.17,32,1,true,Math.PI*.14,Math.PI*.72),body,x*.94,.165,z);f.rotation.z=Math.PI/2;
     const lip=add(g,new THREE.TorusGeometry(.207,.011,8,40,Math.PI*.72),plastic,x*.94+k*.085,.165,z);lip.rotation.y=-Math.PI/2;lip.rotateZ(Math.PI*.14);}
   // الهيكل والمحرك
@@ -2256,7 +2256,7 @@ function qdMake(){
   tube([[-.17,.45,-.35],[-.17,.47,-.54],[.17,.47,-.54],[.17,.45,-.35]],.012,plastic);
   for(const z of[-.42,-.48])tube([[-.17,.465,z],[.17,.465,z]],.009,plastic);
   // المقود
-  tube([[0,.45,.24],[0,.66,.18]],.02,plastic);
+  tube([[0,.45,.24],[0,.6,.198],[0,.715,.183]],.022,plastic);
   tube([[-.19,.755,.13],[-.13,.752,.15],[-.06,.69,.18],[.06,.69,.18],[.13,.752,.15],[.19,.755,.13]],.012,metal);
   for(const k of[-1,1]){add(g,new THREE.CylinderGeometry(.019,.019,.075,16),rubber,k*.165,.755,.135).rotation.z=Math.PI/2;
     tube([[k*.12,.752,.17],[k*.16,.75,.185],[k*.19,.748,.175]],.005,chrome);
@@ -2264,7 +2264,7 @@ function qdMake(){
   add(g,new THREE.BoxGeometry(.1,.045,.055),body,0,.715,.185);add(g,new THREE.CircleGeometry(.018,20),chrome,0,.74,.178).rotation.x=-Math.PI/2;
   // الأنوار والعادم
   const lamp=new THREE.MeshBasicMaterial({color:0xfff6d5,toneMapped:false}),red=new THREE.MeshBasicMaterial({color:0xff2630,toneMapped:false});
-  for(const x of[-.06,.06]){add(g,new THREE.TorusGeometry(.031,.007,8,24),chrome,x,.41,.435);add(g,new THREE.CircleGeometry(.029,24),lamp,x,.41,.44);
+  for(const x of[-.06,.06]){add(g,new THREE.TorusGeometry(.031,.007,8,24),chrome,x,.459,.398).rotation.x=-.9;add(g,new THREE.CircleGeometry(.029,24),lamp,x,.461,.4).rotation.x=-.9;
     add(g,new THREE.BoxGeometry(.05,.022,.012),red,x,.42,-.467);}
   tube([[.07,.24,.08],[.13,.22,-.1],[.13,.29,-.3]],.018,metal);
   tube([[.13,.29,-.3],[.14,.33,-.5]],.032,chrome);
