@@ -3111,6 +3111,26 @@ function dsTextures(){
   const flame=canvasTex(128,c=>{for(let i=0;i<70;i++){const y=rand(30,105),w=(y-10)*.22,x=64+rand(-w,w),r=rand(8,20),q=c.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,'rgba(255,255,255,.22)');q.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=q;c.fillRect(x-r,y-r,r*2,r*2);}});
   const blob=canvasTex(64,c=>{const q=c.createRadialGradient(32,32,4,32,32,32);q.addColorStop(0,'rgba(0,0,0,.6)');q.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=q;c.fillRect(0,0,64,64);});
   return{sand,nor,sadu,leaf,bush,stone,weave,wood,flame,blob};}
+// أثر الحذاء: خريطة ارتفاع نطلع منها اللون (مع تظليل الحفرة) وخريطة النورمال
+function dsPrintTex(){
+  const n=256,W=.2,L=.36,S0=.035,SL=.29;
+  // [الموضع من الكعب للمقدمة، الحافة الداخلية، الحافة الخارجية] للقدم اليمنى
+  const K=[[0,-.012,.012],[.04,-.034,.034],[.15,-.044,.044],[.3,-.036,.043],[.45,-.022,.043],[.6,-.033,.052],[.72,-.052,.058],[.85,-.056,.05],[.95,-.042,.03],[1,-.018,.002]];
+  const P=[...K.map(k=>[k[2],S0+k[0]*SL]),...K.slice().reverse().map(k=>[k[1],S0+k[0]*SL])];
+  const sdf=(x,y)=>{let d=1,inside=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const[ax,ay]=P[i],[bx,by]=P[j],ex=bx-ax,ey=by-ay,t=clamp(((x-ax)*ex+(y-ay)*ey)/(ex*ex+ey*ey||1),0,1);d=Math.min(d,Math.hypot(x-ax-ex*t,y-ay-ey*t));if((ay>y)!==(by>y)&&x<ax+ex*(y-ay)/ey)inside=!inside;}return inside?d:-d;};
+  const H=new Float32Array(n*n),C=new Float32Array(n*n),A=new Float32Array(n*n);
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const x=((i+.5)/n-.5)*W,y=(1-(j+.5)/n)*L,d=sdf(x,y),s=(y-S0)/SL,k=j*n+i,gr=dsH(i,j)-.5;
+    const arch=dsS(.26,.34,s)*(1-dsS(.44,.54,s)),wall=dsS(-.002,.016,d);
+    const tread=(s<.28||s>.5)?dsS(.35,.8,Math.sin((y+Math.abs(x-.002)*.55)*330))*dsS(.008,.018,d):0;
+    const rim=d<0?Math.exp(-(((d+.011)/.008)**2))*(.7+.6*dsS(.7,1,s))*(1+gr):0;
+    H[k]=-wall*(.015-.009*arch)*(1+.2*dsS(.72,.9,s))+tread*.0045+rim*.006+gr*.0012;
+    C[k]=236+gr*30-wall*(48-26*arch)+tread*20-wall*(1-dsS(.012,.03,d))*22+rim*20;
+    A[k]=d>0?1:1-dsS(.008,.028,-d);}
+  const tex=fn=>canvasTex(n,c=>{const im=c.createImageData(n,n);for(let j=0;j<n;j++)for(let i=0;i<n;i++)im.data.set(fn(i,j,j*n+i),(j*n+i)*4);c.putImageData(im,0,0);});
+  const at=(i,j)=>H[clamp(j,0,n-1)*n+clamp(i,0,n-1)];
+  const map=tex((i,j,k)=>{const g=clamp(C[k],0,255);return[g,g,g,A[k]*255];});
+  const norm=tex((i,j)=>{const x=-(at(i+1,j)-at(i-1,j))/(2*W/n),y=(at(i,j+1)-at(i,j-1))/(2*L/n),l=Math.hypot(x,y,1);return[128+x/l*127,128+y/l*127,128+127/l,255];});
+  norm.colorSpace=THREE.NoColorSpace;return{map,norm};}
 function dsSway(m,amt){m.onBeforeCompile=s=>{s.uniforms.uT=dsU;s.uniforms.uW=dsW;s.vertexShader='uniform float uT,uW;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
   float ph=position.x*.9+position.z;
   #ifdef USE_INSTANCING
@@ -3242,16 +3262,19 @@ gl_FragColor=vec4(c,1.);
   const fire=new THREE.PointLight(0xff7a2a,30,28,2);fire.position.set(FX,1.1,FZ);fire.castShadow=!low;fire.shadow.mapSize.set(512,512);fire.shadow.bias=-.004;g.add(fire);
   const flat=new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2);
   many(flat,new THREE.MeshBasicMaterial({map:T.blob,transparent:true,depthWrite:false}),obstacles.map(o=>[o.x,dsHeight(o.x,o.z)+.046,o.z,0,0,0,o.r*3,1,o.r*3])).castShadow=false;
-  const NF=low?60:160,born=new THREE.InstancedBufferAttribute(new Float32Array(NF).fill(-99),1),fg2=new THREE.PlaneGeometry(.15,.31).rotateX(-Math.PI/2);fg2.setAttribute('born',born);
-  const prints=new THREE.InstancedMesh(fg2,new THREE.ShaderMaterial({uniforms:{t:dsU},transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,
-    vertexShader:'attribute float born;varying vec2 q;varying float b;void main(){q=uv-.5;b=born;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',
-    fragmentShader:'uniform float t;varying vec2 q;varying float b;void main(){float a=min(length((q-vec2(0.,.17))*vec2(2.3,3.3)),length((q+vec2(0.,.28))*vec2(2.8,4.6)));float m=1.-smoothstep(.75,1.,a);gl_FragColor=vec4(vec3(.14,.08,.03)+smoothstep(.45,.9,a)*.12,m*.55*clamp(1.-(t-b)/25.,0.,1.));}'}),NF);
-  prints.frustumCulled=false;g.add(prints);const walk=new WeakMap(),up=new THREE.Vector3(0,1,0),nv=new THREE.Vector3();let pi=0;
+  const NF=low?60:160,born=new THREE.InstancedBufferAttribute(new Float32Array(NF*2).fill(-99),2),fg2=new THREE.PlaneGeometry(.2,.36).rotateX(-Math.PI/2).rotateY(Math.PI);fg2.setAttribute('foot',born); // أعلى الصورة = اتجاه المشي
+  const PT=dsTx.print||=dsPrintTex(),pm2=M(0xffffff,{map:PT.map,normalMap:PT.norm,normalScale:new THREE.Vector2(1.3,2.3),roughness:.92,side:THREE.FrontSide,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+  pm2.onBeforeCompile=sh=>{sh.uniforms.uT=dsU;
+    sh.vertexShader='attribute vec2 foot;uniform float uT;varying float vFade;\n'+sh.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nvFade=clamp((25.-(uT-foot.x))/10.,0.,1.);if(foot.y<0.){vMapUv.x=1.-vMapUv.x;vNormalMapUv.x=1.-vNormalMapUv.x;}');
+    sh.fragmentShader='varying float vFade;\n'+sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.a*=vFade;');};
+  pm2.customProgramCacheKey=()=>'dsprint';
+  const prints=new THREE.InstancedMesh(fg2,pm2,NF);
+  prints.frustumCulled=false;prints.receiveShadow=true;g.add(prints);const walk=new WeakMap(),up=new THREE.Vector3(0,1,0),nv=new THREE.Vector3();let pi=0;
   const step=pos=>{let w=walk.get(pos);if(!w){walk.set(pos,w={x:pos.x,z:pos.z,k:1});return;}const dx=pos.x-w.x,dz=pos.z-w.z,d=Math.hypot(dx,dz);if(d<.5)return;w.x=pos.x;w.z=pos.z;w.k=-w.k;
     const x=pos.x-dz/d*.11*w.k,z=pos.z+dx/d*.11*w.k,y=dsHeight(x,z);if(d>2||Math.abs(pos.y-y)>.3)return;
     nv.set(dsHeight(x-.3,z)-dsHeight(x+.3,z),.6,dsHeight(x,z-.3)-dsHeight(x,z+.3)).normalize();D.position.set(x,y+.012,z);D.quaternion.setFromUnitVectors(up,nv);D.rotateY(Math.atan2(dx,dz));D.scale.set(1,1,1);D.updateMatrix();
-    prints.setMatrixAt(pi,D.matrix);born.setX(pi,dsU.value);born.needsUpdate=prints.instanceMatrix.needsUpdate=true;pi=(pi+1)%NF;};
-  for(let i=0;i<NF;i++)prints.setMatrixAt(i,new THREE.Matrix4().makeScale(0,0,0));
+    prints.setMatrixAt(pi,D.matrix);prints.setColorAt(pi,c.copy(ca).lerp(cb,dsN(x*.045,z*.045)).multiplyScalar(.9+dsN(x*.3,z*.3)*.18));born.setXY(pi,dsU.value,w.k);born.needsUpdate=prints.instanceMatrix.needsUpdate=prints.instanceColor.needsUpdate=true;pi=(pi+1)%NF;};
+  for(let i=0;i<NF;i++){prints.setMatrixAt(i,new THREE.Matrix4().makeScale(0,0,0));prints.setColorAt(i,ca);}
   const K=[[-.25,0x030820,0x101a36],[-.06,0x1a2450,0x7a4458],[.08,0x40598f,0xf0853a],[.4,0x3d7cc2,0xc8d2d4]].map(([h,a,b])=>[h,new THREE.Color(a),new THREE.Color(b)]);
   const ground=new THREE.Color(0x8a603c),cw=new THREE.Color(0xff7a30),cd=new THREE.Color(0xfff0d4);
   g.userData.anim=dt=>{const now=Date.now()/1000,t=dsU.value+=dt,ph=(now/DS_CYCLE+.08)%1*6.2832;
