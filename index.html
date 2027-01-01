@@ -4548,22 +4548,34 @@ function sendChat(){
   else if(Net.mode==='guest')sendGuestPacket({t:'c',id:Net.myId,msg});}
 
 const camGoal=new THREE.Vector3();
-async function preloadAll(){
-  const bar=$('.loadingTrack i'),sub=$('.loadingSub'),temp=[];
-  const step=async(text,pct,fn)=>{if(sub)sub.textContent=text+' '+pct+'%';if(bar){bar.style.animation='none';bar.style.transform='none';bar.style.width=pct+'%';}
-    await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,30)));try{fn()}catch(e){console.warn('preload',e)}};
+let joinAt=0;
+function joinScreen(room){
+  hideOverlay(true);$('#joinLoad')?.remove();joinAt=performance.now();
+  const e=document.createElement('div');e.id='joinLoad';
+  e.innerHTML=`<style>#joinLoad{position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;direction:rtl;color:#fff;font-family:Tajawal,sans-serif;background:radial-gradient(ellipse at 50% 100%,#7a3f14,#1b1238 45%,#05061a 80%)}
+  #joinLoad h1{margin:0;font:400 46px Lalezar,Tajawal,sans-serif;color:#ffd59a}#joinLoad strong{font-size:56px;font-variant-numeric:tabular-nums}
+  #joinLoad .jb{width:min(320px,80vw);height:10px;border-radius:9px;background:#ffffff24;overflow:hidden}#joinLoad .jb div{height:100%;width:0;background:#ffb547;transition:width .35s}</style>
+  <h1>بحر النجوم</h1><span class="jr"></span><strong class="jp">0%</strong><div class="jb"><div></div></div><span class="js">جاري تجهيز العالم</span>`;
+  e.querySelector('.jr').textContent=room;document.body.append(e);
+}
+async function preloadAll(charReady){
+  const temp=[],wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const step=async(text,pct,fn)=>{$('#joinLoad .js').textContent=text;$('#joinLoad .jp').textContent=pct+'%';$('#joinLoad .jb div').style.width=pct+'%';
+    await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,200)));try{await fn()}catch(e){console.warn('preload',e)}};
   const put=o=>{o.position.copy(player.pos);o.traverse(m=>m.frustumCulled&&(m.frustumCulled=false,m.userData.cull=true));scene.add(o);temp.push(o);};
   await step('تجهيز الإضاءة',10,()=>{lampInit();phLights();});
   await step('تحميل الأغراض',30,()=>{warmProps();for(const id in ITEMS)put(getProp(id));});
   await step('تحميل السكوترات',55,()=>{Sk.meshes||={};for(const t of ['sk','bk','qd']){const m=Sk.meshes[t]||=rideMake(t);if(!m.parent)put(m);}});
+  await step('تحميل الشخصية',65,()=>Promise.race([charReady,wait(15000)]));
   await step('تجهيز العالم',75,()=>{renderer.setRenderTarget(composer.readBuffer);renderer.compile(scene,camera);renderer.render(scene,camera);});
   await step('تجهيز الشاشة',90,()=>{renderer.setRenderTarget(null);renderer.compile(scene,camera);renderer.render(scene,camera);});
   for(const o of temp){scene.remove(o);o.traverse(m=>{if(m.userData.cull)m.frustumCulled=true;});}
   renderer.setRenderTarget(null);
-  await step('جاهز',100,()=>{});
+  await step('جاهز',100,()=>wait(Math.max(400,2500-(performance.now()-joinAt))));
+  $('#joinLoad').remove();
 }
 async function enterWorld(randomSpawn){
-  showLoading(mapName(Net.map||chosenMap),'جاري تجهيز العالم');
+  joinScreen(mapName(Net.map||chosenMap));
   await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,30)));
   if(!renderer)initGame();applyQuality();
   if(localMgr){localMgr.dispose();}
@@ -4573,7 +4585,8 @@ async function enterWorld(randomSpawn){
     const badge=$('#vrmBadge');badge.classList.add('show');
     setTimeout(()=>badge.classList.remove('show'),3500);
     };
-  if(isVrmCharacter(S.pf.charId))localMgr.startUpgrade();
+  let charDone;const charReady=new Promise(r=>charDone=r);
+  if(isVrmCharacter(S.pf.charId)){localMgr.onDone=charDone;localMgr.startUpgrade();}else charDone();
   // Every device enters at the same fixed world spawn; do not create a
   // second random-position correction after the world becomes visible.
   player.pos.set(0,0,0);
@@ -4585,7 +4598,7 @@ async function enterWorld(randomSpawn){
   $('#hudName').textContent=S.pf.name;
   setTimeMode(S.st.time||'day',true);
   AudioSys.init();AudioSys.resume();AudioSys.setAmbient(1);
-  await preloadAll();
+  await preloadAll(charReady);
   updateRoomChip();startNetLoop();hideOverlay();
   const h=$('#hintSwipe');if(IS_DESKTOP_DEVICE)h.textContent='E لفتح التعابير، واضغط Left Shift للركض';h.classList.remove('hidden');clearTimeout(h._t);h._t=setTimeout(()=>h.classList.add('hidden'),5000);
   return true;}
@@ -6556,7 +6569,7 @@ const evHide=()=>{clearTimeout(evT);evInv='';$q('evAns').blur();$q('evCard').cla
 const evLeave=()=>{hid=cur_.id;if(joined===hid)joined='';evHide()};
 const evShow=(badge,text,ans,label,yes)=>{clearTimeout(evT);evInv='';$q('evBadge').textContent=badge;$q('evText').textContent=text;$q('evAns').classList.toggle('hidden',!ans);$q('evBar').classList.toggle('hidden',ans);$q('evAns').value='';$q('evYes').textContent=label;$q('evYes').onclick=yes;$q('evNo').onclick=evLeave;$q('evCard').classList.remove('hidden')};
 $q('evAns').onkeyup=null;$q('evAns').onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')$q('evYes').click()};
-function invite(d){if(evInv===d.id)return;evShow('فعالية جديدة','«'+d.name+'» بدأت، تنضم؟',false,'انضم الآن',()=>{joined=d.id;evHide();note('انضميت للفعالية',1);if(cur_.s==='q')showQ(cur_)});
+function evInvite(d){if(evInv===d.id)return;evShow('فعالية جديدة','«'+d.name+'» بدأت، تنضم؟',false,'انضم الآن',()=>{joined=d.id;evHide();note('انضميت للفعالية',1);if(cur_.s==='q')showQ(cur_)});
  evInv=d.id;const i=$q('evBar').firstChild;i.replaceWith(i.cloneNode());evT=setTimeout(evLeave,10000)}
 function showQ(d){evShow('سؤال '+(d.i+1)+' من '+d.n,d.q,true,'إرسال الجواب',()=>{const a=$q('evAns').value.trim();if(!a)return;pub('eva',{from:me,id:d.id,i:d.i,a,n:name(),u:window.ACC?.user||''});evHide();note('انرسل جوابك',1);
   if(d.mode==='first')setTimeout(()=>{if(cur_===d&&joined===d.id)showQ(d)},2500)});$q('evAns').focus({preventScroll:true})}
@@ -6570,7 +6583,7 @@ c.on('message',(tp,raw)=>{if(!tp.startsWith(X_))return;let d;try{d=JSON.parse(ra
  if(d.win?.to===me&&!won[d.win.key]&&window.SkTime){won[d.win.key]=1;W('cg_evwon',won);const m=Math.min(+d.win.min||0,600);window.SkTime.set(window.SkTime.get()+m*60);note('مبروك! فزت بـ '+m+' دقيقة')}
  if(d.s==='won'||d.s==='end'){if(d.s==='end'||joined===d.id)evHide();if(joined===d.id)note(d.msg,1);return}
  if(hid===d.id)return;
- if(joined===d.id){if(d.s==='q')showQ(d)}else invite(d)});
+ if(joined===d.id){if(d.s==='q')showQ(d)}else evInvite(d)});
 c.on('connect',()=>c.subscribe(X_+'ev'));
 setInterval(()=>{const o=!!window.ACC?.owner;$q('phAppEv').style.display=o?'':'none';if(o&&!sugOn&&c.connected){sugOn=true;c.subscribe(X_+'sg/+')}},2000);
 c.on('connect',()=>{sugOn=false;if(EV)c.subscribe(X_+'eva')});
