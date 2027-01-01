@@ -1434,8 +1434,9 @@ class VRMRig{
     if(this.gesture&&performance.now()<this.gEnd)return;
     for(const n of legs){const u=B[n+'UpperArm'],l=B[n+'LowerArm'],e=B[n+'Hand'];if(!u||!l||!e)continue;
       const s=local(wp(u)).x>0?1:-1;e.rotation.set(0,0,0);
-      ik(u,l,e,at(s*.15,.755,.14),dir(s*.7,-1,-.3));
-      const rest=e.position.clone().normalize().applyQuaternion(flat),hand=Q().setFromUnitVectors(rest,dir(0,-.25,1)).multiply(flat);
+      const st=P.st,g=P.grip,a=P.steer||0;
+      ik(u,l,e,st.localToWorld(new THREE.Vector3(s*(g[0]-.01),g[1]+.025,g[2]-st.position.z-.035)),dir(s*.7,-1,-.3));
+      const rest=e.position.clone().normalize().applyQuaternion(flat),hand=Q().setFromUnitVectors(rest,dir(Math.sin(a),-.25,Math.cos(a))).multiply(flat);
       e.quaternion.copy(e.parent.getWorldQuaternion(Q()).invert().multiply(hand));}
     this.hand=['grip','grip'];this.handAmp=0;}
   applyFingers(dt){const k=1-Math.exp(-dt*14),f=this.flip,h=this.hand||['relax','relax'],amp=this.handAmp||0;
@@ -2238,7 +2239,8 @@ function bkMake(){
   const pedals=[1,-1].map(k=>{tube(crank,V(0,0,k*.04),V(k*.09,0,k*.07),.009,gold);return add(crank,new THREE.BoxGeometry(.075,.018,.05),leather,k*.095,k*.09,0);});
   const under=new THREE.MeshBasicMaterial({transparent:true,opacity:.16,blending:THREE.AdditiveBlending,depthWrite:false});
   const u=add(g,new THREE.CircleGeometry(.3,40),under,0,.004);u.visible=false;
-  g.userData={body,glow,under,wheels,crank,pedals,a:0};skPaint(g,Sk.col);return g;}
+  const st=rideSteer(g,.22,c=>c.z>.17);
+  g.userData={st,grip:[.16,.73,.18],wb:.34,hw:0,body,glow,under,wheels,crank,pedals,a:0};skPaint(g,Sk.col);return g;}
 const QD_NEED=180000;
 function qdOk(){return SK_TEST||Sk.sec>=QD_NEED||Sk.giftQd||!!window.ACC?.owner;}
 function rideOk(t){return t==='qd'?qdOk():t==='bk'?bkOk():skOk();}
@@ -2299,12 +2301,40 @@ function qdMake(){
   tube([[.07,.24,.08],[.13,.22,-.1],[.13,.29,-.3]],.018,metal);
   tube([[.13,.29,-.3],[.14,.33,-.5]],.032,chrome);
   const u=add(g,new THREE.CircleGeometry(.1,8),new THREE.MeshBasicMaterial(),0,0,0);u.visible=false;
-  g.userData={body,glow,under:u.material,wheels,a:Math.PI/2,r:.16};skPaint(g,Sk.col);return g;}
+  const st=rideSteer(g,.19,c=>c.y>.55&&c.z>.08);
+  g.userData={st,grip:[.165,.755,.135],wb:.33,hw:.3,front:wheels.filter(w=>w.position.z>0),body,glow,under:u.material,wheels,a:Math.PI/2,r:.16};skPaint(g,Sk.col);return g;}
 const rideMake=t=>t==='qd'?qdMake():t==='bk'?bkMake():skMake();
 function bkLift(r){return r?.hipsBaseY?clamp(.66-r.hipsBaseY*r.unit,-.1,.2):.08;}
-function skPlace(m,x,y,z,yaw){if(m.parent!==scene)scene.add(m);const d=Math.hypot(x-m.position.x,z-m.position.z);
-  const u=m.userData;if(d<1){u.wheels.forEach(w=>w.rotation.x+=d/(u.r||(u.crank?.22:.057)));
-    if(u.crank){u.a+=d/.5;u.crank.rotation.x=u.a;u.pedals.forEach(p=>p.rotation.x=-u.a);}}m.position.set(x,y,z);m.rotation.y=yaw;}
+function rideSteer(g,z,pick){
+  const st=new THREE.Group();st.position.z=z;g.add(st);g.updateMatrixWorld(true);
+  g.children.filter(o=>o!==st&&pick(new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()))).forEach(o=>st.attach(o));return st;}
+// فيزياء العجلات: الميلان من ارتفاع الأرض تحت كل عجلة، وما تنزل أي عجلة تحت الأرض
+function skPlace(m,x,y,z,yaw){if(m.parent!==scene)scene.add(m);const d=Math.hypot(x-m.position.x,z-m.position.z),u=m.userData;
+  const now=performance.now()/1000,dt=clamp(now-(u.t||now),.001,.1),near=d<1;u.t=now;
+  if(near){u.wheels.forEach(w=>w.rotation.x+=d/(u.r||(u.crank?.22:.057)));
+    if(u.crank){u.a+=d/.5;u.crank.rotation.x=u.a;u.pedals.forEach(p=>p.rotation.x=-u.a);}}
+  const dy=near?y-m.position.y:0,turn=near&&u.yaw!==undefined?Math.atan2(Math.sin(yaw-u.yaw),Math.cos(yaw-u.yaw))/dt:0;u.yaw=yaw;
+  const wb=u.wb||.3,hw=u.hw||0,fx=Math.sin(yaw),fz=Math.cos(yaw),H=(a,b)=>groundAt(x+fz*a+fx*b,z-fx*a+fz*b,y);
+  const FL=H(hw,wb),FR=H(-hw,wb),BL=H(hw,-wb),BR=H(-hw,-wb),air=y>H(0,0)+.12;
+  const up=air?clamp(Math.atan2(dy/dt,d/dt+1)*.6,-.35,.45):Math.atan2((FL+FR-BL-BR)/2,2*wb);
+  const roll=hw&&!air?Math.atan2((FL+BL-FR-BR)/2,2*hw):0,k=1-Math.exp(-dt*(air?6:18));
+  u.up=near?lerp(u.up||0,up,k):up;u.roll=near?lerp(u.roll||0,roll,k):roll;
+  const su=Math.sin(u.up),sr=Math.sin(u.roll);
+  const min=Math.max(H(0,0),FL-wb*su-hw*sr,FR-wb*su+hw*sr,BL+wb*su-hw*sr,BR+wb*su+hw*sr);
+  m.position.set(x,Math.max(y,min),z);m.rotation.order='YXZ';m.rotation.set(-u.up,yaw,u.roll);
+  if(u.st){u.steer=lerp(u.steer||0,clamp(turn*.22,-.55,.55),1-Math.exp(-dt*10));u.st.rotation.y=u.steer;
+    u.front?.forEach(w=>{w.rotation.order='YXZ';w.rotation.y=u.steer*.7;});}}
+// صوت محرك الدباب (مولّد بالكامل)
+const Eng={n:null,
+  set(on,spd,air){const c=AudioSys.ctx;on=on&&S.st.snd&&!document.hidden;if(!c||(!this.n&&!on))return;
+    if(!this.n){const o=c.createOscillator(),o2=c.createOscillator(),f=c.createBiquadFilter(),am=c.createGain(),g=c.createGain(),l=c.createOscillator(),lg=c.createGain();
+      o.type='sawtooth';o2.type='square';f.type='lowpass';am.gain.value=.7;g.gain.value=0;lg.gain.value=.3;
+      o.connect(f);o2.connect(f);f.connect(am);am.connect(g);g.connect(AudioSys.masterGain);l.connect(lg);lg.connect(am.gain);
+      o.start();o2.start();l.start();this.n={o,o2,f,g,l};}
+    const n=this.n,t=c.currentTime,r=clamp(spd/8.5,0,1),hz=42+r*85+(air?22:0);
+    n.o.frequency.setTargetAtTime(hz,t,.12);n.o2.frequency.setTargetAtTime(hz*.5,t,.12);n.l.frequency.setTargetAtTime(hz*.33,t,.12);
+    n.f.frequency.setTargetAtTime(260+r*900,t,.1);n.g.gain.setTargetAtTime(on?.07+r*.07:0,t,.08);}};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)Eng.set(false,0);});
 function skToggle(t='sk'){
   if(!rideOk(t))return;
   const same=Sk.show&&(Sk.type||'sk')===t;if(Sk.mesh)scene.remove(Sk.mesh);Sk.show=Sk.ride=false;
@@ -4823,11 +4853,16 @@ for(const o of obstacles){const dx=player.pos.x-o.x,dz=player.pos.z-o.z,d=Math.h
   const gh=groundAt(player.pos.x,player.pos.z,player.pos.y);
   
   if(player.pos.y <= gh + 0.1 && player.vy <= 0){
+    const hit=!player.onGround&&Sk.ride&&Sk.type==='qd'?-player.vy:0;
     if(!player.onGround && player.vy < -3.5){AudioSys.land();if(localMgr)localMgr.setExpression('surprised',1.0);}
     const gd=Math.abs(player.pos.y-gh);player.pos.y=gd<.08||gd>=.3?gh:lerp(player.pos.y,gh,.4);
     player.vy = 0; player.onGround = true; player.lastGround = performance.now()/1000;
+    if(hit>3.5){player.vy=hit*.2;player.onGround=false;player.lastGround=-9;}
   } else player.onGround = false;
   
+  if(Sk.ride&&Sk.type==='qd'&&player.onGround&&spd>6){
+    const h=k=>groundAt(player.pos.x+mx*k,player.pos.z+mz*k,player.pos.y),back=(h(0)-h(-1.5))/1.5,ahead=(h(1.5)-h(0))/1.5;
+    if(back>.08&&back-ahead>.05){player.vy=clamp(spd*back*1.5+2.4,2.8,5.5);player.pos.y+=.12;player.onGround=false;player.lastGround=-9;}}
   if(localMgr)localMgr.setOnGround(player.onGround);
   Avatars.forEach(a=>{if(a.mgr.setOnGround)a.mgr.setOnGround(a.mode!=='jump');});
   const nowT=performance.now()/1000;
@@ -4846,9 +4881,11 @@ for(const o of obstacles){const dx=player.pos.x-o.x,dz=player.pos.z-o.z,d=Math.h
   G4.tick();
   dsSitTick();
   skTick();
+  Eng.set(Sk.ride&&Sk.type==='qd',player.v||0,!player.onGround);
   if(localMgr){
     localMgr.root.position.copy(player.pos);
-    localMgr.root.rotation.y=player.yaw+(Sk.ride&&!bk?Math.PI/2:0);if(Sk.ride)localMgr.root.position.y+=bk?bkLift(localMgr.current):.13;
+    localMgr.root.rotation.y=player.yaw+(Sk.ride&&!bk?Math.PI/2:0);if(Sk.ride)localMgr.root.position.y=Sk.mesh.position.y+(bk?bkLift(localMgr.current):.13);
+    {const r=localMgr.root,q=Sk.ride&&Sk.mesh.rotation;r.rotation.order='YXZ';r.rotation.x=q&&bk?q.x:0;r.rotation.z=q?(bk?q.z:q.x):0;}
     if(localMgr.current)localMgr.current.bike=bk?Sk.mesh:null;
     localMgr.setMode(player.mode,player.v);
     localMgr.setFaceTracking(camOn&&faceTarget.active?faceTarget:null);
