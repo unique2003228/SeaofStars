@@ -2269,7 +2269,7 @@ function qdMake(){
   tube([[.07,.24,.08],[.13,.22,-.1],[.13,.29,-.3]],.018,metal);
   tube([[.13,.29,-.3],[.14,.33,-.5]],.032,chrome);
   const u=add(g,new THREE.CircleGeometry(.1,8),new THREE.MeshBasicMaterial(),0,0,0);u.visible=false;
-  g.userData={body,glow,under:u,wheels,a:Math.PI/2,r:.16};skPaint(g,Sk.col);return g;}
+  g.userData={body,glow,under:u.material,wheels,a:Math.PI/2,r:.16};skPaint(g,Sk.col);return g;}
 const rideMake=t=>t==='qd'?qdMake():t==='bk'?bkMake():skMake();
 function bkLift(r){return r?.hipsBaseY?clamp(.66-r.hipsBaseY*r.unit,-.1,.2):.08;}
 function skPlace(m,x,y,z,yaw){if(m.parent!==scene)scene.add(m);const d=Math.hypot(x-m.position.x,z-m.position.z);
@@ -2396,7 +2396,7 @@ async function tvInit(){
     return[(v.x+1)*renderer.domElement.clientWidth/2,(1-v.y)*renderer.domElement.clientHeight/2];}
   TV.sync=function(){camera.updateMatrixWorld();
     const now=performance.now(),dt=Math.min(.1,(now-prev)/1000);prev=now;
-    const d=cur=gameActive&&TV.d&&(window.ACC?.owner||Date.now()-TV.seen<45000)?{...TV.d,...TV.d.pos?.[Net.map]}:null;
+    const d=cur=gameActive&&TV.d&&TV.d.map===Net.map&&(window.ACC?.owner||Date.now()-TV.seen<45000)?{...TV.d,...TV.d.pos?.[Net.map]}:null;
     body.visible=TV.on=!!d;
     if(!d||!ready){box.style.visibility='hidden';live(false);ad.hidden=true;zoom=false;box.className='';layer.style.cssText='';
       if(!d&&video){yt.stopVideo();video='';}return;}
@@ -5399,7 +5399,7 @@ $('#closeAdmin').onclick=()=>$('#modalAdmin').classList.add('hidden');
 $('#saveAdminRoomName')?.addEventListener('click',saveAdminRoomName);
 $('#btnResume').onclick=()=>$('#modalPause').classList.add('hidden');
 $('#btnPauseSettings').onclick=()=>{$('#modalPause').classList.add('hidden');openSettings();};
-$('#btnExit').onclick=()=>{$('#modalPause').classList.add('hidden');leaveWorld();};
+$('#btnExit').onclick=()=>{$('#modalPause').classList.add('hidden');window.GAME.tvExit?.();leaveWorld();};
 
 function openSettings(){
   document.querySelectorAll('#modalSettings [data-q]').forEach(b=>b.classList.toggle('sel',b.dataset.q===S.st.q));
@@ -6537,10 +6537,13 @@ function panel(){
   let tv=null,seen=false;const sndUI=()=>{q('oSnd').textContent=tv?.snd===false?'صوت الشاشة: مكتوم':'صوت الشاشة: شغال';};
   getDoc(ref).then(s=>{tv=s.data()?.tv||null;sndUI();}).catch(()=>{});
   q('oSnd').onclick=()=>{if(!tv)return T.toast('اعرض الشاشة أول');tv.snd=tv.snd===false;sndUI();send(ref,{tv});};
-  // التلفزيون يلحق المالك بكل ماب وخادم، ويختفي أول ما يطلع
+  // الشاشة مربوطة بالماب اللي انعرضت فيه: تنطفي لو المالك ضغط خروج أو دخل ماب ثاني
   let lastMap=null;const push=()=>setDoc(ref,{tv},{merge:true}).catch(()=>{});
   const off=()=>{if(!tv?.live)return;tv.live=false;tv.n=Date.now();lastMap=null;G.tv(tv);G.tvSend(tv);push();};
+  const end=()=>{if(!tv?.on)return;tv.on=false;tv.live=false;tv.n=Date.now();lastMap=null;G.tv(tv);G.tvSend(tv);push();};
+  G.tvExit=end;
   setInterval(()=>{if(!tv?.on)return;const map=G.map();if(!map)return off();
+    if(tv.map!==map)return end();
     const now=Date.now(),moved=map!==lastMap||!tv.live;
     if(moved){if(!tv.pos?.[map]){const at=G.spot(+q('oD').value);if(!at)return;tv.pos={...tv.pos,[map]:at};}lastMap=map;tv.live=true;tv.n=now;}
     if(moved||now-(tv.hb||0)>15000){tv.hb=now;G.tv(tv);push();}},1000);
@@ -6571,7 +6574,7 @@ function panel(){
   q('oShow').onclick=()=>{
     const v=q('oUrl').value.match(/(?:youtu\.be\/|v=|embed\/|shorts\/|live\/)([\w-]{11})/)?.[1]||tv?.v,at=G.spot(+q('oD').value);
     if(!v)return T.toast('الصق رابط يوتيوب');if(!at)return T.toast('ادخل خادم أول');
-    tv={on:true,v,room:G.room(),snd:tv?.snd!==false,flat:!!tv?.flat,at:tv?.v!==v?Date.now():tv.p>=0?Date.now()-tv.p*1000:tv.at,p:-1,...at,...size(),live:true,hb:Date.now(),pos:{...tv?.pos,[G.map()]:at}};lastMap=G.map();send(ref,{tv});document.getElementById('btnPhone').click();};
+    tv={on:true,v,room:G.room(),snd:tv?.snd!==false,flat:!!tv?.flat,at:tv?.v!==v?Date.now():tv.p>=0?Date.now()-tv.p*1000:tv.at,p:-1,...at,...size(),live:true,hb:Date.now(),map:G.map(),pos:{...tv?.pos,[G.map()]:at}};lastMap=G.map();send(ref,{tv});document.getElementById('btnPhone').click();};
   q('oUrl').oninput=()=>{const v=q('oUrl').value.match(/(?:youtu\.be\/|v=|embed\/|shorts\/|live\/)([\w-]{11})/)?.[1];if(v&&tv?.on&&v!==tv.v){Object.assign(tv,{v,at:Date.now(),p:-1});send(ref,{tv});}};
   q('oR').onchange=q('oW').onchange=q('oH').onchange=()=>{if(tv?.on){Object.assign(tv,size());send(ref,{tv});}};
   q('oHide').onclick=()=>{if(tv){tv.on=false;send(ref,{tv});}};}
