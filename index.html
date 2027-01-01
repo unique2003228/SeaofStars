@@ -1602,6 +1602,36 @@ const ITEMS={
  rose:{name:'وردة',arm:[[.2,-1,.28],[-.2,.25,1],[-1,0,0]],ic:'<circle cx="12" cy="7" r="5"/><path d="M12 12v10M12 18c-4 0-5-3-5-3 4-1 5 3 5 3M9.5 7a2.5 2.5 0 0 1 5 0c0 2-3 2-3 0"/>'},
  bouquet:{name:'بوكيه',arm:[[.2,-1,.3],[-.35,.3,.9],[-1,0,0]],ic:'<circle cx="7" cy="7" r="3"/><circle cx="17" cy="7" r="3"/><circle cx="12" cy="5" r="3"/><path d="M5 11l7 11 7-11zM9 17h6"/>'},
  heart:{name:'قلب',two:true,arm:[[.35,-.9,.28],[-.2,.2,1],[-1,0,0]],ic:'<path d="M12 21C-4 11 5-1 12 7c7-8 16 4 0 14z"/>'}};
+ITEMS.lantern={name:'فانوس',arm:[[.34,-1,.18],[.08,-.12,1],[-1,0,0]],ic:'<path d="M9 5a3 3 0 0 1 6 0M7 8l5-3 5 3zM8 8v10M16 8v10M7 18h10v3H7z"/><path d="M12 11c3 3 1 5 0 5s-3-2 0-5z"/>'};
+// ===== الفانوس: يتأرجح مع اليد وينور حولك =====
+function makeLantern(){const g=new THREE.Group(),sw=new THREE.Group();sw.name='swing';g.add(sw);
+  const gold=new THREE.MeshStandardMaterial({color:0xb8862f,metalness:.85,roughness:.3});
+  const add=(geo,mat,y)=>{const o=new THREE.Mesh(geo,mat);o.position.y=y;sw.add(o);return o;};
+  add(new THREE.TorusGeometry(.035,.006,8,24),gold,-.03);
+  add(new THREE.ConeGeometry(.085,.07,6),gold,-.095);
+  add(new THREE.CylinderGeometry(.058,.05,.13,6),new THREE.MeshBasicMaterial({color:0xffc15e,transparent:true,opacity:.75,toneMapped:false}),-.195);
+  for(let i=0;i<6;i++){const a=i*Math.PI/3,b=add(new THREE.CylinderGeometry(.005,.005,.14,6),gold,-.195);b.position.x=Math.sin(a)*.056;b.position.z=Math.cos(a)*.056;}
+  add(new THREE.CylinderGeometry(.062,.07,.03,6),gold,-.275);
+  return g;}
+const LAMPS=new Map(),lampLights=[];
+function lampTick(){if(!scene)return;const now=performance.now();
+  for(const [r,l] of LAMPS)if(now-l.t>1000||r.prop!=='lantern')LAMPS.delete(r);
+  if(LAMPS.size&&!lampLights.length)for(let i=0;i<2;i++){const p=new THREE.PointLight(0xffb45a,0,3.2,1.2);scene.add(p);lampLights.push(p);}
+  const near=[...LAMPS.values()].sort((a,b)=>a.p.distanceToSquared(player.pos)-b.p.distanceToSquared(player.pos));
+  lampLights.forEach((p,i)=>{if(p.parent!==scene)scene.add(p);const l=near[i];p.intensity=l?5:0;if(l)p.position.copy(l.p);});}
+setInterval(lampTick,500);
+function swingLantern(rig,pivot){const o=rig.propObj,now=performance.now(),L=.2;let w=o.userData.w;
+  const down=new THREE.Vector3(0,-1,0);
+  if(!w||w.pivot.distanceTo(pivot)>1.5)w=o.userData.w={pivot:pivot.clone(),bob:pivot.clone().addScaledVector(down,L),vel:new THREE.Vector3(),t:now};
+  const dt=Math.min(.033,(now-w.t)/1000);w.t=now;
+  if(dt>0){const pv=pivot.clone().sub(w.pivot).divideScalar(dt),old=w.bob.clone();
+    w.vel.sub(pv).multiplyScalar(Math.exp(-1.6*dt)).add(pv);w.vel.y-=9.8*dt;w.bob.addScaledVector(w.vel,dt);
+    const d=w.bob.clone().sub(pivot).normalize();if(d.y>-.35){d.y=-.35;d.normalize();}
+    w.bob.copy(pivot).addScaledVector(d,L);w.vel.copy(w.bob).sub(old).divideScalar(dt);w.pivot.copy(pivot);}
+  o.quaternion.identity();o.updateWorldMatrix(true,false);
+  const dir=w.bob.clone().sub(pivot).normalize().applyQuaternion(o.getWorldQuaternion(new THREE.Quaternion()).invert());
+  o.getObjectByName('swing').quaternion.setFromUnitVectors(down,dir);
+  LAMPS.set(rig,{p:w.bob.clone(),t:now});lampTick();}
 Object.assign(ITEMS,{phone:{name:'جوال',phone:true,arm:[[.15,-.9,.42],[-.38,.55,.75],[-1,0,0]],ic:'<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10.5 5h3"/>'},
  selfie:{name:'سيلفي',phone:true,arm:[[.5,-.2,.82],[.22,.2,.95],[-1,0,0]],ic:'<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10.5 5h3"/>'}});
 function makePhone(){const g=new THREE.Group(),W=.074,H=.154,r=.012,sh=new THREE.Shape(),x=-W/2,y=-H/2;
@@ -1661,7 +1691,7 @@ function roseHead(p,m,scale){const h=new THREE.Group();p.add(h);h.scale.setScala
 function sprig(p,m,y,ang,size){const g=new THREE.Group();g.position.y=y;g.rotation.y=ang;p.add(g);g.scale.setScalar(size);
   tube(g,[[0,0,0],[0,.018,.035],[0,.022,.075]],.0018,m.green);
   for(const [z,x,r,k] of[[.07,0,0,1],[.035,.006,1.1,.72],[.035,-.006,-1.1,.72]]){const l=mesh(g,leafGeo,m.leaf,x,.018,z);l.rotation.y=r;l.scale.setScalar(k);}}
-function makeProp(id){if(ITEMS[id].phone)return makePhone();const g=new THREE.Group();roseGeos();const m=mats();m.leaf.vertexColors=true;
+function makeProp(id){if(ITEMS[id].phone)return makePhone();if(id==='lantern')return makeLantern();const g=new THREE.Group();roseGeos();const m=mats();m.leaf.vertexColors=true;
   if(id==='rose'){tube(g,[[0,-.16,0],[.012,-.06,.002],[-.008,.06,.006],[0,.21,0]],.0062,m.green);
     const thorn=std(0x6a3b20);for(let i=0;i<7;i++){const a=i*2.4,t=mesh(g,new THREE.ConeGeometry(.0034,.017,7),thorn,Math.cos(a)*.009,-.12+i*.042,Math.sin(a)*.009);t.rotation.set(Math.sin(a)*1.15,0,-Math.cos(a)*1.15);}
     sprig(g,m,.01,1.2,1.05);sprig(g,m,.085,-1.9,.9);
@@ -1700,7 +1730,7 @@ function warmProps(){
 }
 function setProp(id){id=ITEMS[id]?id:null;if((this.prop||null)===id)return;
   if(this.propObj){this.root.remove(this.propObj);this.propObj=null;}
-  this.prop=id;if(id)this.root.add(this.propObj=getProp(id));}
+  this.prop=id;if(id)this.root.add(this.propObj=getProp(id));lampTick();}
 function placeProp(rig){if(!rig.propObj)return;const h=rig.vrm?.humanoid,UP=new THREE.Vector3(0,1,0),W=o=>o.getWorldPosition(new THREE.Vector3());
   // نقطة القبضة = وسط الكف من الداخل، مو على عظمة اليد
   const grip=(side,n)=>{const bone=(name,i)=>h?h.getRawBoneNode(side+name):rig.fingers[n][i][0];
@@ -1709,10 +1739,10 @@ function placeProp(rig){if(!rig.propObj)return;const h=rig.vrm?.humanoid,UP=new 
     const palm=new THREE.Vector3().crossVectors(d,across).normalize().multiplyScalar(n?-1:1);
     p.addScaledVector(d,.78).addScaledVector(palm,d.length()*.32);return{p,across};};
   const r=grip('right',1);if(!r)return;
-  if(ITEMS[rig.prop].two){const l=grip('left',0);if(l)r.p.lerp(l.p,.5);}
+  if(rig.prop==='lantern'){}else if(ITEMS[rig.prop].two){const l=grip('left',0);if(l)r.p.lerp(l.p,.5);}
   else{const dir=r.across;dir.y=Math.max(.3,dir.y+.3);dir.normalize().applyQuaternion(rig.root.getWorldQuaternion(new THREE.Quaternion()).invert());
     rig.propObj.quaternion.setFromUnitVectors(UP,dir);}
-  rig.propObj.position.copy(rig.root.worldToLocal(r.p));}
+  const hand=r.p.clone();rig.propObj.position.copy(rig.root.worldToLocal(r.p));if(rig.prop==='lantern')swingLantern(rig,hand);}
 VRMRig.prototype.setProp=FallbackRig.prototype.setProp=setProp;
 let myProp=null;
 function chooseProp(id){myProp=id;localMgr?.setProp(id);sendEmote('item:'+(id||''));}
