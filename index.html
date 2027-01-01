@@ -2400,11 +2400,11 @@ function skTick(){
 function skReset(){Sk.show=Sk.ride=false;if(Sk.mesh)scene.remove(Sk.mesh);Avatars.forEach(a=>{if(a.board)scene.remove(a.board);});skUI();}
 function skNet(){if(!Sk.show)return 0;const m=Sk.mesh;return[+m.position.x.toFixed(2),+m.position.y.toFixed(2),+m.position.z.toFixed(2),+m.rotation.y.toFixed(2),Sk.ride?1:0,Sk.col,Sk.type==='qd'?2:Sk.type==='bk'?1:0];}
 function skRemote(a,sk){
-  const r=a.mgr.current;if(r)r.bike=null;
+  const r=a.mgr.current;if(r)r.bike=null;a.ride=null;
   a.qd=Array.isArray(sk)&&!!sk[4]&&+sk[6]===2;
   if(!Array.isArray(sk)){if(a.board)scene.remove(a.board);return;}
   const t=+sk[6]||0;if(a.board&&a.boardT!==t){scene.remove(a.board);a.board=null;}
-  a.boardT=t;a.board||=rideMake(['sk','bk','qd'][t]);skPaint(a.board,+sk[5]||0);skPlace(a.board,+sk[0]||0,+sk[1]||0,+sk[2]||0,+sk[3]||0);
+  a.boardT=t;a.board||=rideMake(['sk','bk','qd'][t]);skPaint(a.board,+sk[5]||0);if(sk[4])a.ride={lift:t?bkLift(r):.13,turn:t?0:Math.PI/2};if(!sk[4]||a.board.parent!==scene)skPlace(a.board,+sk[0]||0,+sk[1]||0,+sk[2]||0,+sk[3]||0);
   if(sk[4]&&t){a.target.y+=bkLift(r);a.mode='idle';if(r)r.bike=a.board;}
   else if(sk[4]){a.target.y+=.13;a.tYaw+=Math.PI/2;a.mode='idle';}}
 const SkV={raf:0,drag:null,yaw:.9};
@@ -2439,7 +2439,7 @@ function skUI(){
   $('#phPlayT').textContent=$('#skTime').textContent=skClock(Sk.sec);
   $('#skPct').textContent=Math.floor(pct)+'٪';
   $('#skLeft').textContent=done?'مفتوح':fmtTime(need-Sk.sec+59);
-  $('#skState').textContent=!ok?'مقفل':Sk.ride&&mine?'أنت راكبه':Sk.show&&mine?'ظاهر قدامك':'جاهز';
+  $('#skSpd').textContent={sk:19,bk:24,qd:31}[Sk.tab||'sk'];$('#skState').textContent=!ok?'مقفل':Sk.ride&&mine?'أنت راكبه':Sk.show&&mine?'ظاهر قدامك':'جاهز';
   [...$('#skCols').children].forEach((x,i)=>x.classList.toggle('on',i===Sk.col));
   const what=I[1];
   b.disabled=!ok;b.textContent=!ok?'تنفتح بعد '+I[3]:(Sk.show&&mine?'إخفاء ':'إظهار ')+what;
@@ -4929,10 +4929,10 @@ for(const o of obstacles){const dx=player.pos.x-o.x,dz=player.pos.z-o.z,d=Math.h
   
   const gh=groundAt(player.pos.x,player.pos.z,player.pos.y);
   
-  if(player.pos.y <= gh + 0.1 && player.vy <= 0){
+  if(player.pos.y <= gh + 0.1 + (Sk.ride&&player.onGround?(player.v||0)*dt:0) && player.vy <= 0){
     const hit=!player.onGround&&Sk.ride&&Sk.type==='qd'?-player.vy:0;
     if(!player.onGround && player.vy < -3.5){AudioSys.land();if(localMgr)localMgr.setExpression('surprised',1.0);}
-    const gd=Math.abs(player.pos.y-gh);player.pos.y=gd<.08||gd>=.3?gh:lerp(player.pos.y,gh,.4);
+    const gd=Math.abs(player.pos.y-gh);player.pos.y=Sk.ride||gd<.08||gd>=.3?gh:lerp(player.pos.y,gh,.4);
     player.vy = 0; player.onGround = true; player.lastGround = performance.now()/1000;
     if(hit>3.5){player.vy=hit*.2;player.onGround=false;player.lastGround=-9;}
   } else player.onGround = false;
@@ -4979,6 +4979,7 @@ for(const o of obstacles){const dx=player.pos.x-o.x,dz=player.pos.z-o.z,d=Math.h
     if(a.first)return;
     o.position.lerp(a.target,k);
     o.rotation.y=aLerp(o.rotation.y,a.tYaw,k);
+    if(a.ride&&a.board)skPlace(a.board,o.position.x,o.position.y-a.ride.lift,o.position.z,o.rotation.y-a.ride.turn);
     const spd2=o.position.distanceTo(a.prev)/Math.max(dt,.001);a.prev.copy(o.position);
     a.speed=lerp(a.speed||1.4,clamp(spd2,.4,4.4),.15);
     a.mgr.setMode(a.mode,clamp(spd2,.4,3.6));
@@ -4998,7 +4999,7 @@ for(const o of obstacles){const dx=player.pos.x-o.x,dz=player.pos.z-o.z,d=Math.h
   camGoal.copy(player.pos).add(new THREE.Vector3(0,.95,0));
   const floorY=.25;
   if(camGoal.y+off.y<floorY&&off.y<0)off.multiplyScalar(Math.max(.1,(camGoal.y-floorY)/-off.y));
-  camera.position.lerp(camGoal.clone().add(off),1-Math.exp(-dt*7));
+  camera.position.lerp(camGoal.clone().add(off),1-Math.exp(-dt*(Sk.ride?12:7)));
   if(Net.map==='desert')camera.position.y=Math.max(camera.position.y,dsHeight(camera.position.x,camera.position.z)+.4);
   camera.position.y=Math.max(camera.position.y,floorY);
   camera.lookAt(camGoal);
@@ -6312,7 +6313,7 @@ html body #hud:has(#emotePanel:not(.hidden)) :is(#joyZone,#joyBase,#jumpBtn,#run
 <nav id="skTabs"><button data-t="sk">كاستر بورد</button><button data-t="bk">الدراجة</button><button data-t="qd">الدباب</button></nav>
 <div class="skStage"><div class="skTop"><b id="skName">كاستر بورد X1</b><em id="skState"></em></div><canvas id="sk3d" aria-label="مجسم الكاستر بورد، اسحب لتدويره"></canvas>
 <div id="skCols"><button style="--s:#37e0ff" aria-label="سماوي" onclick="window.skColor(0)"></button><button style="--s:#ff4d6d" aria-label="أحمر" onclick="window.skColor(1)"></button><button style="--s:#52ff9a" aria-label="أخضر" onclick="window.skColor(2)"></button><button style="--s:#c879ff" aria-label="بنفسجي" onclick="window.skColor(3)"></button></div></div>
-<div class="skStats"><div><b>19</b><span>كم/س</span></div><div><b id="skTime">0:00:00</b><span>وقت لعبك</span></div></div>
+<div class="skStats"><div><b id="skSpd">19</b><span>كم/س</span></div><div><b id="skTime">0:00:00</b><span>وقت لعبك</span></div></div>
 <div class="skProg"><div><span id="skGoal">الوصول لـ١٠ ساعات</span><b id="skPct"></b></div><i></i><span>الباقي: <b id="skLeft"></b></span></div>
 <button id="skBtn"></button></div></section>
 <section id="phV_notes" class="app hidden"><header><button id="phNBack">‹</button><b>الملاحظات</b><i></i><button id="phNDel">حذف</button><button id="phNNew">+ جديدة</button></header><div id="phNList" class="body"></div><textarea id="phNText" class="hidden" placeholder="اكتب ملاحظتك.."></textarea></section>
