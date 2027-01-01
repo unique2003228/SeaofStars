@@ -2213,25 +2213,63 @@ const QD_NEED=180000;
 function qdOk(){return SK_TEST||Sk.sec>=QD_NEED||Sk.giftQd||!!window.ACC?.owner;}
 function rideOk(t){return t==='qd'?qdOk():t==='bk'?bkOk():skOk();}
 function qdMake(){
-  const g=new THREE.Group(),M=(c,me,ro)=>new THREE.MeshStandardMaterial({color:c,metalness:me,roughness:ro});
-  const body=M(0,.5,.3),glow=M(0,.3,.3),dark=M(0x14151b,.5,.5),rubber=M(0x0d0d10,0,.85);
+  const g=new THREE.Group();
+  const body=new THREE.MeshPhysicalMaterial({metalness:.35,roughness:.25,clearcoat:1,clearcoatRoughness:.08,side:THREE.DoubleSide});
+  const M=(c,me,ro)=>new THREE.MeshStandardMaterial({color:c,metalness:me,roughness:ro});
+  const glow=M(0,.4,.35),plastic=M(0x17181c,.15,.65),metal=M(0x8a9099,.85,.35),chrome=M(0xd6dbe2,.9,.18),rubber=M(0x0c0c0e,0,.92),seat=M(0x111114,.05,.55);
   const add=(p,geo,mat,x=0,y=0,z=0)=>{const o=new THREE.Mesh(geo,mat);o.position.set(x,y,z);p.add(o);return o;};
-  const box=(w,h,d,mat,y,z,x=0)=>add(g,new THREE.BoxGeometry(w,h,d),mat,x,y,z);
+  const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+  const tube=(pts,r,mat,p=g)=>add(p,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(a=>V(...a)),false,'catmullrom',.15),pts.length*10,r,10),mat);
+  const side=(pts,w,mat,bev=.018)=>{const sh=new THREE.Shape();sh.moveTo(...pts[0]);sh.splineThru(pts.slice(1).map(a=>new THREE.Vector2(...a)));
+    const geo=new THREE.ExtrudeGeometry(sh,{depth:w-bev*2,bevelSize:bev,bevelThickness:bev,bevelSegments:4,curveSegments:24});
+    geo.translate(0,0,-(w-bev*2)/2);geo.rotateY(-Math.PI/2);return add(g,geo,mat);};
   const wheels=[];
-  for(const x of[-.22,.22])for(const z of[.31,-.31]){const w=new THREE.Group();w.position.set(x,.16,z);g.add(w);wheels.push(w);
-    add(w,new THREE.CylinderGeometry(.16,.16,.13,24),rubber).rotation.z=Math.PI/2;
-    add(w,new THREE.CylinderGeometry(.075,.075,.14,16),glow).rotation.z=Math.PI/2;
-    for(let i=0;i<4;i++)add(w,new THREE.BoxGeometry(.145,.025,.31),dark).rotation.x=i*Math.PI/4;
-    box(.15,.035,.27,body,.355,z,x);}
-  box(.16,.16,.66,dark,.27,0);box(.2,.13,.24,body,.42,.22);box(.18,.09,.22,body,.4,-.28);
-  box(.14,.08,.34,rubber,.53,-.12);box(.14,.1,.2,dark,.45,-.1);
-  for(const x of[-.12,.12])box(.08,.025,.28,dark,.22,-.02,x);
-  add(g,new THREE.CylinderGeometry(.018,.018,.3,10),dark,0,.6,.2).rotation.x=-.25;
-  add(g,new THREE.CylinderGeometry(.012,.012,.36,10),dark,0,.75,.15).rotation.z=Math.PI/2;
-  add(g,new THREE.SphereGeometry(.04,16,12),new THREE.MeshBasicMaterial({color:0xfff3c4}),0,.47,.35);
-  box(.3,.025,.03,dark,.36,.43);box(.3,.025,.03,dark,.36,-.43);
-  const under=new THREE.MeshBasicMaterial();const u=add(g,new THREE.CircleGeometry(.1,8),under);u.visible=false;
-  g.userData={body,glow,under,wheels,a:Math.PI/2,r:.16};skPaint(g,Sk.col);return g;}
+  for(const x of[-.25,.25])for(const z of[.33,-.32]){const w=new THREE.Group(),k=Math.sign(x);w.position.set(x,.16,z);g.add(w);wheels.push(w);
+    add(w,new THREE.TorusGeometry(.108,.052,18,40),rubber).rotation.y=Math.PI/2;
+    for(let i=0;i<18;i++){const a=i/18*Math.PI*2;for(const j of[-1,1]){const t=add(w,new THREE.BoxGeometry(.052,.017,.03),rubber,j*.028,Math.sin(a+j*.08)*.155,Math.cos(a+j*.08)*.155);t.rotation.set(-a-j*.08+Math.PI/2,j*.4,0);}}
+    add(w,new THREE.CylinderGeometry(.078,.078,.075,28,1,true),metal).rotation.z=Math.PI/2;
+    add(w,new THREE.TorusGeometry(.078,.008,8,32),chrome,k*.04).rotation.y=Math.PI/2;
+    for(let i=0;i<6;i++){const q=new THREE.Group();q.rotation.x=i*Math.PI/3;w.add(q);add(q,new THREE.BoxGeometry(.014,.07,.019),chrome,k*.034,.038);}
+    add(w,new THREE.CylinderGeometry(.027,.03,.095,18),plastic).rotation.z=Math.PI/2;
+    add(w,new THREE.SphereGeometry(.014,12,8),glow,k*.052);
+    for(const dz of[-.07,.07])tube([[k*.07,.18,z+dz],[k*.2,.16,z]],.012,plastic);
+    tube([[k*.08,.36,z*.82],[k*.175,.18,z]],.009,chrome);
+    const coil=[];for(let i=0;i<=64;i++){const t=i/64,a=t*Math.PI*14;coil.push(V(k*(.095+.065*t)+Math.cos(a)*.022,.33-.12*t,z*(.85+.13*t)+Math.sin(a)*.022));}
+    add(g,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(coil),200,.0055,6),glow);
+    const f=add(g,new THREE.CylinderGeometry(.205,.205,.17,32,1,true,Math.PI*.14,Math.PI*.72),body,x*.94,.165,z);f.rotation.z=Math.PI/2;
+    const lip=add(g,new THREE.TorusGeometry(.207,.011,8,40,Math.PI*.72),plastic,x*.94+k*.085,.165,z);lip.rotation.y=-Math.PI/2;lip.rotateZ(Math.PI*.14);}
+  // الهيكل والمحرك
+  for(const x of[-.075,.075]){tube([[x,.17,.38],[x,.15,.2],[x,.15,-.2],[x,.2,-.38]],.016,plastic);tube([[x,.15,.16],[x,.32,.25],[x,.38,.05],[x,.41,-.34],[x,.2,-.38]],.014,plastic);}
+  add(g,new THREE.BoxGeometry(.15,.13,.19),metal,0,.24,0);
+  for(let i=0;i<5;i++)add(g,new THREE.BoxGeometry(.175,.008,.155),chrome,0,.255+i*.022,.04);
+  add(g,new THREE.CylinderGeometry(.06,.06,.17,24),plastic,0,.21,-.05).rotation.z=Math.PI/2;
+  // البدنة
+  side([[.02,.37],[.2,.37],[.42,.35],[.43,.41],[.33,.47],[.18,.54],[.05,.55],[.0,.47],[.02,.37]],.22,body);
+  side([[-.46,.38],[-.25,.35],[-.02,.36],[.0,.46],[-.12,.49],[-.38,.47],[-.46,.43],[-.46,.38]],.2,body);
+  side([[-.35,.47],[-.12,.485],[.02,.5],[.06,.54],[-.04,.555],[-.2,.54],[-.35,.525],[-.38,.49],[-.35,.47]],.125,seat,.03);
+  for(const x of[-.15,.15]){add(g,new THREE.BoxGeometry(.085,.018,.27),plastic,x,.185,-.02);
+    for(let i=0;i<7;i++)add(g,new THREE.BoxGeometry(.08,.008,.012),metal,x,.198,-.13+i*.037);}
+  // الصدامات والشبك
+  tube([[-.16,.2,.42],[-.14,.3,.52],[0,.32,.54],[.14,.3,.52],[.16,.2,.42]],.017,plastic);
+  tube([[-.14,.22,.45],[0,.22,.5],[.14,.22,.45]],.012,plastic);
+  for(const y of[.28,.25])tube([[-.12,y,.44],[.12,y,.44]],.007,metal);
+  tube([[-.17,.45,-.35],[-.17,.47,-.54],[.17,.47,-.54],[.17,.45,-.35]],.012,plastic);
+  for(const z of[-.42,-.48])tube([[-.17,.465,z],[.17,.465,z]],.009,plastic);
+  // المقود
+  tube([[0,.45,.24],[0,.66,.18]],.02,plastic);
+  tube([[-.19,.755,.13],[-.13,.752,.15],[-.06,.69,.18],[.06,.69,.18],[.13,.752,.15],[.19,.755,.13]],.012,metal);
+  for(const k of[-1,1]){add(g,new THREE.CylinderGeometry(.019,.019,.075,16),rubber,k*.165,.755,.135).rotation.z=Math.PI/2;
+    tube([[k*.12,.752,.17],[k*.16,.75,.185],[k*.19,.748,.175]],.005,chrome);
+    tube([[k*.12,.75,.16],[k*.15,.81,.17]],.005,plastic);add(g,new THREE.SphereGeometry(.028,16,10),plastic,k*.155,.825,.17).scale.set(1.4,.8,.35);}
+  add(g,new THREE.BoxGeometry(.1,.045,.055),body,0,.715,.185);add(g,new THREE.CircleGeometry(.018,20),chrome,0,.74,.178).rotation.x=-Math.PI/2;
+  // الأنوار والعادم
+  const lamp=new THREE.MeshBasicMaterial({color:0xfff6d5,toneMapped:false}),red=new THREE.MeshBasicMaterial({color:0xff2630,toneMapped:false});
+  for(const x of[-.06,.06]){add(g,new THREE.TorusGeometry(.031,.007,8,24),chrome,x,.41,.435);add(g,new THREE.CircleGeometry(.029,24),lamp,x,.41,.44);
+    add(g,new THREE.BoxGeometry(.05,.022,.012),red,x,.42,-.467);}
+  tube([[.07,.24,.08],[.13,.22,-.1],[.13,.29,-.3]],.018,metal);
+  tube([[.13,.29,-.3],[.14,.33,-.5]],.032,chrome);
+  const u=add(g,new THREE.CircleGeometry(.1,8),new THREE.MeshBasicMaterial(),0,0,0);u.visible=false;
+  g.userData={body,glow,under:u,wheels,a:Math.PI/2,r:.16};skPaint(g,Sk.col);return g;}
 const rideMake=t=>t==='qd'?qdMake():t==='bk'?bkMake():skMake();
 function bkLift(r){return r?.hipsBaseY?clamp(.66-r.hipsBaseY*r.unit,-.1,.2):.08;}
 function skPlace(m,x,y,z,yaw){if(m.parent!==scene)scene.add(m);const d=Math.hypot(x-m.position.x,z-m.position.z);
@@ -2316,9 +2354,10 @@ window.GAME={
   players:()=>[...Avatars.values()].map(a=>a.pf?.un).filter(Boolean),
   spot(d){return gameActive?{x:player.pos.x+Math.sin(player.yaw)*d,z:player.pos.z+Math.cos(player.yaw)*d,ry:player.yaw+Math.PI}:null;},
   room:()=>Net.mode?Net.code:'',
+  map:()=>gameActive?Net.map:null,
   adZoom(){TV.zoom?.();},
   tvSend(tv){const m={t:'tv',tv};for(const c of Net.mode==='host'?Net.conns:[Net.hostConn])if(c?.open)c.send(m);},
-  tv(d,net){if(net)TV.seen=Date.now();if(d&&d.n<TV.n)return;TV.n=d?.n||0;TV.d=d?.on&&/^[\w-]{11}$/.test(d.v)?d:null;}};
+  tv(d,net){if(net)TV.seen=Date.now();if(d&&d.n<TV.n)return;if(d?.hb&&d.hb!==TV.hb){if(TV.hb!==undefined||Date.now()-d.hb<45000)TV.seen=Date.now();TV.hb=d.hb;}TV.n=d?.n||0;TV.d=d?.on&&d.live!==false&&/^[\w-]{11}$/.test(d.v)?d:null;}};
 {const on=document.getElementById('tvOn'),r=document.getElementById('tvVol');
   on.checked=localStorage.getItem('tvOff')!=='1';r.value=localStorage.getItem('tvVol')??100;
   (on.onchange=r.oninput=()=>{TV.off=!on.checked;TV.vol=+r.value;localStorage.setItem('tvOff',TV.off?'1':'0');localStorage.setItem('tvVol',r.value);})();}
@@ -2336,9 +2375,6 @@ async function tvInit(){
   const make=(t,id)=>{const e=document.createElement(t);e.id=id;return e;};
   const layer=make('div','tvLayer'),box=make('div','tvBox'),holder=make('div','tvPlayer'),shield=make('div','tvShield'),ad=make('button','tvAd');
   box.append(holder,shield);layer.append(box);renderer.domElement.before(layer);ad.hidden=true;document.body.append(css,ad);
-  const vw=make('label','tvVolW');vw.hidden=true;vw.innerHTML='🔊<input type="range" min="0" max="100" aria-label="صوت الشاشة">';document.body.append(vw);
-  const vr=vw.querySelector('input'),sv=document.getElementById('tvVol'),so=document.getElementById('tvOn');
-  vr.value=so.checked?sv.value:0;vr.oninput=()=>{so.checked=+vr.value>0;sv.value=vr.value;sv.oninput();};
   const hole=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:0,opacity:0,blending:THREE.NoBlending,fog:false,toneMapped:false}));hole.renderOrder=1;hole.visible=false;
   const body=new THREE.Mesh(new THREE.BoxGeometry(1,1,.08),new THREE.MeshStandardMaterial({color:0x0a0c14,metalness:.6,roughness:.3}));body.visible=false;
   const live=x=>{TV.live=x;hole.visible=x;renderer.domElement.style.background=x?'transparent':'';};
@@ -2360,11 +2396,11 @@ async function tvInit(){
     return[(v.x+1)*renderer.domElement.clientWidth/2,(1-v.y)*renderer.domElement.clientHeight/2];}
   TV.sync=function(){camera.updateMatrixWorld();
     const now=performance.now(),dt=Math.min(.1,(now-prev)/1000);prev=now;
-    const d=cur=gameActive&&TV.d&&TV.d.room===Net.code&&(window.ACC?.owner||Date.now()-TV.seen<15000)?TV.d:null;
+    const d=cur=gameActive&&TV.d&&(window.ACC?.owner||Date.now()-TV.seen<45000)?{...TV.d,...TV.d.pos?.[Net.map]}:null;
     body.visible=TV.on=!!d;
-    if(!d||!ready){box.style.visibility='hidden';live(false);ad.hidden=true;vw.hidden=true;zoom=false;box.className='';layer.style.cssText='';
+    if(!d||!ready){box.style.visibility='hidden';live(false);ad.hidden=true;zoom=false;box.className='';layer.style.cssText='';
       if(!d&&video){yt.stopVideo();video='';}return;}
-    const w=d.w,h=w*9/16,cy=d.h+h/2,rx=Math.cos(d.ry)*w/2,rz=-Math.sin(d.ry)*w/2;
+    const w=d.w,h=w*9/16,cy=groundAt(d.x,d.z)+d.h+h/2,rx=Math.cos(d.ry)*w/2,rz=-Math.sin(d.ry)*w/2;
     if(body.parent!==scene)scene.add(body,hole);
     body.position.set(d.x-Math.sin(d.ry)*.07,cy,d.z-Math.cos(d.ry)*.07);body.rotation.y=d.ry;body.scale.set(w*1.05,h*1.09,1);
     hole.position.set(d.x,cy,d.z);hole.rotation.y=d.ry;hole.scale.set(w,h,1);
@@ -2387,7 +2423,6 @@ async function tvInit(){
     const dist=Math.hypot(player.pos.x-d.x,player.pos.z-d.z);
     const goal=d.snd===false||blocked||TV.off?0:Math.max(0,Math.min(1,((d.r||22)-dist)/((d.r||22)*.73)))*(TV.vol??100);
     vol+=(goal-vol)*Math.min(1,dt*2.5);
-    vw.hidden=!zoom&&dist>(d.r||22);
     const n=Math.round(vol);
     if(n!==sent){sent=n;yt.setVolume(n);if(n>0){if(yt.isMuted()){tried=Date.now();yt.unMute();}}else yt.mute();}
   };
@@ -6454,41 +6489,44 @@ function watch(n){
 function panel(){
   const G=window.GAME,el=document.createElement('section');
   el.innerHTML=`<style>
-#phone #phV_own{background:radial-gradient(120% 50% at 50% 0,#2a3f9e,#0a1140 55%,#04071c);color:#eef3ff}
-#phV_own h2{margin:2px 0 6px;font:22px Lalezar;color:#ffd97a;text-align:center}
-#phV_own nav{display:flex;gap:4px;padding:3px;border-radius:99px;background:#0006;margin-bottom:6px}
-#phone #phV_own button{min-height:36px;padding:5px 8px;border-radius:13px;background:#ffffff17;border:1px solid #ffffff26;font-size:12px}
-#phone #phV_own nav button{flex:1;border:0;border-radius:99px;min-height:30px}
-#phone #phV_own :is(nav button.on,.gold,#oList button.on){background:linear-gradient(135deg,#ffe9a8,#f0ad2e);color:#241600}
-#phone #phV_own .red{background:#ff507838;border-color:#ff82a08c}
-#phV_own main{flex:1;min-height:0;overflow-y:auto;touch-action:pan-y}#phV_own main section{display:flex;flex-direction:column;gap:7px;padding:0 0 6px}#phV_own [hidden]{display:none!important}
-#phV_own main section>*{flex-shrink:0}#phV_own .g{display:grid;grid-template-columns:1fr 1fr;gap:6px}#phV_own h3{margin:4px 0 0;font:15px Lalezar;color:#ffd97a}
-#phV_own input:not([type=range]){box-sizing:border-box;width:100%;min-height:38px;padding:0 10px;border-radius:13px;border:1px solid #4d74d8;background:#02051c;color:#fff;font-size:16px}
-#phV_own input[type=range]{width:100%;accent-color:#ffc94d}#phV_own label{font-size:11px}
-#oList{display:flex;flex-direction:column;gap:5px}#phone #phV_own #oList button{direction:ltr;text-align:left}
+#phone #phV_own{background:linear-gradient(180deg,#0d1226,#06080f);color:#eef1f8}
+#phV_own .top{display:flex;align-items:center;justify-content:center;gap:8px;padding:4px 0 8px;font:800 16px Tajawal}
+#phV_own .top em{font:700 10px Tajawal;font-style:normal;color:#0d1226;background:#e9c46a;border-radius:99px;padding:2px 8px}
+#phV_own nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:3px;border-radius:12px;background:#ffffff0d;margin-bottom:8px}
+#phone #phV_own button{min-height:36px;padding:6px 10px;border-radius:10px;background:#ffffff0f;border:1px solid #ffffff1a;color:#eef1f8;font:700 12px Tajawal}
+#phone #phV_own nav button{border:0;background:none;color:#98a2bd;min-height:32px}
+#phone #phV_own nav button.on{background:#ffffff1f;color:#fff}
+#phone #phV_own button.gold{background:#e9c46a;border-color:#e9c46a;color:#1b1503}
+#phone #phV_own button.red{background:#ff4d6a1a;border-color:#ff4d6a66;color:#ff98a8}
+#phV_own main{flex:1;min-height:0;overflow-y:auto;touch-action:pan-y}#phV_own main section{display:flex;flex-direction:column;gap:8px;padding-bottom:8px}#phV_own [hidden]{display:none!important}
+#phV_own main section>*{flex-shrink:0}
+#phV_own .card2{display:flex;flex-direction:column;gap:7px;padding:10px;border-radius:14px;background:#ffffff0a;border:1px solid #ffffff14}
+#phV_own h3{margin:0;font:800 11px Tajawal;color:#98a2bd}
+#phV_own .g{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#phV_own .row{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:6px;padding-top:6px;border-top:1px solid #ffffff0f;font:700 12px Tajawal}
+#phV_own input:not([type=range]){box-sizing:border-box;width:100%;min-height:40px;padding:0 12px;border-radius:10px;border:1px solid #ffffff24;background:#0006;color:#fff;font-size:16px}
+#phV_own input[type=range]{width:100%;accent-color:#e9c46a}#phV_own label{font:700 11px Tajawal;color:#c3cbe0}#phV_own output{float:left;color:#e9c46a}
+#oList{display:flex;gap:6px;overflow-x:auto;touch-action:pan-x}#oList:empty::after{content:'ما فيه لاعبين معك بالغرفة';font-size:11px;color:#6f7893}
+#phone #phV_own #oList button{flex:none;direction:ltr;border-radius:99px}#phone #phV_own #oList button.on{background:#e9c46a;color:#1b1503}
 </style>
-<h2>لوحة المالك</h2>
+<div class="top">لوحة المالك <em>OWNER</em></div>
 <nav><button data-t="0" class="on">اللاعبين</button><button data-t="1">الشاشة</button><button data-t="2">عام</button></nav>
 <main>
 <section>
-<input id="oUser" placeholder="اكتب اليوزر أو اختر من تحت" dir="ltr"><div id="oList"></div>
-<h3>الكتم</h3><div class="g"><button data-a="chat">كتم الكتابة</button><button data-a="mic">كتم المايك</button></div><button data-a="unmute">فك الكتم</button>
-<h3>الكاستر بورد</h3><div class="g"><button data-a="gift">إهداء</button><button data-a="ungift">سحب الهدية</button></div>
-<h3>الدراجة الهوائية</h3><div class="g"><button data-a="giftBk">إهداء</button><button data-a="ungiftBk">سحب الهدية</button></div>
-<h3>الدباب</h3><div class="g"><button data-a="giftQd">إهداء</button><button data-a="ungiftQd">سحب الهدية</button></div>
-<h3>العقوبات</h3><div class="g"><button class="red" data-a="kick">طرد</button><button class="red" data-a="ban">حظر دائم</button></div><button data-a="unban">فك الحظر</button>
+<div class="card2"><h3>اختر اللاعب</h3><input id="oUser" placeholder="@username" dir="ltr"><div id="oList"></div></div>
+<div class="card2"><h3>الهدايا</h3><div class="row"><span>كاستر بورد</span><button class="gold" data-a="gift">إهداء</button><button data-a="ungift">سحب</button></div><div class="row"><span>دراجة هوائية</span><button class="gold" data-a="giftBk">إهداء</button><button data-a="ungiftBk">سحب</button></div><div class="row"><span>دباب</span><button class="gold" data-a="giftQd">إهداء</button><button data-a="ungiftQd">سحب</button></div></div>
+<div class="card2"><h3>الكتم</h3><div class="g"><button data-a="chat">كتم الكتابة</button><button data-a="mic">كتم المايك</button></div><button data-a="unmute">فك الكتم</button></div>
+<div class="card2"><h3>العقوبات</h3><div class="g"><button class="red" data-a="kick">طرد</button><button class="red" data-a="ban">حظر دائم</button></div><button data-a="unban">فك الحظر</button></div>
 </section>
 <section hidden>
-<input id="oUrl" placeholder="رابط يوتيوب" dir="ltr">
-<label>الحجم <output></output><input type="range" id="oW" min="2" max="14" step=".5" value="6"></label>
-<label>الارتفاع عن الأرض <output></output><input type="range" id="oH" min="0" max="7" step=".25" value="2"></label>
-<label>البعد عنك <output></output><input type="range" id="oD" min="3" max="20" value="8"></label>
-<label>مدى سماع الصوت <output></output><input type="range" id="oR" min="6" max="60" value="22"></label>
-<button class="gold" id="oShow">اعرض الشاشة قدامي</button><div class="g"><button data-v="play">تشغيل</button><button data-v="pause">إيقاف مؤقت</button><button data-v="back">رجوع ٥ ثواني</button><button data-v="fwd">تقديم ٥ ثواني</button></div><button id="oAd">تخطي الإعلان (عندك)</button><button id="oSnd">صوت الشاشة: شغال</button><button id="oHide">إخفاء الشاشة</button>
+<div class="card2"><h3>الفيديو</h3><input id="oUrl" placeholder="رابط يوتيوب" dir="ltr"><button class="gold" id="oShow">اعرض الشاشة قدامي</button></div>
+<div class="card2"><h3>التشغيل</h3><div class="g"><button data-v="play">تشغيل</button><button data-v="pause">إيقاف مؤقت</button><button data-v="back">رجوع ٥ ثواني</button><button data-v="fwd">تقديم ٥ ثواني</button></div><button id="oAd">تخطي الإعلان (عندك)</button><button id="oSnd">صوت الشاشة: شغال</button></div>
+<div class="card2"><h3>المكان والحجم</h3><label>الحجم <output></output><input type="range" id="oW" min="2" max="14" step=".5" value="6"></label><label>الارتفاع عن الأرض <output></output><input type="range" id="oH" min="0" max="7" step=".25" value="2"></label><label>البعد عنك <output></output><input type="range" id="oD" min="3" max="20" value="8"></label><label>مدى سماع الصوت <output></output><input type="range" id="oR" min="6" max="60" value="22"></label></div>
+<button class="red" id="oHide">إخفاء الشاشة</button>
 </section>
 <section hidden>
-<h3>إعلان للجميع</h3><input id="oAnn" maxlength="120" placeholder="نص الإعلان"><button class="gold" id="oSend">إرسال الإعلان</button>
-<h3>وضع التخفي</h3><button id="oGhost">تشغيل التخفي</button>
+<div class="card2"><h3>إعلان للجميع</h3><input id="oAnn" maxlength="120" placeholder="نص الإعلان"><button class="gold" id="oSend">إرسال الإعلان</button></div>
+<div class="card2"><h3>وضع التخفي</h3><button id="oGhost">تشغيل التخفي</button></div>
 </section>
 </main>`;
   el.id='phV_own';el.className='app hidden';document.querySelector('#phone #phHome').before(el);
@@ -6499,10 +6537,17 @@ function panel(){
   let tv=null,seen=false;const sndUI=()=>{q('oSnd').textContent=tv?.snd===false?'صوت الشاشة: مكتوم':'صوت الشاشة: شغال';};
   getDoc(ref).then(s=>{tv=s.data()?.tv||null;sndUI();}).catch(()=>{});
   q('oSnd').onclick=()=>{if(!tv)return T.toast('اعرض الشاشة أول');tv.snd=tv.snd===false;sndUI();send(ref,{tv});};
-  setInterval(()=>{if(!tv?.on){seen=false;return;}if(G.room()===tv.room)seen=true;else if(seen){seen=false;tv.on=false;tv.n=Date.now();G.tvSend(tv);setDoc(ref,{tv},{merge:true}).catch(()=>{});}},1000);
+  // التلفزيون يلحق المالك بكل ماب وخادم، ويختفي أول ما يطلع
+  let lastMap=null;const push=()=>setDoc(ref,{tv},{merge:true}).catch(()=>{});
+  const off=()=>{if(!tv?.live)return;tv.live=false;tv.n=Date.now();lastMap=null;G.tv(tv);G.tvSend(tv);push();};
+  setInterval(()=>{if(!tv?.on)return;const map=G.map();if(!map)return off();
+    const now=Date.now(),moved=map!==lastMap||!tv.live;
+    if(moved){if(!tv.pos?.[map]){const at=G.spot(+q('oD').value);if(!at)return;tv.pos={...tv.pos,[map]:at};}lastMap=map;tv.live=true;tv.n=now;}
+    if(moved||now-(tv.hb||0)>15000){tv.hb=now;G.tv(tv);push();}},1000);
+  addEventListener('pagehide',off);
   menu.addEventListener('keydown',e=>e.stopPropagation());
   const send=(r,d)=>{if(d.tv){d.tv.n=Date.now();G.tv(d.tv);G.tvSend(d.tv);}return setDoc(r,d,{merge:true}).then(()=>T.toast('تم'),()=>T.toast('ما تم، تأكد من القواعد'));};
-  setInterval(()=>{if(tv)G.tvSend(tv);},2000);
+  setInterval(()=>{if(tv&&G.map())G.tvSend(tv);},2000);
   el.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{if(!tv?.on)return T.toast('اعرض الشاشة أول');
     const a=b.dataset.v,now=Date.now(),held=tv.p>=0,pos=held?tv.p:(now-tv.at)/1000;
     if(a==='pause')tv.p=pos;else if(a==='play'){if(held){tv.at=now-pos*1000;tv.p=-1;}}
@@ -6526,7 +6571,7 @@ function panel(){
   q('oShow').onclick=()=>{
     const v=q('oUrl').value.match(/(?:youtu\.be\/|v=|embed\/|shorts\/|live\/)([\w-]{11})/)?.[1]||tv?.v,at=G.spot(+q('oD').value);
     if(!v)return T.toast('الصق رابط يوتيوب');if(!at)return T.toast('ادخل خادم أول');
-    tv={on:true,v,room:G.room(),snd:tv?.snd!==false,flat:!!tv?.flat,at:tv?.v!==v?Date.now():tv.p>=0?Date.now()-tv.p*1000:tv.at,p:-1,...at,...size()};send(ref,{tv});document.getElementById('btnPhone').click();};
+    tv={on:true,v,room:G.room(),snd:tv?.snd!==false,flat:!!tv?.flat,at:tv?.v!==v?Date.now():tv.p>=0?Date.now()-tv.p*1000:tv.at,p:-1,...at,...size(),live:true,hb:Date.now(),pos:{...tv?.pos,[G.map()]:at}};lastMap=G.map();send(ref,{tv});document.getElementById('btnPhone').click();};
   q('oUrl').oninput=()=>{const v=q('oUrl').value.match(/(?:youtu\.be\/|v=|embed\/|shorts\/|live\/)([\w-]{11})/)?.[1];if(v&&tv?.on&&v!==tv.v){Object.assign(tv,{v,at:Date.now(),p:-1});send(ref,{tv});}};
   q('oR').onchange=q('oW').onchange=q('oH').onchange=()=>{if(tv?.on){Object.assign(tv,size());send(ref,{tv});}};
   q('oHide').onclick=()=>{if(tv){tv.on=false;send(ref,{tv});}};}
@@ -6561,10 +6606,7 @@ html body #mapPick#mapPick button.sel *{color:#241600!important}
 #mapPick small{display:none;font-size:10px;line-height:1.4;margin-top:4px;color:#ffd978}
 @media(pointer:coarse){#mapPick small{display:block}}
 body:has(.modal:not(.hidden),#phone:not(.hidden)) #dsSit{display:none!important}
-body:has(#tvAd:not([hidden])) #dsSit{bottom:calc(112px + env(safe-area-inset-bottom,0px))!important}
-#tvVolW{position:fixed;left:50%;translate:-50% 0;bottom:calc(62px + env(safe-area-inset-bottom));z-index:91;display:flex;align-items:center;gap:8px;height:38px;padding:0 14px;border-radius:99px;background:#070d30d9;border:1px solid #ffd97899}
-#tvVolW input{width:150px;accent-color:#ffc94d}
-#tvVolW[hidden],body:has(#phone:not(.hidden),.modal:not(.hidden)) #tvVolW{display:none}
+body:has(#tvAd:not([hidden])) #dsSit{bottom:calc(64px + env(safe-area-inset-bottom,0px))!important}
 </style>
 </body>
 </html>
