@@ -1242,6 +1242,13 @@ function idlePose(rig,dt,t){const set=IDLES[rig.female?'female':'male'];let a=ri
     a.u=0;a.d=rand(8,13);}
   const p=set[a.n](t,a.u),w=Math.sin(t*1.8),br=v=>[[v[0][0]+w*.015,v[0][1],v[0][2]],v[1],v[2]],st=rig.female?-.02:.065;
   return{...p,L:br(p.L),R:br(p.R),ls:st,rs:st,x:(p.x||0)+Math.sin(t*.5)*.01};}
+// جلسة حية: تنفس والتفاتة، وكل جنس له طريقته
+function sitPose(t,fem){
+  const br=Math.sin(t*1.7),look=Math.sin(t*.37)*Math.sin(t*.23+1),sw=Math.sin(t*.55),P=[0,-1,0],h=['relax','relax'];
+  if(fem){const arm=[[.1,-1,.12+br*.015],[-.42,-.5,.8],P];
+    return{L:arm,R:arm,h,sp:[br*.025-.02,look*.06,sw*.03],hd:[br*.015,look*.45,Math.sin(t*.43)*.12]};}
+  const lean=Math.max(0,Math.sin(t*.29))**3,arm=[[.24,-1,.22+lean*.2],[-.12,-.42,.95],P];
+  return{L:arm,R:arm,h,sp:[.03+br*.03+lean*.13,look*.09,sw*.018],hd:[-lean*.07,look*.6,0]};}
 function walkPose(wt,fem,r=0){const s=Math.sin(wt),c=Math.cos(wt),mix=(a,b)=>a.map((v,i)=>v+(b[i]-v)*r),P=[-1,0,0];
   const arm=q=>{const f=Math.max(0,q);
     const walk=fem?[[.15,-1,q*.3-.03],[.46,-.88,q*.26+.2+f*.2]]:[[.25,-1,q*.4],[.14,-.96,q*.4+.14+f*.25]];
@@ -1496,7 +1503,7 @@ class VRMRig{
     if(m&&/^[dr]_/.test(m)&&!idle){this.gesture=this.exprMood=m=null;}
     const on=m&&now<this.gEnd&&this.mode!=='jump',t=on?now-this.gStart:0;
     let g=on?clamp(Math.min(t/.35,(this.gEnd-now)/.4),0,1):0;g=g*g*(3-2*g);
-    const p=on?emotePose(m,t):idle?idlePose(this,dt,this.bt):this.mode==='walk'?walkPose(this.wt,this.female,this.run):this.mode==='jump'?jumpPose(this.jumpTime,this.female):this.mode==='sit'?walkPose(0,this.female,0):{};
+    const p=on?emotePose(m,t):idle?idlePose(this,dt,this.bt):this.mode==='walk'?walkPose(this.wt,this.female,this.run):this.mode==='jump'?jumpPose(this.jumpTime,this.female):this.mode==='sit'?sitPose(this.bt,this.female):{};
     if(on){this.idl=null;}else if(idle||this.mode==='walk'||this.mode==='jump'||this.mode==='sit')g=1;
     const k=1-Math.exp(-dt*(on?18:idle?3:this.mode==='walk'?24:14));
     this.hand=on?handPose(m,t):p.h;this.handAmp=on?(EMH[m]?.[2]??(/khaleeji|hiphop|dabke/.test(m)?.15:0)):0;
@@ -1516,9 +1523,11 @@ class VRMRig{
     const kn=sm('kn',idle?p.kn:0),sway=sm('x',idle||this.mode==='walk'?p.x:0),hop=sm('y',idle?p.y:0),lean=-sway/this.legLen;
     for(const [n,key,l,side] of [['left','legL','l',1],['right','legR','r',-1]]){const kick=sm(key,idle?p[key]:0),fw=sm(l+'f',idle?p[l+'f']:0),sd=sm(l+'s',idle?p[l+'s']:0)*side,kb=sm(l+'k',idle?p[l+'k']:0);
       add(B[n+'UpperLeg'],-kn-kick*.7-fw,0,lean+sd);add(B[n+'LowerLeg'],2*kn+kick*.2+kb);add(B[n+'Foot'],-kn+fw-kb,0,-lean-sd);}
-    const sit=this.mode==='sit';if(sit)for(const n of['left','right']){add(B[n+'UpperLeg'],-1.5);add(B[n+'LowerLeg'],1.55);}
+    const sit=this.mode==='sit';if(sit){const fem=this.female,st=this.bt;for(const[n,d,ph]of[['left',1,0],['right',-1,Math.PI]]){
+      const swing=fem?Math.sin(st*1.7+ph)*.13*Math.max(0,Math.sin(st*.4)):0,tap=!fem&&d<0&&Math.sin(st*.33)>.6?Math.max(0,Math.sin(st*7))*.16:0;
+      add(B[n+'UpperLeg'],-1.5,0,(fem?-.045:.13)*d);add(B[n+'LowerLeg'],1.55+swing);add(B[n+'Foot'],-tap);}}
     pv.position.z=sm('z',idle?p.z:0);
-    pv.position.x=sway;if(sit){const hb=this.vrm.humanoid?.getRawBoneNode('leftUpperLeg');this.so??=.6-this.legLen;if(hb)this.so+=(.57-hb.getWorldPosition(new THREE.Vector3()).y)*.2;}else this.so=undefined;
+    pv.position.x=sway;if(sit){const hb=this.vrm.humanoid?.getRawBoneNode('leftUpperLeg');this.so??=.6-this.legLen;const sq=dsSeatAt(this.root.position);if(hb)this.so+=((sq?sq.top+this.legLen*.12:.57)-hb.getWorldPosition(new THREE.Vector3()).y)*.2;}else this.so=undefined;
     pv.position.y=sit?this.so:hop-this.legLen*(1-Math.cos(kn));
     if(p.spin!==undefined)pv.rotation.y=aLerp(pv.rotation.y,p.spin,k);else{const r=pv.rotation.y;pv.rotation.y=Math.atan2(Math.sin(r),Math.cos(r))*(1-k*.5);}}
   dispose(){try{this.root.parent&&this.root.parent.remove(this.root);VRMUtils.deepDispose(this.vrm.scene);}catch(e){}}
@@ -3076,6 +3085,7 @@ function dsN(x,y){const i=Math.floor(x),j=Math.floor(y),u=dsS(0,1,x-i),v=dsS(0,1
 function dsHeight(x,z){const r=Math.hypot(x,z),flat=Math.min(dsS(22,42,r),dsS(11,24,Math.hypot(x-28,z-14))),k=1-Math.abs(Math.sin((x*.8+z*.35)*.07+dsN(x*.03,z*.03)*7));
   return flat*(k*k*2.6*dsN(x*.02+9,z*.02)+dsN(x*.06,z*.06)*.9)+dsS(125,175,r)*dsN(x*.025,z*.025)*14;}
 let dsSeats=[],dsOn=null,dsNear=null,dsBtn=null,dsCam=null;
+const dsSeatAt=p=>Net.map==='desert'?dsSeats.find(q=>Math.hypot(p.x-q.x,p.z-q.z)<.35):null;
 function dsStand(move){if(dsOn&&move){player.pos.set(dsOn.ox,0,dsOn.oz);player.mode='idle';}dsOn=null;if(dsCam){camDist=dsCam.d;camPitch=dsCam.p;dsCam=null;}}
 function dsSitReset(){dsStand(false);dsNear=null;if(dsBtn)dsBtn.style.display='none';}
 function dsSitTick(){
@@ -3207,9 +3217,9 @@ function buildDesert(g){
     const co=Math.cos(ry),si=Math.sin(ry),W=(u,w)=>[x+u*co+w*si,z-u*si+w*co],B=(u,w,r)=>block(...W(u,w),r);
     for(let u=-4.5;u<=4.5;u+=.9)B(u,-2.9,.5);for(let w=-2;w<=2.6;w+=.9){B(-4.9,w,.45);B(4.9,w,.45);}
     for(const u of[-3,0,3])B(u,0,.16);
-    const seat=(u,w,yaw,ou,ow)=>{const p=W(u,w),o=W(ou,ow);dsSeats.push({x:p[0],z:p[1],yaw,ox:o[0],oz:o[1],tent:true});};
-    for(const u of[-3,-1.8,1.8,3])seat(u,-1.95,ry,u,-1.05);
-    for(const e of[-1,1])seat(e*4,-.4,ry-e*Math.PI/2,e*3.2,-.4);
+    const seat=(u,w,yaw,ou,ow)=>{const p=W(u,w),o=W(ou,ow);dsSeats.push({x:p[0],z:p[1],top:.43,yaw,ox:o[0],oz:o[1],tent:true});};
+    for(const u of[-3,-1.8,1.8,3])seat(u,-1.83,ry,u,-1.05);
+    for(const e of[-1,1])seat(e*3.9,-.4,ry-e*Math.PI/2,e*3.2,-.4);
     if(!low){const l=new THREE.PointLight(0xffa552,0,11,2);l.position.set(0,1.9,.3);t.add(l);lamps.push(l);}
     tents.push({x,z,co,si,hair,trim,lining,see:false});};
   tent(-11,-14,.75);tent(11,-14,-.75);
@@ -3218,7 +3228,7 @@ function buildDesert(g){
   for(let i=0;i<13;i++){const a=i/13*6.283;add(g,rg,M(0x4d4038,{flatShading:true}),FX+Math.cos(a)*1.05,.1,FZ+Math.sin(a)*1.05).scale.set(rand(.2,.3),rand(.15,.24),rand(.2,.28));}
   for(let i=0;i<5;i++){const o=add(g,cyl(.08,.11,1.2,7),M(0x4a2a16,{map:T.wood.map,normalMap:T.wood.norm,emissive:0xff4a08,emissiveMap:T.stone.map,emissiveIntensity:.55}),FX,.22,FZ);o.rotation.set(0,i*1.26,1.3);}
   block(FX,FZ,1.3);
-  for(const a of[.35,1.15,1.99,2.8,3.9,5.5]){const x=FX+Math.cos(a)*3.3,z=FZ+Math.sin(a)*3.3,q=new THREE.Group();q.position.set(x,0,z);q.rotation.y=-a-Math.PI/2;g.add(q);add(q,box(1.6,.12,.55),wood,0,.45,0);add(q,box(1.4,.1,.46),sadu,0,.55,0);for(const s of[-.65,.65])add(q,box(.12,.45,.5),wood,s,.22,0);block(x,z,.6);for(const o of[-.4,.4]){const ux=-Math.sin(a),uz=Math.cos(a);dsSeats.push({x:x+ux*o,z:z+uz*o,yaw:Math.atan2(-Math.cos(a),-Math.sin(a)),ox:FX+Math.cos(a)*2.45+ux*o,oz:FZ+Math.sin(a)*2.45+uz*o});}}
+  for(const a of[.35,1.15,1.99,2.8,3.9,5.5]){const x=FX+Math.cos(a)*3.3,z=FZ+Math.sin(a)*3.3,q=new THREE.Group();q.position.set(x,0,z);q.rotation.y=-a-Math.PI/2;g.add(q);add(q,box(1.6,.12,.55),wood,0,.45,0);add(q,box(1.4,.1,.46),sadu,0,.55,0);for(const s of[-.65,.65])add(q,box(.12,.45,.5),wood,s,.22,0);block(x,z,.6);for(const o of[-.4,.4]){const ux=-Math.sin(a),uz=Math.cos(a);dsSeats.push({x:x+ux*o-Math.cos(a)*.14,z:z+uz*o-Math.sin(a)*.14,top:.6,yaw:Math.atan2(-Math.cos(a),-Math.sin(a)),ox:FX+Math.cos(a)*2.45+ux*o,oz:FZ+Math.sin(a)*2.45+uz*o});}}
   dallah(g,1.35,0,-7.4,1.3);dallah(g,1.65,0,-8.1);lantern(g,-2.6,.2,-4.6);lantern(g,3,.2,-4.9);
   for(const[x,z]of[[-5,-13],[-4.2,-13.5],[6,-12.5]]){add(g,box(.8,.5,.55),wood,x,.25,z).rotation.y=rand(0,3);block(x,z,.55);}
   // النخيل
@@ -3270,14 +3280,23 @@ gl_FragColor=vec4(c,1.);
   pm2.customProgramCacheKey=()=>'dsprint';
   const prints=new THREE.InstancedMesh(fg2,pm2,NF);
   prints.frustumCulled=false;prints.receiveShadow=true;g.add(prints);const walk=new WeakMap(),up=new THREE.Vector3(0,1,0),nv=new THREE.Vector3();let pi=0;
-  const step=pos=>{let w=walk.get(pos);if(!w){walk.set(pos,w={x:pos.x,z:pos.z,k:1});return;}const dx=pos.x-w.x,dz=pos.z-w.z,d=Math.hypot(dx,dz);if(d<.5)return;w.x=pos.x;w.z=pos.z;w.k=-w.k;
-    const x=pos.x-dz/d*.11*w.k,z=pos.z+dx/d*.11*w.k,y=dsHeight(x,z);if(d>2||Math.abs(pos.y-y)>.3)return;
+  const va=new THREE.Vector3(),vb=new THREE.Vector3();
+  const step=m=>{if(!m)return;const pos=m.root.position,r=m.current;let w=walk.get(pos);if(!w){walk.set(pos,w={x:pos.x,z:pos.z,k:1,n:null});return;}
+    const dx=pos.x-w.x,dz=pos.z-w.z,d=Math.hypot(dx,dz),H=r?.vrm?.humanoid,L=H?.getRawBoneNode('leftFoot'),R=H?.getRawBoneNode('rightFoot');let x,z;
+    if(L&&R){
+      const n=r.mode==='walk'?Math.floor((r.wt-Math.PI/2)/Math.PI):null;
+      if(n===null||w.n===null||d>2){w.n=n;w.x=pos.x;w.z=pos.z;return;}
+      if(n===w.n)return;w.n=n;if(d<.02)return;w.x=pos.x;w.z=pos.z;
+      L.getWorldPosition(va);R.getWorldPosition(vb);const left=(va.x-vb.x)*dx+(va.z-vb.z)*dz>0,f=left?va:vb; // القدم المتقدمة هي اللي نزلت
+      w.k=left?-1:1;x=f.x+dx/d*.05;z=f.z+dz/d*.05;
+    }else{if(d<.5)return;w.x=pos.x;w.z=pos.z;w.k=-w.k;x=pos.x-dz/d*.11*w.k;z=pos.z+dx/d*.11*w.k;if(d>2)return;}
+    const y=dsHeight(x,z);if(Math.abs(pos.y-y)>.3)return;
     nv.set(dsHeight(x-.3,z)-dsHeight(x+.3,z),.6,dsHeight(x,z-.3)-dsHeight(x,z+.3)).normalize();D.position.set(x,y+.012,z);D.quaternion.setFromUnitVectors(up,nv);D.rotateY(Math.atan2(dx,dz));D.scale.set(1,1,1);D.updateMatrix();
     prints.setMatrixAt(pi,D.matrix);prints.setColorAt(pi,c.copy(ca).lerp(cb,dsN(x*.045,z*.045)).multiplyScalar(.9+dsN(x*.3,z*.3)*.18));born.setXY(pi,dsU.value,w.k);born.needsUpdate=prints.instanceMatrix.needsUpdate=prints.instanceColor.needsUpdate=true;pi=(pi+1)%NF;};
   for(let i=0;i<NF;i++){prints.setMatrixAt(i,new THREE.Matrix4().makeScale(0,0,0));prints.setColorAt(i,ca);}
   const K=[[-.25,0x030820,0x101a36],[-.06,0x1a2450,0x7a4458],[.08,0x40598f,0xf0853a],[.4,0x3d7cc2,0xc8d2d4]].map(([h,a,b])=>[h,new THREE.Color(a),new THREE.Color(b)]);
   const ground=new THREE.Color(0x8a603c),cw=new THREE.Color(0xff7a30),cd=new THREE.Color(0xfff0d4);
-  g.userData.anim=dt=>{const now=Date.now()/1000,t=dsU.value+=dt,ph=(now/DS_CYCLE+.08)%1*6.2832;
+  g.userData.anim=dt=>{const now=Date.now()/1000,t=dsU.value+=dt,sk=window.dsSky?.room===window.GAME.room()?window.dsSky:null,turn=sk?(sk.h+(sk.fix?0:(now-sk.at/1000)/DS_CYCLE*24)-6)/24:now/DS_CYCLE+.08,ph=(turn%1+1)%1*6.2832;window.dsHour=(ph/6.2832*24+6)%24;
     const dir=su.sun.value.set(Math.cos(ph),Math.sin(ph),.35).normalize(),h=dir.y,night=su.night.value=1-dsS(-.2,.02,h);
     let i=0;while(i<2&&h>K[i+1][0])i++;const f=dsS(K[i][0],K[i+1][0],h);su.top.value.lerpColors(K[i][1],K[i+1][1],f);su.hor.value.lerpColors(K[i][2],K[i+1][2],f);
     const day=h>-.05;SHADOW_OFF.copy(dir).multiplyScalar(day?48:-48);SHADOW_OFF.y=Math.max(SHADOW_OFF.y,6);
@@ -3301,7 +3320,7 @@ gl_FragColor=vec4(c,1.);
       q.hair.emissiveIntensity=night*.22;q.lining.emissiveIntensity=night*.4;
       const see=inside(player.pos,3)&&!inside(camera.position,2.3);
       if(see!==q.see){q.see=see;for(const m of[q.hair,q.trim]){m.transparent=see;m.opacity=see?.22:1;m.depthWrite=!see;m.needsUpdate=true;}}}
-    if(!Sk.ride&&!ghost)step(player.pos);Avatars.forEach(a=>{if(!a.inv)step(a.mgr.root.position);});
+    if(!Sk.ride&&!ghost)step(localMgr);Avatars.forEach(a=>{if(!a.inv)step(a.mgr);});
     dsSound(P,FX,FZ,dsW.value);};}
 function dsSound(P,fx,fz,wind){const c=AudioSys.ctx;if(!c||!AudioSys.masterGain)return;
   if(!dsA){const loop=(fill,type,freq,pan)=>{const b=c.createBuffer(1,c.sampleRate*4,c.sampleRate);fill(b.getChannelData(0));const s=c.createBufferSource(),f=c.createBiquadFilter(),v=c.createGain(),q=c.createStereoPanner();s.buffer=b;s.loop=true;f.type=type;f.frequency.value=freq;v.gain.value=0;s.connect(f);f.connect(v);v.connect(q);q.connect(AudioSys.masterGain);s.start();return{v,q};};
@@ -4989,8 +5008,10 @@ for(const o of obstacles){const dx=player.pos.x-o.x,dz=player.pos.z-o.z,d=Math.h
   player.bt+=dt;
   if(!player.onGround)player.mode='jump';
   else if(spd>0&&!Sk.ride){player.mode='walk';player.wt+=dt*(6+spd*3.5);
-    const s=Math.sin(player.wt);
-    if(player._ps>0&&s<=0)AudioSys.step();player._ps=s;}
+    const s=Math.sin(player.wt),r=localMgr?.current;
+    if(r?.vrm){const n=Math.floor((r.wt-Math.PI/2)/Math.PI);if(n>player._sn)AudioSys.step();player._sn=n;}
+    else if(player._ps>0&&s<=0)AudioSys.step();
+    player._ps=s;}
   else player.mode='idle';
   if(following){jumpQueued=false;holdFollow(dt);}
   holdTick();
@@ -6748,7 +6769,7 @@ function watch(n){
     G.mute(!!m.chat,!!m.mic);G.gift(!!m.gift);G.giftRide('bk',!!m.giftBk);G.giftRide('qd',!!m.giftQd);
     if(m.ban){G.kick('تم حظرك');view('حسابك محظور من اللعبة','تسجيل خروج',()=>signOut(auth));}
     else if($('gMsg').textContent.includes('محظور'))gate.style.display='none';},()=>T.toast('حدّث قواعد Firestore'));
-  onSnapshot(doc(db,'global','owner'),s=>{const d=s.data()||{};G.tv(d.tv);
+  onSnapshot(doc(db,'global','owner'),s=>{const d=s.data()||{};G.tv(d.tv);window.dsSky=d.sky||null;
     if(d.ann&&d.ann.id!==ann&&Date.now()-d.ann.id<120000){document.getElementById('oAnnBox')?.remove();
       const b=document.createElement('div'),tx=document.createElement('span');b.id='oAnnBox';b.dir='rtl';tx.textContent=d.ann.t;
       b.innerHTML='<style>#oAnnBox{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:100000;box-sizing:border-box;width:min(86vw,520px);max-height:50dvh;overflow:hidden;padding:clamp(10px,3vmin,18px) 16px;border-radius:20px;border:2px solid #e9c46a;background:linear-gradient(135deg,rgba(255,255,255,.82),rgba(255,232,170,.66),rgba(255,255,255,.78));box-shadow:0 0 26px #e9c46a99,inset 0 1px 0 #fff;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);text-align:center;pointer-events:none;font:800 clamp(16px,4.6vmin,24px)/1.6 Tajawal,sans-serif;overflow-wrap:anywhere}#oAnnBox span{background:linear-gradient(100deg,#000 40%,#8a8fa3 50%,#000 60%) 0 0/250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:oAnnShine 2.4s linear infinite}@keyframes oAnnShine{from{background-position:100% 0}to{background-position:-66% 0}}</style>';
@@ -6795,6 +6816,7 @@ function panel(){
 </section>
 <section hidden>
 <div class="card2"><h3>إعلان للجميع</h3><input id="oAnn" maxlength="120" placeholder="نص الإعلان"><button class="gold" id="oSend">إرسال الإعلان</button></div>
+<div class="card2"><h3>جو نجوم الصحراء (٢٤ ساعة)</h3><label>الساعة <output></output><input type="range" id="oT" min="0" max="23.75" step=".25" value="12" dir="ltr"></label><div class="g"><button id="oFix">ثبّت الجو</button><button id="oRun">خله يتغير</button></div></div>
 <div class="card2"><h3>وضع التخفي</h3><button id="oGhost">تشغيل التخفي</button></div>
 </section>
 </main>`;
@@ -6829,7 +6851,14 @@ function panel(){
   const TV_ready=()=>!!tv?.on;
   el.querySelectorAll('[data-t]').forEach(t=>t.onclick=()=>el.querySelectorAll('main>section').forEach((x,i)=>{x.hidden=i!=t.dataset.t;el.querySelectorAll('[data-t]')[i].classList.toggle('on',!x.hidden);}));
   el.querySelectorAll('input[type=range]').forEach(r=>{const o=r.previousElementSibling,up=()=>o.textContent=r.value;r.addEventListener('input',up);up();});
-  btnO.onclick=()=>{window.phGo('own');const L=q('oList');L.textContent='';
+  const oT=q('oT'),hm=v=>String(Math.floor(v)).padStart(2,'0')+':'+String(Math.floor(v%1*60)).padStart(2,'0');
+  const tLabel=()=>oT.previousElementSibling.textContent=hm(+oT.value);
+  const skyUI=()=>{const k=window.dsSky?.room===G.room()?window.dsSky:null;q('oFix').classList.toggle('gold',!!k?.fix);q('oRun').classList.toggle('gold',!k?.fix);};
+  const setSky=fix=>{const room=G.room();if(!room)return T.toast('ادخل غرفة أول');const sky={fix,h:+oT.value,at:Date.now(),room};window.dsSky=sky;skyUI();send(ref,{sky});};
+  oT.addEventListener('input',tLabel);
+  oT.addEventListener('change',()=>setSky(!!window.dsSky?.fix)); // السحب يغير الساعة بنفس الوضع
+  q('oFix').onclick=()=>setSky(true);q('oRun').onclick=()=>setSky(false);
+  btnO.onclick=()=>{oT.value=Math.round((window.dsHour??12)*4)%96/4;tLabel();skyUI();window.phGo('own');const L=q('oList');L.textContent='';
     for(const u of G.players()){const b=document.createElement('button');b.textContent='@'+u;b.onclick=()=>{q('oUser').value=u;[...L.children].forEach(c=>c.classList.toggle('on',c===b));};L.append(b);}};
   const acts={kick:()=>({kick:Date.now()}),ban:{ban:true},unban:{ban:false},chat:{chat:true},mic:{mic:true},unmute:{chat:false,mic:false},gift:{gift:true},ungift:{gift:false},giftBk:{giftBk:true},ungiftBk:{giftBk:false},giftQd:{giftQd:true},ungiftQd:{giftQd:false}};
   el.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{
