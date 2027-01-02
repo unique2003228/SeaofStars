@@ -3839,19 +3839,24 @@ function asArrayBuffer(data){
   if(data&&data.buffer instanceof ArrayBuffer)return data.buffer;
   return null;
 }
-const vrmJobs=new WeakMap(),vrmPacked=new WeakMap();
+const vrmJobs=new WeakMap(),vrmPacked=new Map();
+const VRM_STALL=5000;let vrmRx=0; // وقت آخر بيانات شخصية وصلت
 const vrmHash=async b=>{try{return[...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].map(x=>x.toString(16).padStart(2,'0')).join('');}catch(e){return'';}};
-async function packVrm(buffer){
-  let out=vrmPacked.get(buffer);if(out)return out;
-  out={data:buffer,z:false};
-  if(typeof CompressionStream!=='undefined')try{const c=await gz(buffer,new CompressionStream('gzip'));if(c.byteLength<buffer.byteLength*.92)out={data:c,z:true};}catch(e){}
-  vrmPacked.set(buffer,out);return out;
-}
+// الضغط يصير مرة وحدة لكل ملف، حتى لو أرسلناه لأكثر من لاعب
+function packVrm(buffer,h){
+  const key=h||buffer;let p=vrmPacked.get(key);if(p)return p;
+  p=(async()=>{if(typeof CompressionStream!=='undefined')try{const c=await gz(buffer,new CompressionStream('gzip'));if(c.byteLength<buffer.byteLength*.92)return{data:c,z:true};}catch(e){}
+    return{data:buffer,z:false};})();
+  vrmPacked.set(key,p);if(vrmPacked.size>4)vrmPacked.delete(vrmPacked.keys().next().value);
+  return p;}
 async function runVrmJob(conn,job){
   if(job.running)return true;job.running=true;
   try{
     while(job.next<job.total){
-      while(conn.open&&conn.dataChannel&&conn.dataChannel.bufferedAmount>1024*1024)await new Promise(r=>setTimeout(r,8));
+      let last=Infinity,at=Date.now();
+      while(conn.open&&conn.dataChannel&&conn.dataChannel.bufferedAmount>1024*1024){
+        const b=conn.dataChannel.bufferedAmount;if(b<last){last=b;at=Date.now();}else if(Date.now()-at>8000)return false; // المستقبل واقف: لا نعلّق الطابور
+        await new Promise(r=>setTimeout(r,8));}
       if(!conn.open)return false;
       const n=job.next++,from=n*VRM_CHUNK_SIZE;
       conn.send({t:'vrm_chunk',id:job.id,n,data:job.data.slice(from,from+VRM_CHUNK_SIZE)});
@@ -3861,23 +3866,27 @@ async function runVrmJob(conn,job){
   }catch(e){console.warn('VRM chunk send failed',e);return false;}
   finally{job.running=false;}
 }
-async function sendVrmBufferNow(conn,ownerId,rawBuffer){
+async function sendVrmBufferNow(conn,ownerId,rawBuffer,started){
   const buffer=asArrayBuffer(rawBuffer);
   if(!buffer||!conn?.open||buffer.byteLength<1||buffer.byteLength>70*1024*1024)return false;
-  const {data,z}=await packVrm(buffer);
   const h=await vrmHash(buffer);
+  const {data,z}=await packVrm(buffer,h);
   const job={id:ownerId,data,z,next:0,total:Math.ceil(data.byteLength/VRM_CHUNK_SIZE),running:false};
   if(!vrmJobs.has(conn))vrmJobs.set(conn,new Map());
   vrmJobs.get(conn).set(ownerId,job);
   let answer;const reply=new Promise(r=>answer=r);job.answer=answer;
   if(!safeSend(conn,{t:'vrm_start',id:ownerId,size:data.byteLength,total:job.total,z,h}))return false;
+  started?.();
   if(h&&await Promise.race([reply,new Promise(r=>setTimeout(r,2500))])==='have')return true;
   return runVrmJob(conn,job);
 }
 function sendVrmBuffer(conn,ownerId,rawBuffer){
   if(!conn)return Promise.resolve(false);
   const previous=vrmSendQueues.get(conn)||Promise.resolve(true);
-  const task=previous.catch(()=>false).then(()=>sendVrmBufferNow(conn,ownerId,rawBuffer));
+  // نبضة تعلّم المستقبل إن الملف يتجهز
+  const beat=()=>{if(conn.open)safeSend(conn,{t:'vrm_wait',id:ownerId});};beat();
+  const hb=setInterval(beat,1500),stop=()=>clearInterval(hb);
+  const task=previous.catch(()=>false).then(()=>sendVrmBufferNow(conn,ownerId,rawBuffer,stop)).finally(stop);
   vrmSendQueues.set(conn,task.catch(()=>false));
   return task;
 }
@@ -3934,15 +3943,14 @@ function askMissing(conn,id,tr){
   let from=0;while(tr.chunks[from])from++;
   safeSend(conn,{t:'vrm_need',id,from});
 }
-// يتأكد كل 6 ثواني إن التحميل يتقدم، وإذا وقف يطلب من آخر جزء ناقص
+// إذا وقف التحميل ٥ ثواني نخفيه ونطلع "تعذر التحميل"
 function watchVrm(id,tr){
   clearTimeout(tr.timer);
   tr.timer=setTimeout(()=>{
     if(incomingVrmTransfers.get(id)!==tr)return;
-    if(++tr.tries>10){incomingVrmTransfers.delete(id);setVrmStatus(id,null);toast('تعذر تحميل الشخصية');return;}
-    if(tr.total&&tr.conn?.open){askMissing(tr.conn,id,tr);if(vrmStatus.has(id))setVrmStatus(id,'إعادة طلب الجزء الناقص…');}
-    watchVrm(id,tr);
-  },6000);
+    incomingVrmTransfers.delete(id);vrmRetries.delete(id);setVrmStatus(id,null);
+    document.getElementById('vrmProg')?.remove();toast('تعذر التحميل');renderPlayersList();tr.fail?.();
+  },VRM_STALL);
 }
 // شريط تقدم التحميل
 setInterval(()=>{
@@ -3957,6 +3965,13 @@ setInterval(()=>{
 },400);
 function handleVrmPacket(conn,d,isHost){
   if(!d||typeof d!=='object')return false;
+  if(d.t==='vrm_wait'||d.t==='vrm_start'||d.t==='vrm_chunk'){
+    vrmRx=Date.now();
+    // المضيف وسيط: يبلغ الطالب إن الملف ما زال يوصل
+    const q=isHost&&pendingVrmRequests.get(conn?.pid);
+    if(q&&q!=='local'&&q.open&&vrmRx-(q.vrmBeat||0)>1000){q.vrmBeat=vrmRx;safeSend(q,{t:'vrm_wait',id:conn.pid});}
+    if(d.t==='vrm_wait')return true;
+  }
   if(d.t==='vrm_unavailable'){
     const id=String(d.id||'');setVrmStatus(id,null);
     if(isHost){
@@ -3968,7 +3983,7 @@ function handleVrmPacket(conn,d,isHost){
       if(entry&&!entry.mgr.vrm){
         const btn=[...document.querySelectorAll('#playersList button')].find(b=>b.dataset.playerId===id);
         if(btn){btn.disabled=false;btn.textContent='إعادة طلب الشخصية';}
-        toast('صاحب الشخصية لم يرسل ملف VRM؛ تأكد أنه اختار ملفاً وحفظه');
+        incomingVrmTransfers.delete(id);toast('تعذر التحميل');renderPlayersList();
       }
     }
     return true;
@@ -3988,8 +4003,9 @@ function handleVrmPacket(conn,d,isHost){
   if(!ownerId)return true;
   let tr=incomingVrmTransfers.get(ownerId);
   if(!tr||(tr.conn!==conn&&d.t!=='vrm_start')){
-    if(tr)return true;
+    if(tr||d.t!=='vrm_start')return true; // أجزاء متأخرة من تحميل انلغى
     tr={conn,chunks:[],count:0,received:0,tries:0};incomingVrmTransfers.set(ownerId,tr);}
+  tr.fail=isHost?()=>{const q=pendingVrmRequests.get(ownerId);pendingVrmRequests.delete(ownerId);if(q&&q!=='local'&&q.open)safeSend(q,{t:'vrm_unavailable',id:ownerId});}:null;
   if(d.t==='vrm_start'){
     const size=Number(d.size),total=Number(d.total);
     if(!(size>0&&size<=70*1024*1024)||!Number.isInteger(total)||total<1||total>3000||(isHost&&!isVrmCharacter(conn?.pf?.charId))){incomingVrmTransfers.delete(ownerId);return true;}
@@ -5227,7 +5243,9 @@ function setVrmStatus(id,text){
   if(text)vrmStatus.set(id,{text,at:Date.now()});else vrmStatus.delete(id);
   const b=[...document.querySelectorAll('#playersList button')].find(x=>x.dataset.playerId===id);
   if(b&&text){b.textContent=text;b.disabled=true;}}
-setInterval(()=>{for(const [id,v] of vrmStatus)if(Date.now()-v.at>(v.text.includes('طلب')?150000:45000)){vrmStatus.delete(id);incomingVrmTransfers.delete(id);toast('توقف نقل الشخصية، أعد الطلب');renderPlayersList();}},3000);
+setInterval(()=>{for(const [id,v] of vrmStatus){
+  const asking=v.text.includes('طلب');if(asking&&incomingVrmTransfers.has(id))continue;
+  if(Date.now()-(asking?Math.max(v.at,vrmRx):v.at)>(asking?VRM_STALL:45000)){vrmStatus.delete(id);if(pendingVrmRequests.get(id)==='local')pendingVrmRequests.delete(id);toast('تعذر التحميل');renderPlayersList();}}},1000);
 function upgradeAvatar(id,a,buffer){
   a.mgr.onDone=ok=>{setVrmStatus(id,null);if(!ok)toast('جهازك ما قدر يفتح هذا الملف (قد يكون كبير)');renderPlayersList();};
   a.mgr.startUpgrade(buffer);}
